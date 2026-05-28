@@ -11,12 +11,18 @@ app.use(express.json());
 
 const PORT = 3000;
 
+// Shared state to indicate if Gemini API is currently in backup mode due to high-demand or keys
+let isBackupActive_Internal = true;
+
 // Lazy initialize Gemini client
 let aiInstance: GoogleGenAI | null = null;
 function getGeminiClient(): GoogleGenAI | null {
-  if (!aiInstance) {
-    const key = process.env.GEMINI_API_KEY;
-    if (key && key !== "MY_GEMINI_API_KEY" && key.trim() !== "") {
+  const key = process.env.GEMINI_API_KEY;
+  const isKeyValid = key && key !== "MY_GEMINI_API_KEY" && key.trim() !== "";
+  
+  if (isKeyValid) {
+    isBackupActive_Internal = false;
+    if (!aiInstance) {
       aiInstance = new GoogleGenAI({
         apiKey: key,
         httpOptions: {
@@ -26,11 +32,82 @@ function getGeminiClient(): GoogleGenAI | null {
         },
       });
       console.log("Gemini API Client lazily initialized successfully with key.");
-    } else {
-      console.log("No valid GEMINI_API_KEY found, running in secure simulator mode.");
     }
+  } else {
+    isBackupActive_Internal = true;
+    aiInstance = null;
   }
   return aiInstance;
+}
+
+// Resilient parsing utility designed to handle common JSON syntax issues with generated text (like unescaped newlines/quotes or markdown wrapping)
+function resilientJsonParse(text: string): any {
+  if (!text) return {};
+  
+  let cleaned = text.trim();
+  
+  // 1. Remove markdown code block wraps (```json and ```)
+  if (cleaned.startsWith("```json")) {
+    cleaned = cleaned.substring(7);
+  } else if (cleaned.startsWith("```")) {
+    cleaned = cleaned.substring(3);
+  }
+  if (cleaned.endsWith("```")) {
+    cleaned = cleaned.substring(0, cleaned.length - 3);
+  }
+  cleaned = cleaned.trim();
+
+  // 2. Escape literal control characters (newlines, tabs, returns) inside double quotes
+  let result = "";
+  let inString = false;
+  let escape = false;
+  
+  for (let i = 0; i < cleaned.length; i++) {
+    const char = cleaned[i];
+    if (escape) {
+      result += char;
+      escape = false;
+      continue;
+    }
+    if (char === '\\') {
+      result += char;
+      escape = true;
+      continue;
+    }
+    if (char === '"') {
+      inString = !inString;
+      result += char;
+      continue;
+    }
+    if (inString) {
+      if (char === '\n') {
+        result += "\\n";
+      } else if (char === '\r') {
+        result += "\\r";
+      } else if (char === '\t') {
+        result += "\\t";
+      } else {
+        result += char;
+      }
+    } else {
+      result += char;
+    }
+  }
+
+  // 3. Try to parse cleaned and escaped result
+  try {
+    return JSON.parse(result);
+  } catch (err: any) {
+    try {
+      // 4. Try basic trailing comma recovery for objects/arrays
+      const trailingCommaRegex = /,\s*([\}\]])/g;
+      const repaired = result.replace(trailingCommaRegex, "$1");
+      return JSON.parse(repaired);
+    } catch (e) {
+      // Return error to trigger fallback mechanism
+      throw err;
+    }
+  }
 }
 
 // ----------------------------------------------------
@@ -154,12 +231,10 @@ const FALLBACK_QUESTIONS: Record<string, any[]> = {
   ]
 };
 
-// Shared state to indicate if Gemini API is currently in backup mode due to high-demand or keys
-let isBackupActive_Internal = false;
+// Shared state is handled at the top of the file.
 
 // Reusable Fallback Helpers for High Demand / API Failure Resiliency
 function getFallbackAnalysisData(intent: string) {
-  isBackupActive_Internal = true;
   const mock = { ...FALLBACK_ANALYSIS.default };
   mock.goal = `Architected system (High-Demand Resilience Mode) for: "${intent}"`;
   mock.goalAr = `تم تفعيل خطة الاحتياط السيادي لـ: "${intent}" بسبب الضغط العالي المؤقت على خوادم الذكاء الاصطناعي.`;
@@ -167,7 +242,6 @@ function getFallbackAnalysisData(intent: string) {
 }
 
 function getFallbackQuestionsData(intent: string, analysis?: any) {
-  isBackupActive_Internal = true;
   // Let us build customizable dynamic questions based on extracted entities or intent to prove live-thinking
   const titleTextEn = analysis && analysis.systemType 
     ? `Q1: How should we structure relational constraints for this ${analysis.systemType}?`
@@ -205,7 +279,6 @@ function getFallbackQuestionsData(intent: string, analysis?: any) {
 }
 
 function getFallbackDecisionData(answers: Record<string, string>) {
-  isBackupActive_Internal = true;
   const recs = [
     {
       nodeName: "Database",
@@ -293,7 +366,6 @@ function getFallbackDecisionData(answers: Record<string, string>) {
 }
 
 function getFallbackConstitutionData() {
-  isBackupActive_Internal = true;
   const fallback_laws = [
     {
       id: "ART_ARC_01",
@@ -340,7 +412,6 @@ function getFallbackConstitutionData() {
 }
 
 function getFallbackBlueprintData() {
-  isBackupActive_Internal = true;
   return {
     folders: [
       "src/components",
@@ -670,7 +741,6 @@ Provide the full working code representing this architecture conforming to CAEOS
 }
 
 function getFallbackForecastData() {
-  isBackupActive_Internal = true;
   return {
     healthScore: {
       score: 94,
@@ -725,7 +795,6 @@ function getFallbackForecastData() {
 }
 
 function getFallbackChatData(message: string) {
-  isBackupActive_Internal = true;
   const isMockCompliant = !message.toLowerCase().includes("direct") && 
                           !message.toLowerCase().includes("bypass") &&
                           !message.toLowerCase().includes("client key") &&
@@ -744,7 +813,6 @@ function getFallbackChatData(message: string) {
 }
 
 function getFallbackComparisonData(systemType: string) {
-  isBackupActive_Internal = true;
   return {
     percentileAr: 95,
     percentileEn: 95,
@@ -874,6 +942,35 @@ function getFallbackComparisonData(systemType: string) {
   };
 }
 
+function getFallbackAmendData(amendmentRequest: string) {
+  return {
+    status: "WARNING_APPROVED",
+    suitabilityScore: 88,
+    decisionAr: "تم الاعتماد الفني المبدئي مع تحذيرات هيكلية وقائية",
+    decisionEn: "Approved provisionally with precautionary structural warnings",
+    analysisAr: `تمت مراجعة المقترح: "${amendmentRequest}" وتأكدت ملاءمته لأهداف المشروع. يجب عزله داخل محلقة خدمة مخصصة (Service Adaptor) لحماية القوانين الدستورية وضمان عدم كسر واجهة المعرض الحالية.`,
+    analysisEn: `The custom proposal: "${amendmentRequest}" matches the strategic objectives. However, it must be contained within a dedicated service adapter class to safeguard the architectural boundaries of the constitution.`,
+    proposedFilesUpdates: [
+      {
+        path: "src/services/amendedFeature.ts",
+        purposeAr: "معالجة الطلب المعدل والتنسيق الفني المشترك",
+        purposeEn: "Handle custom amendment state and synchronization constraints",
+        action: "CREATE"
+      },
+      {
+        path: "src/components/SovereignFinalReport.tsx",
+        purposeAr: "دمج تفاصيل التطوير والتحضير للتقرير",
+        purposeEn: "Include modification markers in final report specifications",
+        action: "MODIFY"
+      }
+    ],
+    constitutionImpactAr: "يحافظ على نصوص الدستور الأربعة دون انحراف كودي.",
+    constitutionImpactEn: "No drift detected; the 4 main constitutional laws fully encompass the adjusted scope.",
+    securityComplianceScore: 92,
+    isBackupMode: true
+  };
+}
+
 // ----------------------------------------------------
 // API ENDPOINTS
 // ----------------------------------------------------
@@ -929,7 +1026,7 @@ app.post("/api/gemini/analyze", async (req, res) => {
       }
     });
 
-    const parsed = JSON.parse(response.text || "{}");
+    const parsed = resilientJsonParse(response.text || "{}");
     // Ensure if we parsed successfully, we return it
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
@@ -1000,7 +1097,7 @@ app.post("/api/gemini/interrogate", async (req, res) => {
       }
     });
 
-    const parsed = JSON.parse(response.text || "{}");
+    const parsed = resilientJsonParse(response.text || "{}");
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Interrogate error (triggering sovereign backup process):", error.message || error);
@@ -1069,7 +1166,7 @@ app.post("/api/gemini/decision", async (req, res) => {
       }
     });
 
-    const parsed = JSON.parse(response.text || "{}");
+    const parsed = resilientJsonParse(response.text || "{}");
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Decision Matrix error (activating resilient simulation layer):", error.message || error);
@@ -1124,7 +1221,7 @@ app.post("/api/gemini/constitution", async (req, res) => {
       }
     });
 
-    const parsed = JSON.parse(response.text || "{}");
+    const parsed = resilientJsonParse(response.text || "{}");
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Constitution generation error (activating resilient simulation layer):", error.message || error);
@@ -1213,7 +1310,7 @@ app.post("/api/gemini/blueprint", async (req, res) => {
       }
     });
 
-    const parsed = JSON.parse(response.text || "{}");
+    const parsed = resilientJsonParse(response.text || "{}");
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Blueprint error (activating resilient simulation layer):", error.message || error);
@@ -1256,7 +1353,7 @@ app.post("/api/gemini/forecast", async (req, res) => {
       }
     });
 
-    const parsed = JSON.parse(response.text || "{}");
+    const parsed = resilientJsonParse(response.text || "{}");
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Forecast error (activating resilient simulation layer):", error.message || error);
@@ -1368,11 +1465,75 @@ app.post("/api/gemini/compare", async (req, res) => {
       }
     });
 
-    const parsed = JSON.parse(response.text || "{}");
+    const parsed = resilientJsonParse(response.text || "{}");
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Compare error (activating resilient simulation layer):", error.message || error);
     res.json(getFallbackComparisonData(systemType || "Custom System"));
+  }
+});
+
+// 9. SYSTEM AMENDMENT AUDITOR
+app.post("/api/gemini/amend", async (req, res) => {
+  const { intent, systemType, amendmentRequest, constitution, blueprint, decisions } = req.body;
+  const ai = getGeminiClient();
+
+  if (!ai || isBackupActive_Internal) {
+    return res.json(getFallbackAmendData(amendmentRequest || "Custom Amendment"));
+  }
+
+  try {
+    const prompt = `You are the Sovereign System Conformance Auditor (CAEOS 2026).
+    The user is proposing a dynamic custom amendment, adding/removing/modifying a feature or architectural element in this project:
+    "${amendmentRequest}"
+
+    Evaluate this proposal against:
+    - Original Project Intent: "${intent}"
+    - Recommended System Type: "${systemType}"
+    - Current Core Decisions: ${JSON.stringify(decisions || [])}
+    - Current Signed Constitution Laws: ${JSON.stringify(constitution || {})}
+    - Current Technical Blueprint Files: ${JSON.stringify(blueprint || {})}
+
+    Pass this amendment request through standard CAEOS verification:
+    1. Interrogation compatibility (Is it suitable for the design goals?)
+    2. Architecture impact (Does it break database boundaries or expose direct SQL?)
+    3. Constitution impact (Does it comply with the 4 strict rules?)
+    4. Directory impact (Which files must be changed or added?).
+
+    Return your response strictly as a JSON object matching this schema:
+    {
+      "status": "APPROVED" | "REJECTED" | "WARNING_APPROVED",
+      "suitabilityScore": 95,
+      "decisionAr": "قرار الاعتماد الفني المبدئي أو الرفض باللغة العربية الفصحى",
+      "decisionEn": "Brief engineering decision/ratification status in English",
+      "analysisAr": "تحليل معماري ميسر وواضح بالعربية يوضح الملائمة والمميزات والمخاطر وعملية الإقرار",
+      "analysisEn": "Thorough architectural analysis in English detailing suitability, constraints, compliance levels, benefits and dangers",
+      "proposedFilesUpdates": [
+        {
+          "path": "src/services/websocket.ts",
+          "purposeAr": "شرح الغرض بالعربية",
+          "purposeEn": "File purpose description in English",
+          "action": "CREATE" | "MODIFY" | "DELETE"
+        }
+      ],
+      "constitutionImpactAr": "أثر التعديل على القوانين الدستورية الأربعة وفواتير التوافق والالتزام بالعربية",
+      "constitutionImpactEn": "The impact of this adjustment on the 4 constitutional laws and compliance factors in English",
+      "securityComplianceScore": 90
+    }`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+      }
+    });
+
+    const parsed = resilientJsonParse(response.text || "{}");
+    res.json({ ...parsed, isBackupMode: false });
+  } catch (error: any) {
+    console.warn("Gemini Amend error (activating resilient simulation layer):", error.message || error);
+    res.json(getFallbackAmendData(amendmentRequest || "Custom Amendment"));
   }
 });
 

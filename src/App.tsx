@@ -942,107 +942,52 @@ export default function App() {
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
         {currentStep === 3 && constitution && (
           <div className="space-y-6" id="stage_three_container">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Laws display (Antique Futuristic Scrolls layout) */}
-              <div className="lg:col-span-8 space-y-6 bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 relative overflow-hidden" id="constitution_scrolling_list">
-                <div className="absolute top-0 right-0 h-2 bg-gradient-to-r from-emerald-500 via-transparent to-transparent w-full" />
-                
-                <div className="flex items-start justify-between border-b border-emerald-950/30 pb-4">
-                  <div className="space-y-1">
-                    <span className="text-xs text-emerald-400 font-mono tracking-widest uppercase">Stage 03: Constitution Formulation</span>
-                    <h3 className="text-xl font-bold text-white">
-                      {locale === "ar" ? "مسودة وثيقة الدستور البرمجي للحرص الفني" : "Tailored Project Coding Guidelines & Laws"}
-                    </h3>
-                  </div>
-                  <div className="text-end">
-                    <span className="text-[10px] uppercase font-mono text-gray-500 leading-none">CONSTITUTION SIG</span>
-                    <span className="block text-xs font-bold text-emerald-400 mt-1 font-mono">{constitution.hash}</span>
-                  </div>
+            {/* Laws display (Antique Futuristic Scrolls layout) */}
+            <div className="space-y-6 bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 relative overflow-hidden w-full" id="constitution_scrolling_list">
+              <div className="absolute top-0 right-0 h-2 bg-gradient-to-r from-emerald-500 via-transparent to-transparent w-full" />
+              
+              <div className="flex items-start justify-between border-b border-emerald-950/30 pb-4">
+                <div className="space-y-1">
+                  <span className="text-xs text-emerald-400 font-mono tracking-widest uppercase">Stage 03: Constitution Formulation</span>
+                  <h3 className="text-xl font-bold text-white">
+                    {locale === "ar" ? "مسودة وثيقة الدستور البرمجي للحرص الفني" : "Tailored Project Coding Guidelines & Laws"}
+                  </h3>
                 </div>
-
-                <div className="space-y-6 pt-4">
-                  {constitution.laws.map((law, idx) => (
-                    <div key={law.id} className="relative p-5 rounded-lg border border-emerald-950/60 bg-[#050810]/70 space-y-3 shadow-inner">
-                      <div className="absolute top-4 right-4 text-[10px] font-mono text-gray-500 uppercase">
-                        Article {idx + 1}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <div className="h-6 w-6 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-xs font-mono">
-                          {idx + 1}
-                        </div>
-                        <h4 className="text-xs font-bold text-emerald-300">
-                          {locale === "ar" ? law.titleAr : law.titleEn}
-                        </h4>
-                      </div>
-
-                      <p className="text-[11px] text-gray-300 leading-relaxed font-mono bg-gray-950/60 p-3 rounded border border-emerald-950/20 italic">
-                        {locale === "ar" ? law.descriptionAr : law.descriptionEn}
-                      </p>
-
-                      <div className="text-[11px] leading-relaxed flex gap-2 pt-2 border-t border-emerald-950/10">
-                        <Cpu className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="font-bold text-xs text-gray-400 block">{locale === "ar" ? "الأثر والأهمية للمشروع:" : "Relevance Vector:"}</span>
-                          <span className="text-gray-400">{locale === "ar" ? law.relevanceAr : law.relevanceEn}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                <div className="text-end">
+                  <span className="text-[10px] uppercase font-mono text-gray-500 leading-none">CONSTITUTION SIG</span>
+                  <span className="block text-xs font-bold text-emerald-400 mt-1 font-mono">{constitution.hash}</span>
                 </div>
               </div>
 
-              {/* Ratification signature box */}
-              <div className="lg:col-span-4 bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5 shadow-lg relative" id="ratification_side_panel">
-                <div className="flex items-center gap-2 pb-2 border-b border-emerald-950/30">
-                  <Lock className="h-4 w-4 text-emerald-400 animate-pulse" />
-                  <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
-                    {locale === "ar" ? "مذكرة التصديق والتعميد" : "Sovereign Ratification Panel"}
-                  </span>
-                </div>
+              <div className="space-y-6 pt-4">
+                {constitution.laws.map((law, idx) => (
+                  <div key={law.id} className="relative p-5 rounded-lg border border-emerald-950/60 bg-[#050810]/70 space-y-3 shadow-inner">
+                    <div className="absolute top-4 right-4 text-[10px] font-mono text-gray-500 uppercase">
+                      Article {idx + 1}
+                    </div>
 
-                <div className="p-4 rounded-xl border border-yellow-950/40 bg-yellow-500/5 space-y-3 text-xs leading-relaxed text-yellow-300">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <span className="font-bold uppercase tracking-wide">CAEOS Law Execution Directive</span>
+                    <div className="flex items-center gap-2">
+                      <div className="h-6 w-6 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-xs font-mono">
+                        {idx + 1}
+                      </div>
+                      <h4 className="text-xs font-bold text-emerald-300">
+                        {locale === "ar" ? law.titleAr : law.titleEn}
+                      </h4>
+                    </div>
+
+                    <p className="text-[11px] text-gray-300 leading-relaxed font-mono bg-gray-950/60 p-3 rounded border border-emerald-950/20 italic">
+                      {locale === "ar" ? law.descriptionAr : law.descriptionEn}
+                    </p>
+
+                    <div className="text-[11px] leading-relaxed flex gap-2 pt-2 border-t border-emerald-950/10">
+                      <Cpu className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-xs text-gray-400 block">{locale === "ar" ? "الأثر والأهمية للمشروع:" : "Relevance Vector:"}</span>
+                        <span className="text-gray-400">{locale === "ar" ? law.relevanceAr : law.relevanceEn}</span>
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-gray-400">
-                    {locale === "ar" ? "بالتصديق على هذا الدستور، تفوض الحاكم الآلي والتدقق التابع له لمنع الـAgents من تغيير الهيكل المعماري أو تخطي البوابات الأمنية تحت طائلة إلغاء المراجعة تلقائياً." : "By sealing this constitution, you authorize strict automated constraints preventing multi-agent conflicts, direct database overrides, and unmonitored script injections."}
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase font-bold text-gray-400 block tracking-wider">
-                    {locale === "ar" ? "أدخل لقب/توقيع المعماري المسؤول" : "Responsible Chief Architect Sign"}
-                  </label>
-                  <input
-                    id="ratifier_input"
-                    type="text"
-                    value={ratifierName}
-                    onChange={(e) => setRatifierName(e.target.value)}
-                    placeholder={locale === "ar" ? "مثال: م. سليمان بن صقر (رئيس الحوكمة)" : "e.g. Chief Architect David M."}
-                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg p-3 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all font-mono"
-                  />
-                </div>
-
-                <button
-                  id="btn_ratify"
-                  onClick={ratifyAndBuildBlueprint}
-                  className="w-full py-3 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-black hover:from-emerald-400 hover:to-teal-400 font-mono text-xs font-bold transition-all shadow-[0_0_20px_rgba(16,185,129,0.2)] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-                >
-                  <Shield className="h-4 w-4" />
-                  <span>{locale === "ar" ? "اعتماد، تصديق ختم وتوليد البنية" : "Seal & Build Conforming System"}</span>
-                </button>
-
-                <div className="flex justify-center">
-                  <button
-                    id="btn_back_to_2"
-                    onClick={() => setCurrentStep(2)}
-                    className="text-gray-500 hover:text-white text-[11px] font-mono underline"
-                  >
-                    {locale === "ar" ? "مراجعة مصفوفة القرارات" : "Go Back to Decisions"}
-                  </button>
-                </div>
+                ))}
               </div>
             </div>
 
@@ -1065,6 +1010,59 @@ export default function App() {
               ) : (
                 comparison && <SovereignComparison comparison={comparison} locale={locale} />
               )}
+            </div>
+
+            {/* Ratification signature box */}
+            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5 shadow-lg relative max-w-3xl mx-auto w-full" id="ratification_side_panel">
+              <div className="flex items-center gap-2 pb-2 border-b border-emerald-950/30">
+                <Lock className="h-4 w-4 text-emerald-400 animate-pulse" />
+                <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
+                  {locale === "ar" ? "مذكرة التصديق والتعميد" : "Sovereign Ratification Panel"}
+                </span>
+              </div>
+
+              <div className="p-4 rounded-xl border border-yellow-950/40 bg-yellow-500/5 space-y-3 text-xs leading-relaxed text-yellow-300">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span className="font-bold uppercase tracking-wide">CAEOS Law Execution Directive</span>
+                </div>
+                <p className="text-[11px] text-gray-400">
+                  {locale === "ar" ? "بالتصديق على هذا الدستور، تفوض الحاكم الآلي والتدقق التابع له لمنع الـAgents من تغيير الهيكل المعماري أو تخطي البوابات الأمنية تحت طائلة إلغاء المراجعة تلقائياً." : "By sealing this constitution, you authorize strict automated constraints preventing multi-agent conflicts, direct database overrides, and unmonitored script injections."}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[10px] font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                  {locale === "ar" ? "أدخل لقب/توقيع المعماري المسؤول" : "Responsible Chief Architect Sign"}
+                </label>
+                <input
+                  id="ratifier_input"
+                  type="text"
+                  value={ratifierName}
+                  onChange={(e) => setRatifierName(e.target.value)}
+                  placeholder={locale === "ar" ? "مثال: م. سليمان بن صقر (رئيس الحوكمة)" : "e.g. Chief Architect David M."}
+                  className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg p-3 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all font-mono"
+                />
+              </div>
+
+              <button
+                id="btn_ratify"
+                onClick={ratifyAndBuildBlueprint}
+                className="w-full py-3 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-black hover:from-emerald-400 hover:to-teal-400 font-mono text-xs font-bold transition-all shadow-[0_0_20px_rgba(16,185,129,0.2)] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+              >
+                <Shield className="h-4 w-4" />
+                <span>{locale === "ar" ? "اعتماد، تصديق ختم وتوليد البنية" : "Seal & Build Conforming System"}</span>
+              </button>
+
+              <div className="flex justify-center">
+                <button
+                  id="btn_back_to_2"
+                  onClick={() => setCurrentStep(2)}
+                  className="text-gray-500 hover:text-white text-[11px] font-mono underline"
+                >
+                  {locale === "ar" ? "مراجعة مصفوفة القرارات" : "Go Back to Decisions"}
+                </button>
+              </div>
             </div>
           </div>
         )}

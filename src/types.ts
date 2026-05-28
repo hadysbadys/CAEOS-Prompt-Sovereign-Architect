@@ -130,3 +130,24 @@ export interface ConstitutionComparison {
   profiles: ComparisonProfile[];
 }
 
+export interface AmendmentFileUpdate {
+  path: string;
+  purposeAr: string;
+  purposeEn: string;
+  action: 'CREATE' | 'MODIFY' | 'DELETE';
+}
+
+export interface AmendmentReport {
+  status: 'APPROVED' | 'REJECTED' | 'WARNING_APPROVED';
+  suitabilityScore: number;
+  decisionAr: string;
+  decisionEn: string;
+  analysisAr: string;
+  analysisEn: string;
+  proposedFilesUpdates: AmendmentFileUpdate[];
+  constitutionImpactAr: string;
+  constitutionImpactEn: string;
+  securityComplianceScore: number;
+}
+
+
