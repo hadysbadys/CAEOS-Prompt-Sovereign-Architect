@@ -188,13 +188,16 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({ blueprint,
       links = infraLinks;
     } else if (viewMode === "directory") {
       nodes = directoryNodes;
-      // Filter links where both source and target are directory nodes
-      links = directoryLinks.filter(l => {
-        const srcId = typeof l.source === "string" ? l.source : (l.source as any).id;
-        const tgtId = typeof l.target === "string" ? l.target : (l.target as any).id;
-        return srcId.startsWith("folder_") || srcId.startsWith("file_") || tgtId.startsWith("folder_") || tgtId.startsWith("file_");
-      });
+      links = directoryLinks;
     }
+
+    // Dynamic Safe Filtering: Guarantee D3 never binds links to missing nodes
+    const nodeIds = new Set(nodes.map(n => n.id));
+    links = links.filter(l => {
+      const srcId = typeof l.source === "string" ? l.source : (l.source as any).id;
+      const tgtId = typeof l.target === "string" ? l.target : (l.target as any).id;
+      return nodeIds.has(srcId) && nodeIds.has(tgtId);
+    });
 
     return { nodes, links };
   };

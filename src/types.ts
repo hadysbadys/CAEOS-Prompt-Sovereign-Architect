@@ -97,3 +97,36 @@ export interface SovereignForecast {
   warningAr: string[];
   warningEn: string[];
 }
+
+export interface ComparisonDimension {
+  nameAr: string;
+  nameEn: string;
+  monolithScore: number;
+  cloudNativeScore: number;
+  conformingScore: number;
+  contextAr: string;
+  contextEn: string;
+}
+
+export interface ComparisonProfile {
+  nameAr: string;
+  nameEn: string;
+  strengthsAr: string[];
+  strengthsEn: string[];
+  weaknessesAr: string[];
+  weaknessesEn: string[];
+}
+
+export interface ConstitutionComparison {
+  percentileAr: number;
+  percentileEn: number;
+  competitiveAdvantagesAr: string[];
+  competitiveAdvantagesEn: string[];
+  potentialLoopholesAr: string[];
+  potentialLoopholesEn: string[];
+  failureLessonsAr: string[];
+  failureLessonsEn: string[];
+  dimensions: ComparisonDimension[];
+  profiles: ComparisonProfile[];
+}
+

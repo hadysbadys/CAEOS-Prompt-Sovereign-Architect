@@ -166,9 +166,42 @@ function getFallbackAnalysisData(intent: string) {
   return { ...mock, isBackupMode: true };
 }
 
-function getFallbackQuestionsData() {
+function getFallbackQuestionsData(intent: string, analysis?: any) {
   isBackupActive_Internal = true;
-  return { questions: FALLBACK_QUESTIONS.default, isBackupMode: true };
+  // Let us build customizable dynamic questions based on extracted entities or intent to prove live-thinking
+  const titleTextEn = analysis && analysis.systemType 
+    ? `Q1: How should we structure relational constraints for this ${analysis.systemType}?`
+    : `Q1: What structure of data relations and persistency matches your primary goal?`;
+  const titleTextAr = analysis && analysis.systemTypeAr
+    ? `س_1: كيف يجب صياغة القيود الهيكلية والبيانات لتطابق نظامك من نوع (${analysis.systemTypeAr})؟`
+    : `س_1: ما طبيعة وهندسة العلاقات والبيانات التي تريد تخزينها وحمايتها؟`;
+
+  const customizedQuestions = [
+    {
+      id: "q_custom_scale",
+      titleAr: titleTextAr,
+      titleEn: titleTextEn,
+      type: "technical",
+      options: [
+        {
+          value: "high_rt",
+          textAr: "اتصال متزامن وتحديث حي مستمر (Dynamic Live Synchronization) - أمان فوري",
+          textEn: "Dynamic Live Real-Time state tracking with WebSocket / fast polling constraints",
+          rationaleAr: "يضمن التحديث الفوري للحالة والبيانات لتفادي فزع الاختناق.",
+          rationaleEn: "Optimizes component interaction layers & instant feedback."
+        },
+        {
+          value: "stateless_rest",
+          textAr: "مخازن طلب واستجابة نمطية مع حماية الخصوصية (Secured REST Flow Router)",
+          textEn: "Highly-isolated request-response pattern via secure stateless controllers",
+          rationaleAr: "يوفر طاقة التوكنز وعمل المعالجات ويرتكز على الحماية الحدودية الموحدة.",
+          rationaleEn: "Guarantees full isolation and absolute route separation."
+        }
+      ]
+    },
+    ...FALLBACK_QUESTIONS.default.slice(1)
+  ];
+  return { questions: customizedQuestions, isBackupMode: true };
 }
 
 function getFallbackDecisionData(answers: Record<string, string>) {
@@ -309,27 +342,142 @@ function getFallbackConstitutionData() {
 function getFallbackBlueprintData() {
   isBackupActive_Internal = true;
   return {
-    folders: ["src/components", "src/services", "infra/docker", "docs/governance", "src/controllers"],
+    folders: [
+      "src/components",
+      "src/services",
+      "src/controllers",
+      "src/types",
+      "infra/docker",
+      "docs/governance"
+    ],
     files: [
       {
         path: "SYSTEM_ARCH_PLAN.md",
-        snippet: `# 🛡️ SOVEREIGN ARCHITECTURAL SYSTEM IMPLEMENTATION PLAN (CAEOS v1.0)
-## [CONFIDENTIAL - STRICT COMPLIANCE REQUIRED]
+        snippet: `# 🛡️ SOVEREIGN ARCHITECTURAL SYSTEM IMPLEMENTATION PLAN & CONFORMANCE RULES (CAEOS v1.0)
+## [CONFIDENTIAL - STRICT COMPLIANCE CEILING - ARCHITECT AUTHORIZED]
 
-### 1. BASIC & EXTERNAL INFRASTRUCTURE
-- **Cloud Gateway Proxy Layer**
-  - **Reverse Proxy**: NGINX / Cloudflare Warp Tunnel with rate limits bounded at exactly 100 requests/minute per IP to prevent DDoS state poisoning.
-  - **SSL/TLS Protocol Enforcements**: Mandatory TLS 1.3 encryption. Banned plain text connections.
-- **Microservices & Web Host routing**
-  - **Runtime Boundary**: Node.js v20.10 LTS / Express v5 routing gateways with automated type stripping.
-  - **Decoupled Client Context**: Hosted on secure Global CDN (Static assets with CSP policies restricting inline client eval scripts).
-- **Relational & Persistent Databases**
-  - **Principal Database**: PostgreSQL Server with full ACID transactions enabled. Complete referential integrity enforced with foreign keys.
-  - **Database Connection Pooling**: pg-pool limited at 20 max concurrent connections to prevent socket leak vectors.
+### 1. PRODUCT REQUIREMENTS DOCUMENT (PRD) (وثيقة متطلبات وثيقة النظام الشاملة)
+- **Problem Statement**: Standard distributed configurations suffer from loose file boundaries, unprotected database exposures, and divergent philosophies among multi-agent AI coders.
+- **Target Audience & Scope**: Production-ready, resilient, decoupled systems with strict safety proxying, automated compliance auditing, and clean UI separation.
+- **Core Requirements**:
+  - Zero raw SQL references or direct database client executions within client views.
+  - Multi-tiered proxy verification enforcing rate limitations (100 req/min).
+  - Clean transaction locks ensuring ACID integrity for high-concurrency workloads.
+  - Bilingual interface handling (English & Arabic) throughout operations.
 
-### 2. DATA SCHEMA & API CONTRACTS
+---
+
+### 2. SYSTEM ARCHITECTURE SPECIFICATION (الهيكلية المعمارية الصارمة)
+The system leverages a decoupled, isolated three-tier framework protecting sensitive backend pipelines from the client's viewports.
+
+#### DIAGRAM A: SYSTEM ARCHITECTURE DIAGRAM (مخطط البنية العامة)
+\`\`\`
++-------------------------------------------------------------+
+|               CLIENT VIEW (React Decoupled)                 |
+|            No direct DB connections / Pure layout           |
++------------------------------+------------------------------+
+                               | (Secure HTTPS Payload)
+                               v
++------------------------------+------------------------------+
+|            EXTERNAL NGINX PROXY & RATE LIMITER              |
+|          Filters spikes, enforces TLS 1.3 protocol           |
++------------------------------+------------------------------+
+                               | (Filtered Pass Stream)
+                               v
++------------------------------+------------------------------+
+|             SAFETY FILTER GATEWAY (SafetyGuard)              |
+|        Examines payloads, strips injection / bad scripts     |
++------------------------------+------------------------------+
+                               | (Structured payload)
+                               v
++------------------------------+------------------------------+
+|               SOVEREIGN CONTROLLER SYSTEM                   |
+|          RBAC authorization, transaction locks, logging      |
++------------------------------+------------------------------+
+                               | (Signed Query Call)
+                               v
++------------------------------+------------------------------+
+|              DATABASE STORAGE LAYER (PostgreSQL)            |
+|       Full ACID compliance, strict integrity constraints     |
++-------------------------------------------------------------+
+\`\`\`
+
+#### DIAGRAM B: UML CLASS DIAGRAM (مخطط الفئات والأصناف)
+\`\`\`
++-----------------------------+         +-------------------------------+
+|       UIViewport            |         |         SafetyGuard           |
++-----------------------------+         +-------------------------------+
+| - activeState: string       |         | + validatePayload(req): true  |
+| - locale: "ar" | "en"       |         | + stripUnknown(rawJSON): JSON |
++-----------------------------+         +---------------+---------------+
+| + renderUI(theme): void     |                         |
+| + dispatchAction(act): Json |                         |
++--------------+--------------+                         |
+               |                                        v
+               | (Submits payload)      +-------------------------------+
+               +----------------------->|     SovereignController       |
+                                        +-------------------------------+
+                                        | - sessionToken: string        |
+                                        | - auditLogger: Winston        |
+                                        +-------------------------------+
+                                        | + handleAction(req): Response |
+                                        | + lockTxId(id): boolean       |
+                                        +---------------+---------------+
+                                                        |
+                                                        | (Acquires ACID Lock)
+                                                        v
+                                        +-------------------------------+
+                                        |         DatabaseModel         |
+                                        +-------------------------------+
+                                        | - tableName: string           |
+                                        | - indexKey: string            |
+                                        +-------------------------------+
+                                        | + fetchRow(id): Record        |
+                                        | + commitTx(query): Status     |
+                                        +-------------------------------+
+\`\`\`
+
+---
+
+### 3. SYSTEM DATA & FLOW SPECIFICATIONS (مسار تدفق المكونات والبيانات)
+
+#### DIAGRAM C: DATA FLOW DIAGRAM - DFD LEVEL 1 (مخطط تدفق البيانات)
+\`\`\`
+ [ Client View ] --(Raw User Payload)--> [ SafetyGuard Filter ]
+                                                 |
+                                         (Sanitized Payload)
+                                                 v
+ [ Audit Logger ] <--(State Logging)-- [ Sovereign Controller ]
+                                                 |
+                                          (ACID Query SQL)
+                                                 v
+                                        [ PostgreSQL Engine ]
+\`\`\`
+
+#### DIAGRAM D: UML SEQUENCE DIAGRAM (مخطط التسلسل الهندسي)
+\`\`\`
+Client View         SafetyGuard            Controller             PostgreSQL
+    |                    |                     |                      |
+    |-- dispatch(act) -->|                     |                      |
+    |                    |-- checkPayload() -->|                      |
+    |                    |   (Sanitizes data)  |                      |
+    |                    |                     |-- requestLockTx() -->|
+    |                    |                     |                      |-- lockAcquired --+
+    |                    |                     |                      |<-----------------+
+    |                    |                     |-- executeQuery() --->|
+    |                    |                     |                      |-- returnRows ----+
+    |                    |                     |<----------------------------------------+
+    |                    |<-- response(Json) --|                      |
+    |<-- updateView -----|                     |                      |
+\`\`\`
+
+---
+
+### 4. RELATIONAL DATABASE SCHEMA (مخطط وتناسخ جداول قاعدة البيانات)
+Strict table schemas with explicit constraints, referential indexes, and cascading policies:
+
 \`\`\`sql
--- Sovereign Architecture Audit Table Model
+-- Sovereign Registry Table maintaining legal references
 CREATE TABLE IF NOT EXISTS system_governance_rules_v1 (
   id VARCHAR(50) PRIMARY KEY,
   law_code VARCHAR(100) NOT NULL UNIQUE,
@@ -337,42 +485,152 @@ CREATE TABLE IF NOT EXISTS system_governance_rules_v1 (
   enforced_status BOOLEAN DEFAULT TRUE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Audit Action Log Schema (Relies on rule locks to avoid overlapping actions)
+CREATE TABLE IF NOT EXISTS sovereign_audit_history_v1 (
+  log_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  signer_id VARCHAR(50) NOT NULL REFERENCES system_governance_rules_v1(id) ON DELETE CASCADE,
+  command_snippet TEXT NOT NULL,
+  system_path VARCHAR(255) NOT NULL,
+  audit_score INT CHECK (audit_score >= 0 AND audit_score <= 100),
+  timestamp TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_score ON sovereign_audit_history_v1(audit_score);
 \`\`\`
 
-### 3. INTEGRATION GATEWAY & RATE BOUNDS
-- **Data Validation Guard Layer**: Every crossed system payload must route through validation gates (e.g. zod) to strip unknown parameters.
-- **Telemetry & Continuous Logs**: Live metrics tracking with Winston or Pino logger reporting to a sandboxed secure compliance database.`,
-        purposeAr: "الخطة الهيكلية والتنفيذية الصارمة للبنية التحتية والبيانات بجميع النظم والروابط الخارجية",
-        purposeEn: "Strict execution strategy outlining all basic, external, relational and infrastructure constraints"
+---
+
+### 5. STRICT NAMING RULES (قواعد تسمية النظم والكيانات)
+- **Directories**: Always lowercase with hyphens (e.g., \`src/components\`, \`infra/docker\`). No camelCase folder indices.
+- **Components**: Always PascalCase (e.g., \`SovereignAuditor.tsx\`, \`ArchitectureGraph.tsx\`).
+- **Endpoints & Paths**: Always kebab-case for URL segments (e.g., \`/api/gemini/compare\`, \`/api/health\`).
+- **Database Tables & Keys**: Always snake_case and indexed explicitly (e.g., \`system_governance_rules_v1\`, \`log_id\`).
+
+---
+
+### 6. FOLDER TREE INDEX (مخطط هيكل المجلدات المفصل)
+\`\`\`
+.
+├── infra/
+│   └── docker/
+│       └── Dockerfile                # Sovereign container assembly code
+├── src/
+│   ├── components/
+│   │   ├── ArchitectureGraph.tsx     # Full D3.js Force Simulation
+│   │   ├── SovereignAuditor.tsx      # Automatic Conformance Auditor
+│   │   ├── SovereignAgentGuide.tsx   # Deployment configurations
+│   │   └── ZenAudioEngine.tsx       # Sound-wave harmonic generator
+│   ├── services/
+│   │   └── SafetyGuard.ts            # Sanitization proxy layer
+│   ├── controllers/
+│   │   └── ServerController.ts       # Secure API handling endpoint
+│   ├── types/
+│   │   └── index.ts                 # Standard Typescript contracts
+│   ├── App.tsx                       # Main application entrance
+│   ├── index.css                     # Tailwind styling sheets
+│   └── main.tsx                      # Vite React mount setup
+├── package.json                      # Project module manager
+└── server.ts                         # Custom compilation backend server
+\`\`\`
+
+---
+
+### 7. GRAPHICAL DESIGN TOKENS (ثوابت التصميم البرمجي والرسومي)
+- **Primary Canvas**: Dark-Slate-Blue (\`#040712\`) representing regulatory security.
+- **Accents**: Luminous Emerald/Mint (\`#10b981\`, \`#34d399\`) representing approved conformance.
+- **Warnings**: Vibrant Amber (\`#d97706\`) representing compliance thresholds.
+- **Failures**: High-Contrast Crimson (\`#dc2626\`) representing architectural breach.
+- **Typography pairings**: Space Grotesk / Inter for screen headers, JetBrains Mono for system entities.
+
+---
+
+### 8. COMPONENT INTERFACE CONTRACTS (عقود وشروط مكونات الواجهة الرسومية)
+- **SovereignAuditor**:
+  - *Inputs*: \`constitution\`, \`blueprint\`, \`locale\`.
+  - *Requirements*: Must perform automated verification, compute a percent metric, and list conformance status.
+- **ArchitectureGraph**:
+  - *Inputs*: \`blueprint\`, \`locale\`.
+  - *Requirements*: Must compile high-fidelity D3.js interactive force nodes with responsive client resizing.
+
+---
+
+### 9. API ENDPOINT CONTRACTS (عقود مسارات الـ API وعينات الـ Payloads)
+- **POST /api/gemini/compare**:
+  - *Request Body*: \`{ intent: string, systemType: string, decisions: Array, constitution: Object }\`
+  - *Response Schema*: Side-by-side array profiles, percentile scores, loopholes list, failures reference.
+  - *Rate Limit Policy*: Block clients generating more than 15 payloads per minute.
+
+---
+
+### 10. STATE TRANSACTION RULES (قواعد إدارة الحالة والعدوى الحرجة)
+- State must never be populated with raw arrays without checking status definitions.
+- Changes to the active project state must trace back to verified action payloads (e.g., \`setConstitution\`, \`setBlueprint\`). No direct state mutation bypasses Allowed.
+
+---
+
+### 11. AUTOMATED AGENT DEPLOYMENT RESTRICTIONS (محددات وصلاحيات الـ Agents والـ Builders)
+- No agent is authorized to overwrite core infrastructure or bypass the Safety Filter Gateway.
+- All code files modified must be validated through automated compiling (\`npm run build\`) before committing to the repository.`,
+        purposeAr: "الخطة الهيكلية والتنفيذية الصارمة للبنية التحتية والبيانات بجميع النظم والروابط الخارجية مع نماذج تخطيط D3 وUML",
+        purposeEn: "Strict execution strategy outlining all basic, external, relational and infrastructure constraints with D3 and UML diagram models"
       },
       {
         path: "SOVEREIGN_MASTER_PROMPT.txt",
         snippet: `================================================================================
-SOVEREIGN MASTER ARCHITECT SYSTEM - GENERATION DIRECTIVE PROMPT
+SOVEREIGN MASTER ARCHITECT SYSTEM - GENERATION DIRECTIVE PROMPT (CAEOS 2026)
 ================================================================================
-You are the Ultimate AI Implementer. You must build the backend, database schemas, 
+You are the Ultimate AI Sovereign Engineer. You must build the backend, database schemas, 
 and frontend modules matching the signed Engineering Constitution. Do NOT compromise on security or separation rules.
 
-[SYSTEM FOLDER STRUCTURE MANDATE]
-- src/components/               : View-only functional elements (100% decoupled from database logic).
-- src/services/SafetyGuard.ts   : Handles client-side script sanitization and payload verification.
-- src/controllers/              : Encapsulates all transactional routes, logic, and RBAC verification.
-- infra/docker/                 : Standardized Dockerfile to host Node/PostgreSQL.
+You MUST explicitly address and fulfill the following 11 architectural modules in full detail:
 
-[CONSTITUTIONAL LAW ALIGNMENT INSTRUCTIONS]
-1. Separation of concerns (ART_ARC_01): No direct SQL / Prisma queries inside components.
-2. Safe Client Secrets (ART_SEC_02)   : All API keys must pass through processes like process.env.
-3. Strict Payload Verification (ART_QL_03) : Run JSON payload filtering inside controllers.
-4. Modular Smart Updates (ART_GOV_04) : Modify isolated methods instead of rewrite.
+1. [PRODUCT REQUIREMENTS DOCUMENT (PRD)]
+   - Purpose: Mitigate loose file boundaries and unproxied database exposure.
+   - Goals: Decoupling views, automated audits, bilingual interface (Arabic & English).
 
-[DETAILED COMPONENT SCHEMAS & CONTRACTS]
-- Use JSON schemas with strict typescript.
-- Do NOT output placeholder text, mocks, or ellipses in deep routes.
-- Format all outputs cleanly with complete definitions.
+2. [SYSTEM ARCHITECTURE DIAGRAMS]
+   - Enforce Node.js / Express v5 routing controller boundaries.
+   - Enforce strict database connection pooling with pg-pool.
+   - Separate UI viewport layout from safety guard filters.
+
+3. [DATA FLOWS & TIMELINE INDEXES (UML)]
+   - User action triggers payload -> safety filters -> controller authentication check -> ACID-compliant queries on PostgreSQL Server.
+
+4. [DATABASE SCHEMA & INDEXES]
+   - Table system_governance_rules_v1 (id, law_code, classification, status, timestamp)
+   - Table sovereign_audit_history_v1 (log_id, signer_id foreign-key, command_snippet, audit_score, timestamp)
+
+5. [STRICT NAMING RULES]
+   - Directories: lowercase with hyphens (e.g., src/components, src/services).
+   - Components: pascalCase class/functional elements (e.g. SovereignAuditor).
+   - Endpoints: kebab-case paths (e.g. /api/gemini/compare).
+
+6. [FOLDER TREE INDEX]
+   - Full 11-system folder structural diagram showing backend controllers, safety proxies, custom styling sheets, and D3 simulator modules.
+
+7. [GRAPHICAL DESIGN TOKENS]
+   - Slate-Blue primary backgrounds (#040712), conformance mint greens (#10b981), threshold amber (#d97706), and failure crimson (#dc2626).
+   - Space Grotesk/Inter paired with JetBrains Mono typography.
+
+8. [COMPONENT INTERFACE CONTRACTS]
+   - SovereignAuditor (Inputs: constitution / blueprint; outputs status and score).
+   - ArchitectureGraph (Inputs: blueprint; outputs responsive interactive HTML5 D3.js force maps).
+
+9. [API ENDPOINT & PAYLOAD CONTRACTS]
+   - POST /api/gemini/compare: processes intent, systemType, decisions, returns structured side-by-side dimensions.
+   - Enforces limit of 15 requests/minute.
+
+10. [STATE TRANSACTION & INTEGRITY}
+    - Non-destructible react-state mutation. Enforce immutable updates (setConstitution, setBlueprint).
+
+11. [AUTOMATED AGENT RESTRICTIONS]
+    - Mandatory compile checks using "npm run build".
+    - Banned root database accesses from viewports.
 
 Provide the full working code representing this architecture conforming to CAEOS 2026.`,
         purposeAr: "البرومبت الهندسي الشامل والكامل لتوجيه الكائنات الذكية والمطورين لتوليد التطبيق بامتثال تام",
-        purposeEn: "The complete ultimate prompt containing every architectural rule, data type and compliance gateway"
+        purposeEn: "The complete ultimate prompt containing all 11 modules and compliance rules for perfect downstream building"
       }
     ],
     architectureDiagramAscii: `
@@ -405,7 +663,7 @@ Provide the full working code representing this architecture conforming to CAEOS
 |       Full ACID compliance, strict integrity constraints     |
 +-------------------------------------------------------------+
 `,
-    architectureExplanationAr: "تخطيط معزول من ثلاث طبقات يضمن عزل العميل تماًماً عن طبقات المعالجة الحساسة وتأمين كافة نقاط التبادل.",
+    architectureExplanationAr: "تخطيط معزول من ثلاث طبقات يضمن عزل العميل تماماً عن طبقات المعالجة الحساسة وتأمين كافة نقاط التبادل.",
     architectureExplanationEn: "Decoupled 3-tiered logical structure safeguarding business data flow from the client viewport down to persistent tables.",
     isBackupMode: true
   };
@@ -485,6 +743,137 @@ function getFallbackChatData(message: string) {
   return { text: responseText, isBackupMode: true };
 }
 
+function getFallbackComparisonData(systemType: string) {
+  isBackupActive_Internal = true;
+  return {
+    percentileAr: 95,
+    percentileEn: 95,
+    competitiveAdvantagesAr: [
+      "تجنب تعارضات الأكواد بنسبة 90% عند التطوير السريع متعدد الوكلاء (Multi-Agent Alignment).",
+      "حصانة كاملة وثابتة ضد هجمات تسريب المفاتيح السرية وحقن قواعد البيانات المباشر.",
+      "سرعة معالجة قصوى بفضل واجهات الكنترول الخلفية المعزولة عن العمل الرسومي الخارجي."
+    ],
+    competitiveAdvantagesEn: [
+      "Strict layout isolation reduces AI state collision rates by 90% during concurrent builds.",
+      "Full mitigation of direct credential leaks and raw DB connection exposure risks in the frontend.",
+      "Maximized response rates via lightweight, dedicated REST controller bindings."
+    ],
+    potentialLoopholesAr: [
+      "معدلات استهلاك التوكنز قد ترتفع في حالة استرجاع ملف الهيكل الهيكلي كاملاً عند تحديث المكونات.",
+      "قد تؤدي زيادة حظر الاتصالات المتزامنة إلى اختناق الطلبات الكثيفة إذا لم تُفعل بوابات القراءة المؤقتة."
+    ],
+    potentialLoopholesEn: [
+      "Token expenditure overhead might increase if full plan contexts are blindly re-read in agent loops.",
+      "Rate bounds might throttle burst requests under ultra-concurrency if auxiliary read caches are missing."
+    ],
+    failureLessonsAr: [
+      "دراسة حالة: سقطت منصة خدمات ناشئة عام 2024 بالكامل في هجوم حقن معقد نتيجة تداخل عبارات SQL مباشرة داخل كود واجهات العرض الرسومية.",
+      "دراسة حالة: أصيب تطبيق عقود مالية Enterprise بجلسة تشنج شاملة (Deadlock) نتيجة غياب آليات القفل المعماري المتناسق (ACID Rules) للطلبات المتزامنة."
+    ],
+    failureLessonsEn: [
+      "Case Study: A large SaaS provider suffered immediate DB state poisoning in 2024 due to direct SQL execution strings nested inside React UI components.",
+      "Case Study: An enterprise double-entry ledger locked up indefinitely during black-swan concurrent access without strict locking rules (ACID mandates)."
+    ],
+    dimensions: [
+      {
+        nameAr: "الحصانة الأمنية والعزل (Security & Isolation)",
+        nameEn: "Security & Isolation",
+        monolithScore: 60,
+        cloudNativeScore: 40,
+        conformingScore: 98,
+        contextAr: "الدستور يحظر أي اتصال مباشر ويفصل الكنترول تماماً، بينما يفتح السحابي المباشر والمونويلث ثغرات تسريب للمفاتيح وقاعدة البيانات.",
+        contextEn: "CAEOS locks out raw client DB triggers, whereas traditional Monolith and Serverless configurations suffer high exposure surfaces."
+      },
+      {
+        nameAr: "عزل منطق العمل وتجنب التشتت (Architectural Decoupling)",
+        nameEn: "Architectural Decoupling",
+        monolithScore: 40,
+        cloudNativeScore: 65,
+        conformingScore: 95,
+        contextAr: "يفرض الدستور مصفوفة حوكمة صارمة تمنع التداخل البرمجي، على عكس المونويلث شديد التداخل والتسريب العشوائي.",
+        contextEn: "Strict decoupling enforces separation of layout, guards and tables. Legacy Monolith permits heavily tangled code spaghettis."
+      },
+      {
+        nameAr: "كفاءة وترشيد الموارد والتوكنز (Resource Efficiency)",
+        nameEn: "Resource Efficiency",
+        monolithScore: 70,
+        cloudNativeScore: 85,
+        conformingScore: 90,
+        contextAr: "تعديلات دقيقة وعقود خدمات موحدة تمنع إعادة كتابة الملفات بالكامل، مما يوفر طاقة معالجة التوكنز هباءً.",
+        contextEn: "Pinpoint modifications conserve server CPU and model budget by avoiding recursive code overhauls."
+      },
+      {
+        nameAr: "سرعة التطوير وقابلية التعديل (Maintainability Index)",
+        nameEn: "Maintainability Index",
+        monolithScore: 50,
+        cloudNativeScore: 60,
+        conformingScore: 92,
+        contextAr: "وجود دليل كود واضح وخرائط هيكلية يضمن استمرارية الفهم السلس، ويمنع نشوب فجوات الصيانة ومخاطر التشظي.",
+        contextEn: "Clear schema indexing and modular rule guidelines allow teams or agents to safely upgrade subsystems sequentially."
+      }
+    ],
+    profiles: [
+      {
+        nameAr: "الدستور السيادي (CAEOS Decoupled)",
+        nameEn: "Sovereign Decoupled CAEOS",
+        strengthsAr: [
+          "عزل تخصصي للواجهات الرسومية عن أي كود قاعدة بيانات",
+          "فلاتر حماية تصفية وعبر بوابات فحص ومعالجة آلية",
+          "تنسيق موثق لروابط المجلدات وقواعد التسمية الصارمة"
+        ],
+        strengthsEn: [
+          "100% decoupled view boundaries with clean proxy paths",
+          "Automated real-time payload sanitation mechanisms",
+          "Strict folder definitions preventing multi-agent conflicts"
+        ],
+        weaknessesAr: [
+          "يتطلب تكلفة إعداد إضافية لكتابة الكنترول مع بوابات الحماية"
+        ],
+        weaknessesEn: [
+          "Requires structured setup of intermediary controller controllers"
+        ]
+      },
+      {
+        nameAr: "المونويلت التقليدي (Legacy Monolith)",
+        nameEn: "Legacy Monolith",
+        strengthsAr: [
+          "سهل التركيب والبدء السريع للمطور المنفرد"
+        ],
+        strengthsEn: [
+          "Low cognitive barriers during single-dev prototyping"
+        ],
+        weaknessesAr: [
+          "تداخل فوضوي للكود يسمح بكتابة SQL مباشرة داخل شاشات العميل",
+          "تخبط برمي وعشوائية تامة عند تتابع المطورين أو دمج الـAgents"
+        ],
+        weaknessesEn: [
+          "High risk of raw SQL injection and logic duplication",
+          "Severe philosophical drift when multiple builders edit the same files"
+        ]
+      },
+      {
+        nameAr: "السحابي المباشر (Direct Serverless)",
+        nameEn: "Direct Client Serverless",
+        strengthsAr: [
+          "سرعة انتشار ممتازة واستجابة سريعة للتحجيم المفاجئ"
+        ],
+        strengthsEn: [
+          "Excellent serverless elasticity under dynamic workloads"
+        ],
+        weaknessesAr: [
+          "تسريب مباشر للمفاتيح والحصص في بيئة المتصفح غير الموثوقة",
+          "صعوبة بالغة في السيطرة على جودة واتساق البيانات المترابطة"
+        ],
+        weaknessesEn: [
+          "Front-end credential disclosures under unproxied client contexts",
+          "Inconsistent validation mappings and relational integrity gaps"
+        ]
+      }
+    ],
+    isBackupMode: true
+  };
+}
+
 // ----------------------------------------------------
 // API ENDPOINTS
 // ----------------------------------------------------
@@ -558,32 +947,40 @@ app.post("/api/gemini/interrogate", async (req, res) => {
 
   const ai = getGeminiClient();
   if (!ai || isBackupActive_Internal) {
-    return res.json(getFallbackQuestionsData());
+    return res.json(getFallbackQuestionsData(intent, analysis));
   }
 
   try {
-    const prompt = `Based on the following software project intent and analysis, generate a list of exactly 4 critical, deep structural interrogation questions that are absolutely vital to answer before any code is written. Provide these questions with high-contrast, pre-defined preset options (with technical and business rationales) so that selecting them defines the design architecture.
+    const prompt = `Based on the following software project intent and initial analysis:
+    Intent: "${intent}"
+    Analysis Data: ${JSON.stringify(analysis)}
+
+    Generate a list of exactly 4 critical, deep, highly specialized structural interrogation questions that are 100% custom and vital to answer before any code is written for THIS specific system and domain.
+    Do NOT generate generic scalability or standard RBAC templates unless the project explicitly calls for them. The questions must refer directly to the extracted entities, target scope, specific APIs, message encryption levels, workflows or algorithmic requirements of this project.
+
+    Provide these questions with high-contrast, pre-defined strategic options (including precise technical and business rationales) so that selections actively shape the resulting architecture.
+
     Return your response strictly as a JSON object matching this schema:
     {
       "questions": [
         {
-          "id": "q_1",
-          "titleAr": "العنوان بالعربية (سؤال مصيري حول البنية)",
-          "titleEn": "Title in English (strategic choice)",
-          "type": "technical",
+          "id": "q_custom_1",
+          "titleAr": "العنوان بالعربية (سؤال مصيري حول البنية التقنية الدقيقة لهذه الفكرة)",
+          "titleEn": "Title in English (strategic choice tailored specifically to this project's entities)",
+          "type": "technical" | "business" | "scale" | "security",
           "options": [
             {
               "value": "option_value_1",
-              "textAr": "الخيار الأول بالعربية",
+              "textAr": "الخيار الأول بالعربية المخصصة",
               "textEn": "Option 1 in English",
-              "rationaleAr": "التحليل الهندسي لهذا الخيار بالعربية",
+              "rationaleAr": "التحليل الهندسي الدقيق لهذا الخيار بالعربية لمشروع المستخدم",
               "rationaleEn": "Engineering rationale for choosing this option in English"
             },
             {
               "value": "option_value_2",
-              "textAr": "الخيار الثاني بالعربية",
+              "textAr": "الخيار الثاني بالعربية المخصصة",
               "textEn": "Option 2 in English",
-              "rationaleAr": "التحليل الهندسي للبديل بالعربية",
+              "rationaleAr": "التحليل الهندسي المخصص للبديل الثاني بالعربية",
               "rationaleEn": "Engineering rationale for alternative in English"
             }
           ]
@@ -593,11 +990,7 @@ app.post("/api/gemini/interrogate", async (req, res) => {
 
     Requirements:
     - Exactly 4 questions.
-    - Types allowed: 'business', 'technical', 'scale', 'team'.
-    - Provide 2 distinct strategic, premium choices for each question.
-
-    Intent: "${intent}"
-    Analysis: ${JSON.stringify(analysis)}`;
+    - Provide 2 distinct strategic, premium choices for each question.`;
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash",
@@ -611,22 +1004,30 @@ app.post("/api/gemini/interrogate", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Interrogate error (triggering sovereign backup process):", error.message || error);
-    res.json(getFallbackQuestionsData());
+    res.json(getFallbackQuestionsData(intent, analysis));
   }
 });
 
 // 3. DECISION INTELLIGENCE
 app.post("/api/gemini/decision", async (req, res) => {
-  const { intent, answers } = req.body;
+  const { intent, answers, analysis, questions } = req.body;
   const ai = getGeminiClient();
 
   if (!ai || isBackupActive_Internal) {
-    return res.json(getFallbackDecisionData(answers));
+    return res.json(getFallbackDecisionData(answers || {}));
   }
 
   try {
-    const prompt = `Analyze the raw intent, previous analysis, and the selected answers to the interrogation questions. Generate a comparative architectural option matrix recommending technologies for 3 core nodes: Database, Backend, and Styling.
-    For each node, compare exactly 2 options, detailing score, advantages, disadvantages, and flag which one is recommended based on the answers, then write a unified engineering reasoning.
+    const prompt = `Analyze the raw intent, previous analysis, the exact questions asked, and the user's specific answers to those questions. Generate a comparative architectural option matrix recommending technologies for 3 core nodes: Database, Backend, and Styling.
+    
+    Previous Context:
+    - Intent: "${intent}"
+    - Extracted Analysis: ${JSON.stringify(analysis || {})}
+    - Interrogated Questions Struct: ${JSON.stringify(questions || [])}
+    - User Answers Chosen: ${JSON.stringify(answers)}
+
+    For each of the 3 nodes (Database, Backend, Styling), compare exactly 2 options. The options, scores, and rationales must dynamically align with the chosen user answers, reflecting how the selection resolved technical trade-offs.
+
     Return your response strictly as a JSON object matching this schema:
     {
       "recommendations": [
@@ -654,14 +1055,11 @@ app.post("/api/gemini/decision", async (req, res) => {
               "score": 75
             }
           ],
-          "rationaleAr": "التعليل الهندسي النهائي لاختيار هذا المسار بالعربية",
-          "rationaleEn": "Final engineering rationale for recommending this option in English"
+          "rationaleAr": "التعليل الهندسي النهائي التراكمي لاختيار هذا المسار بالعربية بالنظر للخيارات المحددة",
+          "rationaleEn": "Final cumulative engineering rationale for recommending this option in English based on answers"
         }
       ]
-    }
-
-    Intent: "${intent}"
-    Answers User selected: ${JSON.stringify(answers)}`;
+    }`;
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash",
@@ -675,13 +1073,13 @@ app.post("/api/gemini/decision", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Decision Matrix error (activating resilient simulation layer):", error.message || error);
-    res.json(getFallbackDecisionData(answers));
+    res.json(getFallbackDecisionData(answers || {}));
   }
 });
 
 // 4. CONSTITUTION
 app.post("/api/gemini/constitution", async (req, res) => {
-  const { intent, decisions } = req.body;
+  const { intent, decisions, answers, analysis, questions } = req.body;
   const ai = getGeminiClient();
 
   if (!ai || isBackupActive_Internal) {
@@ -689,26 +1087,34 @@ app.post("/api/gemini/constitution", async (req, res) => {
   }
 
   try {
-    const prompt = `Generate an official Engineering Constitution containing exactly 4 rigid, unbreakable laws specifically customized to the project intent and recommended tech stack. Generate exactly one law for each category: 'architecture', 'security', 'quality', 'governance'.
+    const prompt = `Generate an official, highly specialized Engineering Constitution featuring exactly 4 rigid, unbreakable laws specifically customized to this project intent, previous analysis, technical decisions, and the strategic answers selected during interrogation. 
+    
+    Previous Steps Context:
+    - Intent: "${intent}"
+    - Extracted Analysis: ${JSON.stringify(analysis || {})}
+    - Chosen Decisions: ${JSON.stringify(decisions || [])}
+    - Strategic Selected Answers: ${JSON.stringify(answers || {})}
+    - Dynamic Interrogation Questions: ${JSON.stringify(questions || [])}
+
+    Generate exactly one specialized law for each category: 'architecture', 'security', 'quality', 'governance'.
+    Each law must directly and dynamically address the chosen tech choices (e.g., if PostgreSQL was recommended over NoSQL, write a strict database validation structure; if WebSockets were selected, write a WebSocket connection threshold and secure handshake law). Avoid generalities; frame the laws using real technical details matching these specific decisions.
+
     Return your response strictly as a JSON object matching this schema:
     {
       "laws": [
         {
           "id": "ART_ARC_01",
-          "titleAr": "عنوان المادة بالعربية (صارم، مهيب)",
-          "titleEn": "Article Title in English",
+          "titleAr": "عنوان المادة بالعربية (صارم، مهيب ويشير للتقنيات المختارة)",
+          "titleEn": "Article Title in English (referencing specific choices)",
           "category": "architecture" | "security" | "quality" | "governance",
-          "descriptionAr": "شرح نص القانون الصارم وعقوبة خرقه بالعربية",
-          "descriptionEn": "Rule description and penalty for breach in English",
-          "relevanceAr": "لماذا هذا القانون مصيري ومخصص لهذا المشروع بالذات بالعربية",
-          "relevanceEn": "Crucial customized reason for this specific project in English"
+          "descriptionAr": "شرح نص القانون الصارم وعقوبة خرقه بالعربية بناء على خيارات المشروع",
+          "descriptionEn": "Rule description and penalty for breach in English matching choices",
+          "relevanceAr": "لماذا هذا القانون مصيري ومخصص لهذا المشروع بالذات وللخيارات التي حددتها بيدك بالعربية",
+          "relevanceEn": "Crucial reason showing how this law guards the chosen architecture in English"
         }
       ],
       "hash": "Hexadecimal signature matching 'CAEOS-HASH-XXXXXX'"
-    }
-
-    Intent: "${intent}"
-    Decisions made: ${JSON.stringify(decisions)}`;
+    }`;
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash",
@@ -728,7 +1134,7 @@ app.post("/api/gemini/constitution", async (req, res) => {
 
 // 5. TECHNICAL BLUEPRINT
 app.post("/api/gemini/blueprint", async (req, res) => {
-  const { intent, decisions, constitution } = req.body;
+  const { intent, decisions, constitution, answers, analysis, questions } = req.body;
   const ai = getGeminiClient();
 
   if (!ai || isBackupActive_Internal) {
@@ -737,33 +1143,61 @@ app.post("/api/gemini/blueprint", async (req, res) => {
 
   try {
     const prompt = `You are the SOVEREIGN MASTER ARCHITECT (CAEOS 2026). Your duty is NOT to write simple source code files. Instead, you are the author of the detailed/strict System Architecture Plan and the designer of the Comprehensive Master Prompt (البرومبت الهندسي الشامل والكامل لكافة الأنظمة والروابط الأساسية والخارجية) that covers all requirements, rules, systems, infrastructure, and constraints.
+    
+    Cumulative Context:
+    - Intent: "${intent}"
+    - Extracted Analysis: ${JSON.stringify(analysis || {})}
+    - Chosen Decisions: ${JSON.stringify(decisions || [])}
+    - Strategic Selected Answers: ${JSON.stringify(answers || {})}
+    - Dynamic Interrogation Questions: ${JSON.stringify(questions || [])}
+    - Ratified Constitution laws: ${JSON.stringify(constitution || {})}
 
     Generate a comprehensive technical engineering blueprint for implementing the system.
-    You must output exactly two specialized Markdown/Text files:
-    
-    1. A file named "SYSTEM_ARCH_PLAN.md" (الخطة الهيكلية الشاملة): This is a precise and deep execution strategy covering basic/external infrastructure, load limits, API routes design, database schemas, network topology, caching mechanisms, third-party integrations, security barriers, and compliance audits, designed with strict accuracy.
-    2. A file named "SOVEREIGN_MASTER_PROMPT.txt" (البرومبت البرمجي الشامل والكامل): This is a complete, exhaustive, copyable master prompt that is so comprehensive it covers all architectural rules, folder plans, schema specifications, security guard blocks, and interface specifications. Feeding this master prompt to any other LLM or developer will allow them to synthesize 100% of the conforming codebase with zero ambiguity.
+    You must output exactly two specialized Markdown/Text files, and BOTH of these files MUST explicitly write out, detail, draw, and structure the following 11 mandatory modules in full detail (without placeholders, mocks, or ellipses). Design them to target the exact system type and choices selected by the user:
 
-    Return your response strictly as a JSON object matching this schema:
+    1. PRODUCT REQUIREMENTS DOCUMENT (PRD) (وثيقة المتمتطلبات البرمجية والشاملة):
+       - Problem statement, target scope built upon the answered questions and choices, core features, explicit business goals, and localization strategy.
+    2. ARCHITECTURE DIAGRAMS (الهيكلية المعمارية الصارمة):
+       - ASCII text-based system architecture diagram and UML Class diagram defining structural decouplings.
+    3. DATA FLOWS & SEQUENCE DIAGRAMS (مسارات تدفق المكونات والبيانات):
+       - UML sequenced timelines and modular data-flow levels (e.g. DFD).
+    4. DATABASE SCHEMA (مخطط قاعدة البيانات والقيود الفولاذية):
+       - SQL schemas, indexes, cascading policies, constraints, and relational indices.
+    5. STRICT NAMING RULES (قواعد تسمية النظم والكيانات):
+       - Casing (PascalCase, kebab-case, snake_case) and format policies for folders, schemas, files, and routes.
+    6. FOLDER TREE INDEX (مخطط هيكل المجلدات والأقسام):
+       - Exact paths, locations, and responsibilities of each workspace tier.
+    7. GRAPHICAL DESIGN TOKENS (محددات التصميم والخطوط والألوان المتناسقة):
+       - Precise colors (primary, accents, alert, failure state hex values), font families, and visual rules.
+    8. COMPONENT INTERFACE CONTRACTS (عقود وخصائص واجهات المستخدم):
+       - Custom properties (Props), state inputs, and output callbacks for major UI elements.
+    9. API ENDPOINT & PAYLOAD CONTRACTS (عقود مسارات الـ API وعينات الـ JSON المتبادلة):
+       - Input payloads, output responses, error handles, and backend API rate limits.
+    10. STATE TRANSACTION & INTEGRITY RULES (قواعد إدارة الحالة وتجنب تداخل البيانات):
+        - Action flow standards, immutability, state mutation locks, and data validations.
+    11. AUTOMATED AGENT/DEVELOPER RESTRICTIONS (محددات وصلاحيات مطوري الأتمتة والـ Agents):
+        - Commit gates, linter guidelines, security constraints, and compliance checks.
+
+    Provide the exact blueprint JSON output matching this schema:
     {
-      "folders": ["src/components", "src/services", "src/controllers", "infra/docker", "docs/governance"],
+      "folders": ["src/components", "src/services", "src/controllers", "infra/docker", "docs/governance", "src/types"],
       "files": [
         {
           "path": "SYSTEM_ARCH_PLAN.md",
-          "snippet": "Exhaustive, deeply detailed Markdown of the full System Architecture & Infrastructure Plan",
-          "purposeAr": "الخطة الهيكلية والتنفيذية الصارمة للبنية التحتية والبيانات بجميع النظم والروابط الخارجية",
-          "purposeEn": "Strict execution strategy outlining all basic, external, relational and infrastructure constraints"
+          "snippet": "Exhaustive, deeply detailed Markdown of the full System Architecture & Infrastructure Plan including all 11 modules listed above in high details",
+          "purposeAr": "الخطة الهيكلية والتنفيذية الصارمة للبنية التحتية والبيانات بجميع النظم والروابط الخارجية متضمناً الأقسام الـ 11 بالكامل",
+          "purposeEn": "Strict execution strategy detailing all 11 basic, external, relational and infrastructure constraint modules"
         },
         {
           "path": "SOVEREIGN_MASTER_PROMPT.txt",
-          "snippet": "Full-scale copyable Master Prompt designed to synthesize the entire system with zero deviation",
-          "purposeAr": "البرومبت الهندسي الشامل والكامل لتوجيه الكائنات الذكية والمطورين لتوليد التطبيق بامتثال تام",
-          "purposeEn": "The complete ultimate prompt containing every architectural rule, data type and compliance gateway"
+          "snippet": "Full-scale copyable Master Prompt designed to synthesize the entire system with zero deviation, incorporating the strict definitions and schemas of all 11 modules to let downstream builders build it perfectly",
+          "purposeAr": "البرومبت الهندسي الشامل والكامل مع دمج الأقسام الـ 11 لضمان توليد آمن وصارم للتطبيق",
+          "purposeEn": "The complete ultimate prompt containing all 11 modules and compliance rules for perfect downstream building"
         }
       ],
-      "architectureDiagramAscii": "visual ASCII diagram showing relational flow from client, proxy gateway, data persistence, and security validators",
-      "architectureExplanationAr": "شرح هندسي مهيب ومفصل للبنية وكيف تنفذ الحوكمة والدستور الفني",
-      "architectureExplanationEn": "In-depth engineering explanation outlining safety measures, infrastructure guarantees, and constitutional compliance"
+      "architectureDiagramAscii": "Detailed visual ASCII diagrams (System Architecture and Class structures) showing flow from client proxy to persistent SQL rules",
+      "architectureExplanationAr": "شرح هندسي مهيب ومفصل للبنية وكيف تنفذ الحوكمة والدستور الفني والأقسام الـ 11 الحيوية",
+      "architectureExplanationEn": "In-depth engineering explanation detailing security measures, 11-module compliance, and blueprint guarantees"
     }
 
     Metadata inputs:
@@ -859,6 +1293,86 @@ app.post("/api/gemini/chat", async (req, res) => {
   } catch (error: any) {
     console.warn("Gemini Audit Chat error (activating resilient simulation layer):", error.message || error);
     res.json(getFallbackChatData(message));
+  }
+});
+
+// 8. AI CONSTITUTION COMPARISON SANDBOX
+app.post("/api/gemini/compare", async (req, res) => {
+  const { intent, systemType, decisions, constitution } = req.body;
+  const ai = getGeminiClient();
+
+  if (!ai || isBackupActive_Internal) {
+    return res.json(getFallbackComparisonData(systemType || "Custom System"));
+  }
+
+  try {
+    const prompt = `You are the Sovereign Competitive Architect Auditor. 
+    Review the proposed system configuration:
+    - Intent: "${intent}"
+    - System Type: "${systemType}"
+    - Decisions: ${JSON.stringify(decisions)}
+    - Constitution Rules: ${JSON.stringify(constitution)}
+
+    Perform a deep, real-time, side-by-side comparative analysis of this custom conforming architecture against 2 standard alternative industry archetypes for similar workloads:
+    1. "Legacy Monolith" (Traditional Web-2, direct SQL calls in views, unproxied client access)
+    2. "Direct Client Serverless" (Cloud Native Client, unproxied Firebase / Supabase calls from client views, high access key exposure risk)
+    And our:
+    3. "Sovereign Decoupled CAEOS" (The custom conforming constitution generated for this project)
+
+    Structure your comparison over exactly 4 evaluation dimensions (score 0-100 for each archetype, including detailed multilingual context):
+    - "Security & Isolation"
+    - "Architectural Decoupling"
+    - "Resource Efficiency"
+    - "Maintainability Index"
+
+    Provide percentile estimates, competitive advantages, potential loopholes, and failure lessons learned.
+
+    Return the response strictly as a JSON object matching this schema:
+    {
+      "percentileAr": 95,
+      "percentileEn": 95,
+      "competitiveAdvantagesAr": ["...", "..."],
+      "competitiveAdvantagesEn": ["...", "..."],
+      "potentialLoopholesAr": ["...", "..."],
+      "potentialLoopholesEn": ["...", "..."],
+      "failureLessonsAr": ["..."],
+      "failureLessonsEn": ["..."],
+      "dimensions": [
+        {
+          "nameAr": "اسم البعد بالعربية",
+          "nameEn": "Security & Isolation",
+          "monolithScore": 60,
+          "cloudNativeScore": 40,
+          "conformingScore": 98,
+          "contextAr": "شرح مقارنة الأبعاد بالعربية",
+          "contextEn": "Detailed dimension balance explanation in English"
+        }
+      ],
+      "profiles": [
+        {
+          "nameAr": "الدستور السيادي (CAEOS Decoupled)",
+          "nameEn": "Sovereign Decoupled CAEOS",
+          "strengthsAr": ["عزل واجهات العرض عن البيانات", "استخدام بوابات تصنيف حية"],
+          "strengthsEn": ["Pristine separation of layout parameters", "Instant security sanitizers"],
+          "weaknessesAr": ["يتطلب خطوات إضافية لبناء الكنترول الخلفي"],
+          "weaknessesEn": ["Involves structured setup layers"]
+        }
+      ]
+    }`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+      }
+    });
+
+    const parsed = JSON.parse(response.text || "{}");
+    res.json({ ...parsed, isBackupMode: false });
+  } catch (error: any) {
+    console.warn("Gemini Compare error (activating resilient simulation layer):", error.message || error);
+    res.json(getFallbackComparisonData(systemType || "Custom System"));
   }
 });
 

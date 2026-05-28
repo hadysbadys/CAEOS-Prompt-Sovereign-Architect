@@ -29,10 +29,15 @@ import {
   RecommendationNode,
   ProjectConstitution,
   TechnicalBlueprint,
-  SovereignForecast
+  SovereignForecast,
+  ConstitutionComparison
 } from "./types";
 import { ArchitectureGraph } from "./components/ArchitectureGraph";
 import { ZenAudioEngine } from "./components/ZenAudioEngine";
+import { SovereignAgentGuide } from "./components/SovereignAgentGuide";
+import { SovereignAuditor } from "./components/SovereignAuditor";
+import { SovereignComparison } from "./components/SovereignComparison";
+import { SovereignFinalReport } from "./components/SovereignFinalReport";
 
 export default function App() {
   // Navigation & Pipeline State
@@ -50,6 +55,8 @@ export default function App() {
 
   // Input intent state
   const [rawIntent, setRawIntent] = useState<string>("");
+  const [projectName, setProjectName] = useState<string>("");
+  const [systemType, setSystemType] = useState<string>("Marketplace");
   
   // Pipeline output states
   const [analysis, setAnalysis] = useState<IntentAnalysis | null>(null);
@@ -57,6 +64,8 @@ export default function App() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<RecommendationNode[]>([]);
   const [constitution, setConstitution] = useState<ProjectConstitution | null>(null);
+  const [comparison, setComparison] = useState<ConstitutionComparison | null>(null);
+  const [loadingCompare, setLoadingCompare] = useState<boolean>(false);
   const [ratified, setRatified] = useState<boolean>(false);
   const [ratifierName, setRatifierName] = useState<string>("");
   const [blueprint, setBlueprint] = useState<TechnicalBlueprint | null>(null);
@@ -97,6 +106,18 @@ export default function App() {
       });
   }, []);
 
+  // System Types available for quick configuration
+  const SYSTEM_TYPES = [
+    { value: "Marketplace", labelAr: "منصة تجارية", labelEn: "Marketplace/Platform" },
+    { value: "SaaS", labelAr: "برمجيات كخدمة", labelEn: "SaaS Application" },
+    { value: "Internal Tool", labelAr: "أداة داخلية", labelEn: "Internal Tool" },
+    { value: "Mobile App", labelAr: "تطبيق جوال", labelEn: "Mobile App" },
+    { value: "API Platform", labelAr: "منصة API", labelEn: "API Platform" },
+    { value: "AI System", labelAr: "نظام ذكاء اصطناعي", labelEn: "AI Integrated System" },
+    { value: "E-Commerce", labelAr: "تجارة إلكترونية", labelEn: "E-Commerce System" },
+    { value: "Other", labelAr: "أخرى", labelEn: "Other" }
+  ];
+
   // Standard Presets to make it quick & delightful to test
   const PRESETS = [
     {
@@ -104,6 +125,9 @@ export default function App() {
       titleEn: "On-demand Home Services Platform (Marketplace)",
       descAr: "سوق يربط العملاء بمزودي الخدمات مع تتبع حي للخرائط وإجراء تسويات الدفع وحل النزاعات.",
       descEn: "Marketplace connecting consumers with home maintenance pros, live maps, instant payment split.",
+      projectNameAr: "منصة إدارة الخدمات المنزلية",
+      projectNameEn: "On-demand Home Services",
+      systemType: "Marketplace",
       intent: "E-Commerce Market connecting consumers with home maintenance providers, dynamic booking, split payments gateway, real-time map tracking to prevent fraud."
     },
     {
@@ -111,6 +135,9 @@ export default function App() {
       titleEn: "Relational Supply Chain Financial Engine",
       descAr: "إدارة الحركات المالية الحساسة للمخازن والتمويل برباطات معلقة وضمانات سيادية بنكية.",
       descEn: "Secured enterprise supply-chain portal linking multiple stores and bank gateways with ACID transactional locking rules.",
+      projectNameAr: "منصة سلاسل التوريد والمالية",
+      projectNameEn: "Relational Supply Chain Engine",
+      systemType: "SaaS",
       intent: "Strict ACID Supply Chain tracking with double-entry ledgers, banking host, tiered organizational approvals, zero-tolerance transaction failure rules."
     },
     {
@@ -118,6 +145,9 @@ export default function App() {
       titleEn: "Encrypted Enterprise Real-Time Sync Portal",
       descAr: "نظام محادثات فوري للمؤسسات يدعم الغرف المحمية وفلاتر فحص الملفات المرفقة ضد الهجمات.",
       descEn: "Sub-second live collaborative canvas with secure end-to-end socket channels, document scanning triggers, automated auditing logs.",
+      projectNameAr: "نظام الدردشة الآمن للمؤسسات",
+      projectNameEn: "Encrypted Enterprise Portal",
+      systemType: "Internal Tool",
       intent: "Enterprise dynamic messenger with websocket triggers, end-to-end encrypted messaging, malware upload checks, and instant telemetry log tracing."
     }
   ];
@@ -171,7 +201,12 @@ export default function App() {
       const res = await fetch("/api/gemini/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: rawIntent, answers })
+        body: JSON.stringify({ 
+          intent: getCompiledIntent(), 
+          answers,
+          analysis,
+          questions
+        })
       });
       const data = await res.json();
       checkBackupStatus(data);
@@ -191,16 +226,51 @@ export default function App() {
       const res = await fetch("/api/gemini/constitution", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: rawIntent, decisions })
+        body: JSON.stringify({ 
+          intent: getCompiledIntent(), 
+          decisions,
+          answers,
+          analysis,
+          questions
+        })
       });
       const data = await res.json();
       checkBackupStatus(data);
       setConstitution(data);
       setCurrentStep(3);
+      
+      // Fire side-by-side comparison in tandem
+      fetchAIComparison(data);
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchAIComparison = async (activeConstitution?: any) => {
+    setLoadingCompare(true);
+    try {
+      const res = await fetch("/api/gemini/compare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          intent: getCompiledIntent(),
+          systemType,
+          decisions,
+          constitution: activeConstitution || constitution,
+          answers,
+          questions,
+          analysis
+        })
+      });
+      const data = await res.json();
+      checkBackupStatus(data);
+      setComparison(data);
+    } catch (e) {
+      console.error("AI Compare error:", e);
+    } finally {
+      setLoadingCompare(false);
     }
   };
 
@@ -217,7 +287,7 @@ export default function App() {
       const bRes = await fetch("/api/gemini/blueprint", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: rawIntent, decisions, constitution })
+        body: JSON.stringify({ intent: getCompiledIntent(), decisions, constitution })
       });
       const bData = await bRes.json();
       checkBackupStatus(bData);
@@ -228,7 +298,7 @@ export default function App() {
       const fRes = await fetch("/api/gemini/forecast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: rawIntent, decisions, blueprint: bData })
+        body: JSON.stringify({ intent: getCompiledIntent(), decisions, blueprint: bData })
       });
       const fData = await fRes.json();
       checkBackupStatus(fData);
@@ -269,9 +339,18 @@ export default function App() {
     }
   };
 
-  const handlePresetSelect = (pIntent: string) => {
-    setRawIntent(pIntent);
-    executeIntentAnalysis(pIntent);
+  const getCompiledIntent = (customIntent?: string) => {
+    const activeText = customIntent !== undefined ? customIntent : rawIntent;
+    return `[System Overview Design]\nProject Name: ${projectName || "Unnamed Application"}\nSystem Paradigm / Type: ${systemType}\n\n[Core Intent & Requirements Description]\n${activeText}`;
+  };
+
+  const handlePresetSelect = (preset: any) => {
+    setRawIntent(preset.intent);
+    setProjectName(locale === "ar" ? preset.projectNameAr : preset.projectNameEn);
+    setSystemType(preset.systemType);
+    
+    const compiled = `[System Overview Design]\nProject Name: ${locale === "ar" ? preset.projectNameAr : preset.projectNameEn}\nSystem Paradigm / Type: ${preset.systemType}\n\n[Core Intent & Requirements Description]\n${preset.intent}`;
+    executeIntentAnalysis(compiled);
   };
 
   const clearAllGoBack = () => {
@@ -281,10 +360,13 @@ export default function App() {
     setAnswers({});
     setDecisions([]);
     setConstitution(null);
+    setComparison(null);
     setRatified(false);
     setRatifierName("");
     setBlueprint(null);
     setForecast(null);
+    setProjectName("");
+    setSystemType("Marketplace");
   };
 
   return (
@@ -458,15 +540,66 @@ export default function App() {
                   <span className="text-[10px] text-emerald-400 font-mono uppercase tracking-widest leading-none">Awaiting Intent</span>
                 </div>
 
+                {/* 1. Project Name */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                    {locale === "ar" ? "اسم المشروع *" : "Project Name *"}
+                  </label>
+                  <input
+                    type="text"
+                    value={projectName}
+                    onChange={(e) => setProjectName(e.target.value)}
+                    placeholder={locale === "ar" ? "مثال: منصة إدارة الخدمات المنزلية" : "e.g., Home Services Platform"}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg px-4 py-3 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all font-mono"
+                  />
+                </div>
+
+                {/* 2. System Type cards */}
                 <div className="space-y-2">
                   <label className="text-xs font-mono uppercase font-bold text-gray-400 block tracking-wider">
-                    {locale === "ar" ? "وصف فكرة نظامك أو متطلبات العمل بالتفصيل" : "Describe your system core & business objectives"}
+                    {locale === "ar" ? "نوع النظام" : "System Type"}
                   </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {SYSTEM_TYPES.map((type) => {
+                      const isSelected = systemType === type.value;
+                      return (
+                        <button
+                          key={type.value}
+                          type="button"
+                          onClick={() => setSystemType(type.value)}
+                          className={`p-2.5 rounded-lg border text-start transition-all duration-200 cursor-pointer ${
+                            isSelected
+                              ? "bg-emerald-500/10 border-emerald-500 text-emerald-400 font-bold shadow-[0_0_12px_rgba(16,185,129,0.1)]"
+                              : "bg-[#050810] border-emerald-950/60 text-gray-400 hover:border-emerald-500/20 hover:text-gray-200"
+                          }`}
+                        >
+                          <div className="text-[11px] font-mono leading-tight truncate">
+                            {locale === "ar" ? type.labelAr : type.labelEn}
+                          </div>
+                          <div className="text-[8px] text-gray-600 uppercase tracking-widest mt-0.5 font-mono">
+                            {type.value}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Project Description */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                    {locale === "ar" ? "وصف المشروع *" : "Project Description *"}
+                  </label>
+                  <p className="text-[10px] text-gray-500 leading-normal -mt-0.5 mb-1">
+                    {locale === "ar" 
+                      ? "اشرح هدف المشروع، المستخدمين المستهدفين، المشكلة التي يحلها، والمتطلبات الأساسية... كلما كان الوصف أدق، كان الدستور أشمل وأكثر دقة."
+                      : "Explain the project's goal, target users, problem it solves, and core requirements... The more accurate the description, the more comprehensive and precise the constitution is."}
+                  </p>
                   <textarea
                     id="intent_textarea"
                     value={rawIntent}
                     onChange={(e) => setRawIntent(e.target.value)}
-                    rows={6}
+                    rows={4}
                     placeholder={locale === "ar" ? "مثال: أريد إنشاء نظام لتنظيم وجدولة الخدمات المنزلية يدعم حجز العمال، دفع آلي آمن، متابعة حية لموقع الفني عبر الخريطة وصلاحيات صارمة لمنع التلاعب بالتقييم..." : "Describe e.g., On-demand cleaning marketplace, automated order dispatch routes, stripe integration, security logging, and role base access barriers for mechanics..."}
                     className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg p-4 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all resize-none font-mono leading-relaxed"
                   />
@@ -479,11 +612,15 @@ export default function App() {
                   <button
                     id="btn_analyze_intent"
                     onClick={() => {
-                      if (!rawIntent.trim()) {
-                        alert(locale === "ar" ? "يرجى كتابة لمحة عن مشروعك أولاً." : "Please type your intent first.");
+                      if (!projectName.trim()) {
+                        alert(locale === "ar" ? "يرجى كتابة اسم المشروع أولاً." : "Please type your project name first.");
                         return;
                       }
-                      executeIntentAnalysis(rawIntent);
+                      if (!rawIntent.trim()) {
+                        alert(locale === "ar" ? "يرجى كتابة وصف فكرة مشروعك أولاً." : "Please type your project description first.");
+                        return;
+                      }
+                      executeIntentAnalysis(getCompiledIntent());
                     }}
                     className="w-full sm:w-auto px-6 py-3 rounded-lg bg-emerald-500 text-black hover:bg-emerald-400 font-mono text-xs font-bold transition-all shadow-[0_0_20px_rgba(16,185,129,0.25)] flex items-center justify-center gap-2 active:scale-95 group cursor-pointer"
                   >
@@ -506,7 +643,7 @@ export default function App() {
                   {PRESETS.map((p, idx) => (
                     <div
                       key={idx}
-                      onClick={() => handlePresetSelect(p.intent)}
+                      onClick={() => handlePresetSelect(p)}
                       className="p-4 rounded-xl border border-emerald-950/20 bg-[#080d1a]/50 hover:bg-[#0b1324] hover:border-emerald-500/30 transition-all cursor-pointer group space-y-2 relative overflow-hidden"
                     >
                       <div className="absolute top-0 right-0 h-1 text-emerald-500 w-0 group-hover:w-full bg-emerald-500/30 transition-all duration-500" />
@@ -908,6 +1045,27 @@ export default function App() {
                 </div>
               </div>
             </div>
+
+            {/* Real-time Side-by-Side AI Constitution Comparison Sandbox */}
+            <div className="pt-4" id="ai_constitution_comparison_row">
+              {loadingCompare ? (
+                <div className="bg-[#050812]/50 border border-emerald-950/30 rounded-xl p-12 flex flex-col items-center justify-center text-center space-y-4">
+                  <RefreshCw className="h-7 w-7 text-emerald-400 animate-spin" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-white font-mono">
+                      {locale === "ar" ? "جاري استشارة الذكاء الاصطناعي للمقارنة الدستورية..." : "Consulting Comparative AI Auditor Matrix..."}
+                    </p>
+                    <p className="text-xs text-gray-500 max-w-md font-sans">
+                      {locale === "ar" 
+                        ? "يقوم الغربال الرقمي بموازنة أبعاد مشروعك مع البنى التقليدية والسحابية وحساب مستويات التحصين ومكامن الفشل."
+                        : "Mapping architectural benchmarks against monolithic and unproxied cloud topologies to assess relative risk dimensions."}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                comparison && <SovereignComparison comparison={comparison} locale={locale} />
+              )}
+            </div>
           </div>
         )}
 
@@ -916,6 +1074,23 @@ export default function App() {
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
         {currentStep === 4 && blueprint && forecast && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" id="stage_four_container">
+            {/* Sovereign Dynamic System Conformance Master Report */}
+            <div className="lg:col-span-12">
+              <SovereignFinalReport
+                intent={getCompiledIntent()}
+                systemType={systemType}
+                locale={locale}
+                answers={answers}
+                questions={questions}
+                decisions={decisions}
+                constitution={constitution}
+                blueprint={blueprint}
+                forecast={forecast}
+                comparison={comparison}
+                ratifierName={ratifierName}
+              />
+            </div>
+
             {/* Left Blueprint Area */}
             <div className="lg:col-span-8 space-y-6">
               {/* Conformance Metrics Dash */}
@@ -981,6 +1156,15 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Dynamic Sovereign Conformance Auditor Dashboard */}
+              <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6">
+                <SovereignAuditor 
+                  constitution={constitution} 
+                  blueprint={blueprint} 
+                  locale={locale} 
+                />
+              </div>
+
               {/* Conformed system architectures file structure */}
               <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5">
                 <div className="space-y-1">
@@ -1030,6 +1214,11 @@ export default function App() {
                 {/* Interactive Topology Graph Visualizer */}
                 <div className="pt-6 border-t border-emerald-950/20">
                   <ArchitectureGraph blueprint={blueprint} locale={locale} />
+                </div>
+
+                {/* Sovereign Agent Guide for Physical Realization */}
+                <div className="pt-6 border-t border-emerald-950/20">
+                  <SovereignAgentGuide locale={locale} />
                 </div>
 
                 {/* Core source code templates displaying */}
