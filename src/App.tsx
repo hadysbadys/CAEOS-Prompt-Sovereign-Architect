@@ -74,14 +74,10 @@ export default function App() {
     logRetentionDays: 30,
 
     // NEW PREMIUM MULTI-ENGINE TTS SETTINGS AND USER PROVIDED KEYS
-    ttsProvider: "google", // "browser" | "google" | "elevenlabs" | "dashscope"
-    googleApiKey: "AIzaSyCSapHS1N7Dw5eN86xAVWtd02taWu8Ia40",
+    // TTS Engine: "auto" = Google primary → ElevenLabs primary → DashScope fallback (on quota exhaustion)
+    ttsProvider: "auto", // "browser" | "auto" | "google" | "elevenlabs" | "dashscope"
     googleVoice: "ar-XA-Neural2-B",
-    elevenLabsApiKey: "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea",
-    elevenLabsVoiceId: "onwK4e9ZLuTAKqWW03F9", // Daniel (verified working)
-    dashscopeApiKey: "sk-5197fd58bb1e45158b739f3166169310",
-    dashscopeBaseUrl: "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
-    dashscopeModel: "cosyvoice-v1",
+    elevenLabsVoiceId: "onwK4e9ZLuTAKqWW03F9", // Daniel (verified working multilingual)
     dashscopeVoice: "alloy"
   };
 
@@ -89,7 +85,7 @@ export default function App() {
   const [previousProjects, setPreviousProjects] = useState<any[]>([]);
 
   // Live API Sandbox Playground States
-  const [sandboxPath, setSandboxPath] = useState<string>("/api/gemini/analyze");
+  const [sandboxPath, setSandboxPath] = useState<string>("/api/ai/analyze");
   const [sandboxPayload, setSandboxPayload] = useState<string>(
     JSON.stringify({ intent: "A secure split payments ecosystem with real-time audit triggers." }, null, 2)
   );
@@ -303,7 +299,7 @@ export default function App() {
     setLoading(true);
     setLoadingText(locale === "ar" ? "جاري استخراج النوايا والقيود المعمارية عبر الذكاء الاصطناعي السيادي..." : "Extracting strategic intent and structural laws via sovereign AI...");
     try {
-      const res = await fetch("/api/gemini/analyze", {
+      const res = await fetch("/api/ai/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ intent: selectedIntent })
@@ -314,7 +310,7 @@ export default function App() {
 
       // Now query questions
       setLoadingText(locale === "ar" ? "جاري هيكلة شجرة الاستجواب العميق للأسئلة المصيرية..." : "Structuring dynamic decision branches for interrogation...");
-      const qRes = await fetch("/api/gemini/interrogate", {
+      const qRes = await fetch("/api/ai/interrogate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ intent: selectedIntent, analysis: data })
@@ -346,7 +342,7 @@ export default function App() {
     setLoading(true);
     setLoadingText(locale === "ar" ? "جاري عقد مجلس القرارات الهندسية والمقارنة بالأوزان والمخاطر..." : "Synthesizing comparative tradeoffs and engineering node balances...");
     try {
-      const res = await fetch("/api/gemini/decision", {
+      const res = await fetch("/api/ai/decision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
@@ -373,7 +369,7 @@ export default function App() {
     setLoading(true);
     setLoadingText(locale === "ar" ? "جاري صياغة مذكرات الدستور الهندسي الأربعة الصارمة..." : "Drafting the 4 core monumental pillars of your system engineering constitution...");
     try {
-      const res = await fetch("/api/gemini/constitution", {
+      const res = await fetch("/api/ai/constitution", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
@@ -401,7 +397,7 @@ export default function App() {
   const fetchAIComparison = async (activeConstitution?: any) => {
     setLoadingCompare(true);
     try {
-      const res = await fetch("/api/gemini/compare", {
+      const res = await fetch("/api/ai/compare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -431,7 +427,7 @@ export default function App() {
     try {
       setRatified(true);
       // Run Blueprint
-      const bRes = await fetch("/api/gemini/blueprint", {
+      const bRes = await fetch("/api/ai/blueprint", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ intent: getCompiledIntent(), decisions, constitution })
@@ -442,7 +438,7 @@ export default function App() {
 
       // Run Forecast
       setLoadingText(locale === "ar" ? "جاري حساب معاملات الأمان والديون التقنية واستقرار الـAgents للمستقبل الصامت..." : "Forecasting architectural health score and security integrity vectors...");
-      const fRes = await fetch("/api/gemini/forecast", {
+      const fRes = await fetch("/api/ai/forecast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ intent: getCompiledIntent(), decisions, blueprint: bData })
@@ -487,7 +483,7 @@ export default function App() {
     setAuditing(true);
 
     try {
-      const res = await fetch("/api/gemini/chat", {
+      const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -878,147 +874,111 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Google Cloud Speech Options */}
+                    {/* Google Cloud TTS — Primary #1 */}
                     <div className="bg-[#050810]/40 border border-emerald-950/60 rounded-lg p-3 space-y-3">
                       <div className="flex items-center justify-between border-b border-emerald-950/40 pb-1.5">
                         <span className="text-[11px] font-mono font-bold text-emerald-400 tracking-widest">
                           Google Cloud Neural2
                         </span>
-                        <span className="text-[8px] text-amber-500 font-mono bg-amber-950/20 border border-amber-900/30 px-1 py-0.5 rounded">
-                          {locale === "ar" ? "طبيعية ممتازة" : "Excellent Prosby"}
+                        <span className="text-[8px] text-emerald-500 font-mono bg-emerald-950/20 border border-emerald-900/40 px-1.5 py-0.5 rounded">
+                          {locale === "ar" ? "الأساسي الأول ✓" : "Primary #1 ✓"}
                         </span>
                       </div>
-                      
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-gray-400 font-mono block">
-                          {locale === "ar" ? "مفتاح واجهة Google Cloud API Key:" : "Google Cloud API Key:"}
-                        </label>
-                        <input
-                          type="password"
-                          value={settings.googleApiKey || ""}
-                          onChange={(e) => updateSettings({ ...settings, googleApiKey: e.target.value })}
-                          className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
-                          placeholder="AIzaSy..."
-                        />
+
+                      <div className="flex items-center gap-2 bg-emerald-950/10 border border-emerald-900/30 rounded-md px-2.5 py-1.5">
+                        <Lock className="h-3 w-3 text-emerald-500 shrink-0" />
+                        <span className="text-[10px] text-emerald-400 font-mono">
+                          {locale === "ar" ? "المفتاح محمي ومُدار من الخادم فقط — لا يُعرض للمتصفح" : "API key secured server-side — never exposed to browser"}
+                        </span>
                       </div>
 
                       <div className="space-y-1">
                         <label className="text-[10px] text-gray-400 font-mono block">
-                          {locale === "ar" ? "اسم المعلق وصوت اللغة العربية:" : "Preferred Arabic Voice Model:"}
+                          {locale === "ar" ? "صوت العربية المفضل (Neural2):" : "Preferred Arabic Voice (Neural2):"}
                         </label>
                         <select
                           value={settings.googleVoice || "ar-XA-Neural2-B"}
                           onChange={(e) => updateSettings({ ...settings, googleVoice: e.target.value })}
                           className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
                         >
-                          <option value="ar-XA-Neural2-B">ar-XA-Neural2-B (صوت رجالي رخيم جداً وقوي - ممتع للأذن)</option>
+                          <option value="ar-XA-Neural2-B">ar-XA-Neural2-B (صوت رجالي رخيم جداً وقوي)</option>
                           <option value="ar-XA-Neural2-A">ar-XA-Neural2-A (صوت نسائي حذق وسلس السرد)</option>
-                          <option value="ar-XA-Neural2-C">ar-XA-Neural2-C (صوت رجالي إضافي ناعم الأداء)</option>
+                          <option value="ar-XA-Neural2-C">ar-XA-Neural2-C (صوت رجالي ناعم الأداء)</option>
                           <option value="ar-XA-Wavenet-B">ar-XA-Wavenet-B (أصوات الكور الكلاسيكية الفصيحة)</option>
                         </select>
                       </div>
                     </div>
 
-                    {/* ElevenLabs Options */}
+                    {/* ElevenLabs — Primary #2 */}
                     <div className="bg-[#050810]/40 border border-emerald-950/60 rounded-lg p-3 space-y-3">
                       <div className="flex items-center justify-between border-b border-emerald-950/40 pb-1.5">
                         <span className="text-[11px] font-mono font-bold text-emerald-400 tracking-widest">
                           ElevenLabs Premium AI
                         </span>
-                        <span className="text-[8px] text-emerald-500 font-mono bg-emerald-950/20 border border-emerald-900/40 px-1 py-0.5 rounded">
-                          {locale === "ar" ? "الأعلى فخامة والأنقى" : "SOTA Natural"}
+                        <span className="text-[8px] text-emerald-500 font-mono bg-emerald-950/20 border border-emerald-900/40 px-1.5 py-0.5 rounded">
+                          {locale === "ar" ? "الأساسي الثاني ✓" : "Primary #2 ✓"}
                         </span>
                       </div>
-                      
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-gray-400 font-mono block">
-                          {locale === "ar" ? "مفتاح ElevenLabs API Key:" : "ElevenLabs API Key:"}
-                        </label>
-                        <input
-                          type="password"
-                          value={settings.elevenLabsApiKey || ""}
-                          onChange={(e) => updateSettings({ ...settings, elevenLabsApiKey: e.target.value })}
-                          className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
-                          placeholder="sk_..."
-                        />
+
+                      <div className="flex items-center gap-2 bg-emerald-950/10 border border-emerald-900/30 rounded-md px-2.5 py-1.5">
+                        <Lock className="h-3 w-3 text-emerald-500 shrink-0" />
+                        <span className="text-[10px] text-emerald-400 font-mono">
+                          {locale === "ar" ? "المفتاح محمي ومُدار من الخادم فقط — لا يُعرض للمتصفح" : "API key secured server-side — never exposed to browser"}
+                        </span>
                       </div>
 
                       <div className="space-y-1">
                         <label className="text-[10px] text-gray-400 font-mono block">
-                          {locale === "ar" ? "معرّف الصوت المختار (Voice ID):" : "Preferred Voice ID (Multilingual v2):"}
+                          {locale === "ar" ? "معرّف الصوت (Voice ID — Multilingual v2):" : "Voice ID (Multilingual v2):"}
                         </label>
                         <select
                           value={settings.elevenLabsVoiceId || "onwK4e9ZLuTAKqWW03F9"}
                           onChange={(e) => updateSettings({ ...settings, elevenLabsVoiceId: e.target.value })}
                           className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
                         >
-                          <option value="onwK4e9ZLuTAKqWW03F9">Daniel (صوت رجالي طبيعي ومتعدد اللغات - مفعّل)</option>
-                          <option value="21m00Tcm4TlvDq8ikWAM">Rachel (صوت نسائي تقني وودود ثنائي اللغة)</option>
-                          <option value="ErXwobaYiN019PkySvjV">Antoni (صوت رجالي عميق وقوي النبرة)</option>
-                          <option value="AZnzlk1XvdvUeBnXmlld">Domi (نبرة جادة وعميقة للتقارير المصيرية)</option>
+                          <option value="onwK4e9ZLuTAKqWW03F9">Daniel — صوت رجالي طبيعي متعدد اللغات (مُفعَّل)</option>
+                          <option value="21m00Tcm4TlvDq8ikWAM">Rachel — صوت نسائي تقني ثنائي اللغة</option>
+                          <option value="ErXwobaYiN019PkySvjV">Antoni — صوت رجالي عميق وقوي النبرة</option>
+                          <option value="AZnzlk1XvdvUeBnXmlld">Domi — نبرة جادة وعميقة للتقارير</option>
                         </select>
                       </div>
                     </div>
 
-                    {/* Aliyun DashScope (CosyVoice) Options */}
-                    <div className="bg-[#050810]/40 border border-emerald-950/60 rounded-lg p-3 space-y-3 col-span-1 md:col-span-2">
-                      <div className="flex items-center justify-between border-b border-emerald-950/40 pb-1.5">
-                        <span className="text-[11px] font-mono font-bold text-emerald-400 tracking-widest">
-                          Alibaba Aliyun DashScope (CosyVoice SOTA Speech Model)
+                    {/* DashScope CosyVoice — Fallback Only */}
+                    <div className="bg-[#050810]/40 border border-amber-950/40 rounded-lg p-3 space-y-3 col-span-1 md:col-span-2">
+                      <div className="flex items-center justify-between border-b border-amber-950/30 pb-1.5">
+                        <span className="text-[11px] font-mono font-bold text-amber-400 tracking-widest">
+                          DashScope CosyVoice — {locale === "ar" ? "الاحتياطي التلقائي" : "Auto Fallback"}
                         </span>
-                        <span className="text-[8px] text-teal-400 font-mono bg-teal-950/20 border border-teal-900/40 px-1 py-0.5 rounded">
-                          {locale === "ar" ? "قوة استثناية للهجات العربية" : "High-Performance CosyVoice"}
+                        <span className="text-[8px] text-amber-500 font-mono bg-amber-950/20 border border-amber-900/30 px-1.5 py-0.5 rounded">
+                          {locale === "ar" ? "يُفعَّل عند نفاد رصيد الأساسيين" : "Activates on primary quota exhaustion"}
                         </span>
                       </div>
-                      
+                      <div className="flex items-start gap-2 bg-amber-950/10 border border-amber-900/20 rounded-md px-2.5 py-2">
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span className="text-[10px] text-amber-400/80 font-mono leading-relaxed">
+                          {locale === "ar"
+                            ? "هذا المحرك يعمل تلقائياً فقط كاحتياطي عندما تنفد رصيد Google TTS وElevenLabs معاً. لا حاجة لأي إعداد يدوي."
+                            : "This engine activates automatically only as a fallback when both Google TTS and ElevenLabs exhaust their quotas. No manual configuration needed."}
+                        </span>
+                      </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div className="space-y-1">
                           <label className="text-[10px] text-gray-400 font-mono block">
-                            {locale === "ar" ? "مفتاح مكتبة DashScope API Key:" : "DashScope API Key:"}
-                          </label>
-                          <input
-                            type="password"
-                            value={settings.dashscopeApiKey || ""}
-                            onChange={(e) => updateSettings({ ...settings, dashscopeApiKey: e.target.value })}
-                            className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
-                            placeholder="sk-..."
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-[10px] text-gray-400 font-mono block">
-                            {locale === "ar" ? "رابط نقطة الاتصال المتوافقة (Base URL):" : "OpenAI-Compatible Base URL:"}
+                            {locale === "ar" ? "الصوت الاحتياطي (Voice Actor):" : "Fallback Voice Actor:"}
                           </label>
                           <input
                             type="text"
-                            value={settings.dashscopeBaseUrl || ""}
-                            onChange={(e) => updateSettings({ ...settings, dashscopeBaseUrl: e.target.value })}
-                            className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-[10px] text-gray-400 font-mono block">
-                            {locale === "ar" ? "معرّف النموذج النشط (Model ID):" : "Model Identifier:"}
-                          </label>
-                          <input
-                            type="text"
-                            value={settings.dashscopeModel || ""}
-                            onChange={(e) => updateSettings({ ...settings, dashscopeModel: e.target.value })}
-                            className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-[10px] text-gray-400 font-mono block">
-                            {locale === "ar" ? "اسم المعلق الصوتي المعتمد (Voice Actor):" : "Preferred Speaker/Voice Actor ID:"}
-                          </label>
-                          <input
-                            type="text"
-                            value={settings.dashscopeVoice || ""}
+                            value={settings.dashscopeVoice || "alloy"}
                             onChange={(e) => updateSettings({ ...settings, dashscopeVoice: e.target.value })}
-                            className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                            className="w-full bg-[#03050a] border border-amber-950/50 focus:border-amber-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
                           />
+                        </div>
+                        <div className="flex items-center gap-2 bg-emerald-950/10 border border-emerald-900/30 rounded-md px-2.5 py-1.5 self-end">
+                          <Lock className="h-3 w-3 text-emerald-500 shrink-0" />
+                          <span className="text-[10px] text-emerald-400 font-mono">
+                            {locale === "ar" ? "المفتاح مُدار server-side" : "Key managed server-side"}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -1119,28 +1079,28 @@ export default function App() {
                     {[
                       {
                         method: "POST",
-                        p: "/api/gemini/analyze",
+                        p: "/api/ai/analyze",
                         descAr: "يقوم بقبول هدف المشروع واستخلاص النوايا المهيكلة، الأدوار، الحساسيات، والمخاطر المعمارية عبر الاستنتاج الطبيعي.",
                         descEn: "Receives project prompt intent string and returns structured risk variables and strict architecture sensitivity logs.",
                         payload: { intent: "E-commerce platform..." }
                       },
                       {
                         method: "POST",
-                        p: "/api/gemini/interrogate",
+                        p: "/api/ai/interrogate",
                         descAr: "يستقبل النوايا والمخرجات السابقة ويولد شجرة أسئلة مصيرية متأقلمة مع الإجابات لحل الديون والخيارات الفنية.",
                         descEn: "Generates custom responsive interrogation question arrays to explore trade-off architectures dynamically.",
                         payload: { intent: "Home booking SaaS...", analysis: {} }
                       },
                       {
                         method: "POST",
-                        p: "/api/gemini/constitution",
+                        p: "/api/ai/constitution",
                         descAr: "يقوم بصياغة 4 قوانين دستورية فولاذية غير قابلة للخرق تشمل الهيكل، الأمان، الجودة، والحوكمة التقنية.",
                         descEn: "Formulates exactly 4 unbreakable, highly specific secure governance laws tailored to specified technology choices.",
                         payload: { intent: "Cryptocurrency ledger...", decisions: [] }
                       },
                       {
                         method: "POST",
-                        p: "/api/gemini/blueprint",
+                        p: "/api/ai/blueprint",
                         descAr: "يقوم بإصدار معمارية الملفات بالكامل، والبرومبت الهندسي الشامل لبدء البناء التلقائي لشركاء البناء الآلي.",
                         descEn: "Outputs full folder layouts, sequence diagrams, database structures, templates, and master prompts for agents.",
                         payload: { intent: "Enterprise system...", decisions: [], constitution: {} }
@@ -1203,22 +1163,22 @@ export default function App() {
                         const path = e.target.value;
                         setSandboxPath(path);
                         // pre-fill correct sample JSON config
-                        if (path === "/api/gemini/analyze") {
+                        if (path === "/api/ai/analyze") {
                           setSandboxPayload(JSON.stringify({ intent: "A secure split payments ecosystem with real-time audit triggers." }, null, 2));
-                        } else if (path === "/api/gemini/interrogate") {
+                        } else if (path === "/api/ai/interrogate") {
                           setSandboxPayload(JSON.stringify({ intent: "Enterprise dashboard for inventory tracking", analysis: { goal: "Automated logistics tracking" } }, null, 2));
-                        } else if (path === "/api/gemini/constitution") {
+                        } else if (path === "/api/ai/constitution") {
                           setSandboxPayload(JSON.stringify({ intent: "High volume stock feed portal", decisions: [{ nodeName: "Database", nodeNameAr: "قاعدة بيانات", options: [{ name: "Redis Cache", recommended: true }] }] }, null, 2));
-                        } else if (path === "/api/gemini/blueprint") {
+                        } else if (path === "/api/ai/blueprint") {
                           setSandboxPayload(JSON.stringify({ intent: "Secure API proxy with rate limiting rules", decisions: [], constitution: { laws: [{ id: "SEC_1", titleEn: "API SSL enforced rules" }] } }, null, 2));
                         }
                       }}
                       className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-2.5 text-xs text-gray-200 focus:outline-none transition-all cursor-pointer font-mono"
                     >
-                      <option value="/api/gemini/analyze">POST /api/gemini/analyze</option>
-                      <option value="/api/gemini/interrogate">POST /api/gemini/interrogate</option>
-                      <option value="/api/gemini/constitution">POST /api/gemini/constitution</option>
-                      <option value="/api/gemini/blueprint">POST /api/gemini/blueprint</option>
+                      <option value="/api/ai/analyze">POST /api/ai/analyze</option>
+                      <option value="/api/ai/interrogate">POST /api/ai/interrogate</option>
+                      <option value="/api/ai/constitution">POST /api/ai/constitution</option>
+                      <option value="/api/ai/blueprint">POST /api/ai/blueprint</option>
                     </select>
                   </div>
 

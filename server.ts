@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
+import rateLimit from "express-rate-limit";
 
 dotenv.config();
 
@@ -10,10 +11,33 @@ app.use(express.json());
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 5000;
 
-// DashScope/Qwen API configuration (Alibaba Cloud - qwen-max)
+// ─── AI ENGINE: DashScope / Qwen-Max (Alibaba Cloud) ─────────────────────────
 const DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY || "sk-5197fd58bb1e45158b739f3166169310";
 const DASHSCOPE_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 const QWEN_MODEL = "qwen-max";
+
+// ─── TTS ENGINE KEYS (Server-Side Only — never sent to client) ────────────────
+// Primary 1: Google Cloud TTS (Neural2 Arabic)
+const TTS_GOOGLE_KEY = process.env.GOOGLE_TTS_KEY || "AIzaSyCSapHS1N7Dw5eN86xAVWtd02taWu8Ia40";
+// Primary 2: ElevenLabs Premium TTS (Daniel voice — verified multilingual)
+const TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea";
+const TTS_ELEVENLABS_DEFAULT_VOICE = "onwK4e9ZLuTAKqWW03F9"; // Daniel
+// Fallback: DashScope CosyVoice (activates only when both primaries exhaust quota)
+const TTS_DASHSCOPE_BASE = "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+
+// ─── RATE LIMITING ────────────────────────────────────────────────────────────
+const aiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests — please wait before invoking the AI engine again." }
+});
+const ttsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  message: { error: "Too many TTS requests — please wait a moment." }
+});
 
 // Shared state to indicate if AI API is currently in backup mode
 let isBackupActive_Internal = false;
@@ -49,6 +73,87 @@ async function callQwen(prompt: string, jsonMode: boolean = true): Promise<strin
 
 function isQwenAvailable(): boolean {
   return DASHSCOPE_API_KEY.trim() !== "" && !isBackupActive_Internal;
+}
+
+// ─── TTS HELPER FUNCTIONS (Smart Cascade: Google → ElevenLabs → DashScope) ──
+function isTTSQuotaError(status: number, body: string): boolean {
+  if (status === 429 || status === 402) return true;
+  if (status === 400 && (body.includes("RESOURCE_EXHAUSTED") || body.toLowerCase().includes("quota"))) return true;
+  if (status === 403 && body.toLowerCase().includes("quota")) return true;
+  return false;
+}
+
+async function synthGoogle(cleanText: string, locale: string, voiceName?: string): Promise<string | null> {
+  const voiceN = voiceName || (locale === "ar" ? "ar-XA-Neural2-B" : "en-US-Neural2-F");
+  const langCode = locale === "ar" ? "ar-XA" : "en-US";
+  try {
+    const resp = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${TTS_GOOGLE_KEY}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        input: { text: cleanText },
+        voice: { languageCode: langCode, name: voiceN },
+        audioConfig: { audioEncoding: "MP3" }
+      })
+    });
+    if (!resp.ok) {
+      const errBody = await resp.text();
+      if (isTTSQuotaError(resp.status, errBody)) {
+        console.warn(`[TTS] Google quota/credit exhausted (${resp.status}) — cascading to ElevenLabs`);
+        return null;
+      }
+      throw new Error(`Google TTS: ${resp.status} — ${errBody}`);
+    }
+    const data = await resp.json() as any;
+    return data.audioContent as string;
+  } catch (err: any) {
+    if (err.message?.includes("Google TTS:")) throw err;
+    console.warn("[TTS] Google TTS network error — cascading:", err.message);
+    return null;
+  }
+}
+
+async function synthElevenLabs(cleanText: string, voiceId?: string): Promise<string | null> {
+  const vid = voiceId || TTS_ELEVENLABS_DEFAULT_VOICE;
+  try {
+    const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vid}`, {
+      method: "POST",
+      headers: { "xi-api-key": TTS_ELEVENLABS_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: cleanText,
+        model_id: "eleven_multilingual_v2",
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 }
+      })
+    });
+    if (!resp.ok) {
+      const errBody = await resp.text();
+      if (isTTSQuotaError(resp.status, errBody)) {
+        console.warn(`[TTS] ElevenLabs quota/credit exhausted (${resp.status}) — cascading to DashScope`);
+        return null;
+      }
+      throw new Error(`ElevenLabs TTS: ${resp.status} — ${errBody}`);
+    }
+    const buffer = await resp.arrayBuffer();
+    return Buffer.from(buffer).toString("base64");
+  } catch (err: any) {
+    if (err.message?.includes("ElevenLabs TTS:")) throw err;
+    console.warn("[TTS] ElevenLabs network error — cascading:", err.message);
+    return null;
+  }
+}
+
+async function synthDashScope(cleanText: string, voice?: string): Promise<string> {
+  const resp = await fetch(`${TTS_DASHSCOPE_BASE}/audio/speech`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${DASHSCOPE_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "cosyvoice-v1", input: cleanText, voice: voice || "alloy" })
+  });
+  if (!resp.ok) {
+    const errBody = await resp.text();
+    throw new Error(`DashScope TTS: ${resp.status} — ${errBody}`);
+  }
+  const buffer = await resp.arrayBuffer();
+  return Buffer.from(buffer).toString("base64");
 }
 
 // Resilient parsing utility designed to handle common JSON syntax issues with generated text (like unescaped newlines/quotes or markdown wrapping)
@@ -604,7 +709,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_score ON sovereign_audit_history_v1(audit_s
 ### 5. STRICT NAMING RULES (قواعد تسمية النظم والكيانات)
 - **Directories**: Always lowercase with hyphens (e.g., \`src/components\`, \`infra/docker\`). No camelCase folder indices.
 - **Components**: Always PascalCase (e.g., \`SovereignAuditor.tsx\`, \`ArchitectureGraph.tsx\`).
-- **Endpoints & Paths**: Always kebab-case for URL segments (e.g., \`/api/gemini/compare\`, \`/api/health\`).
+- **Endpoints & Paths**: Always kebab-case for URL segments (e.g., \`/api/ai/compare\`, \`/api/health\`).
 - **Database Tables & Keys**: Always snake_case and indexed explicitly (e.g., \`system_governance_rules_v1\`, \`log_id\`).
 
 ---
@@ -656,7 +761,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_score ON sovereign_audit_history_v1(audit_s
 ---
 
 ### 9. API ENDPOINT CONTRACTS (عقود مسارات الـ API وعينات الـ Payloads)
-- **POST /api/gemini/compare**:
+- **POST /api/ai/compare**:
   - *Request Body*: \`{ intent: string, systemType: string, decisions: Array, constitution: Object }\`
   - *Response Schema*: Side-by-side array profiles, percentile scores, loopholes list, failures reference.
   - *Rate Limit Policy*: Block clients generating more than 15 payloads per minute.
@@ -704,7 +809,7 @@ You MUST explicitly address and fulfill the following 11 architectural modules i
 5. [STRICT NAMING RULES]
    - Directories: lowercase with hyphens (e.g., src/components, src/services).
    - Components: pascalCase class/functional elements (e.g. SovereignAuditor).
-   - Endpoints: kebab-case paths (e.g. /api/gemini/compare).
+   - Endpoints: kebab-case paths (e.g. /api/ai/compare).
 
 6. [FOLDER TREE INDEX]
    - Full 11-system folder structural diagram showing backend controllers, safety proxies, custom styling sheets, and D3 simulator modules.
@@ -718,7 +823,7 @@ You MUST explicitly address and fulfill the following 11 architectural modules i
    - ArchitectureGraph (Inputs: blueprint; outputs responsive interactive HTML5 D3.js force maps).
 
 9. [API ENDPOINT & PAYLOAD CONTRACTS]
-   - POST /api/gemini/compare: processes intent, systemType, decisions, returns structured side-by-side dimensions.
+   - POST /api/ai/compare: processes intent, systemType, decisions, returns structured side-by-side dimensions.
    - Enforces limit of 15 requests/minute.
 
 10. [STATE TRANSACTION & INTEGRITY}
@@ -1030,7 +1135,7 @@ app.post("/api/settings/backup", (req, res) => {
 });
 
 // 1. INTENT EXTRACTION
-app.post("/api/gemini/analyze", async (req, res) => {
+app.post("/api/ai/analyze", aiLimiter, async (req, res) => {
   const { intent } = req.body;
   if (!intent) {
     return res.status(400).json({ error: "Intent parameter is required" });
@@ -1073,7 +1178,7 @@ app.post("/api/gemini/analyze", async (req, res) => {
 });
 
 // 2. DEEP INTERROGATION
-app.post("/api/gemini/interrogate", async (req, res) => {
+app.post("/api/ai/interrogate", aiLimiter, async (req, res) => {
   const { intent, analysis } = req.body;
   if (!intent) {
     return res.status(400).json({ error: "Intent parameter is required" });
@@ -1146,7 +1251,7 @@ app.post("/api/gemini/interrogate", async (req, res) => {
 });
 
 // 3. DECISION INTELLIGENCE
-app.post("/api/gemini/decision", async (req, res) => {
+app.post("/api/ai/decision", aiLimiter, async (req, res) => {
   const { intent, answers, analysis, questions } = req.body;
 
   if (!isQwenAvailable()) {
@@ -1216,7 +1321,7 @@ app.post("/api/gemini/decision", async (req, res) => {
 });
 
 // 4. CONSTITUTION
-app.post("/api/gemini/constitution", async (req, res) => {
+app.post("/api/ai/constitution", aiLimiter, async (req, res) => {
   const { intent, decisions, answers, analysis, questions } = req.body;
 
   if (!isQwenAvailable()) {
@@ -1265,7 +1370,7 @@ app.post("/api/gemini/constitution", async (req, res) => {
 });
 
 // 5. TECHNICAL BLUEPRINT
-app.post("/api/gemini/blueprint", async (req, res) => {
+app.post("/api/ai/blueprint", aiLimiter, async (req, res) => {
   const { intent, decisions, constitution, answers, analysis, questions } = req.body;
 
   if (!isQwenAvailable()) {
@@ -1348,7 +1453,7 @@ app.post("/api/gemini/blueprint", async (req, res) => {
 });
 
 // 6. SOVEREIGN FORECAST
-app.post("/api/gemini/forecast", async (req, res) => {
+app.post("/api/ai/forecast", aiLimiter, async (req, res) => {
   const { intent, decisions, blueprint } = req.body;
 
   if (!isQwenAvailable()) {
@@ -1383,7 +1488,7 @@ app.post("/api/gemini/forecast", async (req, res) => {
 });
 
 // 7. CONSTITUTIONAL RED-TEAM CHAT AUDITOR
-app.post("/api/gemini/chat", async (req, res) => {
+app.post("/api/ai/chat", aiLimiter, async (req, res) => {
   const { chatHistory, message, constitution } = req.body;
 
   if (!isQwenAvailable()) {
@@ -1410,7 +1515,7 @@ app.post("/api/gemini/chat", async (req, res) => {
 });
 
 // 8. AI CONSTITUTION COMPARISON SANDBOX
-app.post("/api/gemini/compare", async (req, res) => {
+app.post("/api/ai/compare", aiLimiter, async (req, res) => {
   const { intent, systemType, decisions, constitution } = req.body;
 
   if (!isQwenAvailable()) {
@@ -1482,7 +1587,7 @@ app.post("/api/gemini/compare", async (req, res) => {
 });
 
 // 9. SYSTEM AMENDMENT AUDITOR
-app.post("/api/gemini/amend", async (req, res) => {
+app.post("/api/ai/amend", aiLimiter, async (req, res) => {
   const { intent, systemType, amendmentRequest, constitution, blueprint, decisions } = req.body;
 
   if (!isQwenAvailable()) {
@@ -1537,105 +1642,66 @@ app.post("/api/gemini/amend", async (req, res) => {
   }
 });
 
-// 10. SOVEREIGN ADVANCED MULTI-ENGINE PREMIUM TEXT-TO-SPEECH PROXY
-app.post("/api/tts", async (req, res) => {
-  const { text, provider, keys, config, locale } = req.body;
+// 10. SOVEREIGN SMART TTS CASCADE PROXY
+// Priority: Google (Primary) → ElevenLabs (Primary) → DashScope CosyVoice (Fallback on quota exhaustion)
+// All API keys are managed server-side only — never exposed to the client.
+app.post("/api/tts", ttsLimiter, async (req, res) => {
+  const { text, provider, config, locale } = req.body;
+  // NOTE: Any "keys" from client body are intentionally ignored for security.
+  // Server uses its own environment-managed keys exclusively.
 
   if (!text) {
     return res.status(400).json({ error: "Text content is required for synthesis" });
   }
 
-  // Clean out voice/stage cue brackets (e.g. [نبرة هادئة وتحليلية]) to optimize speaking flow
   const cleanText = text.replace(/\[[^\]]+\]/g, "").trim();
+  const lang = locale || "ar";
+  const voiceConfig = config || {};
 
   try {
-    if (provider === "google") {
-      const apiKey = keys?.google || "AIzaSyCSapHS1N7Dw5eN86xAVWtd02taWu8Ia40";
-      const voiceName = config?.googleVoice || (locale === "ar" ? "ar-XA-Neural2-B" : "en-US-Neural2-F");
-      
-      const response = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          input: { text: cleanText },
-          voice: { languageCode: locale === "ar" ? "ar-XA" : "en-US", name: voiceName },
-          audioConfig: { audioEncoding: "MP3" }
-        })
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Google Cloud TTS error: ${response.status} - ${errorText}`);
+    // ── "auto" or "google": Google primary → ElevenLabs → DashScope cascade ──
+    if (!provider || provider === "auto" || provider === "google") {
+      const googleAudio = await synthGoogle(cleanText, lang, voiceConfig.googleVoice);
+      if (googleAudio) {
+        return res.json({ audioContent: googleAudio, usedProvider: "google" });
       }
+      // Google quota exhausted → try ElevenLabs
+      const elevenAudio = await synthElevenLabs(cleanText, voiceConfig.elevenVoiceId);
+      if (elevenAudio) {
+        return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs" });
+      }
+      // ElevenLabs quota exhausted → DashScope final fallback
+      console.log("[TTS] Both primaries exhausted — activating DashScope CosyVoice fallback");
+      const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
+      return res.json({ audioContent: dashAudio, usedProvider: "dashscope" });
+    }
 
-      const data = await response.json();
-      return res.json({ audioContent: data.audioContent });
-    } 
-    
+    // ── "elevenlabs": ElevenLabs primary → DashScope fallback ──
     if (provider === "elevenlabs") {
-      const apiKey = keys?.elevenlabs || "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea";
-      // ElevenLabs voice defaults - Daniel (onwK4e9ZLuTAKqWW03F9) - verified working multilingual voice.
-      const voiceId = config?.elevenVoiceId || "onwK4e9ZLuTAKqWW03F9"; 
-
-      const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
-        method: "POST",
-        headers: {
-          "xi-api-key": apiKey,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          text: cleanText,
-          model_id: "eleven_multilingual_v2",
-          voice_settings: {
-            stability: 0.5,
-            similarity_boost: 0.75
-          }
-        })
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`ElevenLabs TTS error: ${response.status} - ${errorText}`);
+      const elevenAudio = await synthElevenLabs(cleanText, voiceConfig.elevenVoiceId);
+      if (elevenAudio) {
+        return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs" });
       }
-
-      const buffer = await response.arrayBuffer();
-      const base64Audio = Buffer.from(buffer).toString("base64");
-      return res.json({ audioContent: base64Audio });
+      console.log("[TTS] ElevenLabs quota exhausted — cascading to DashScope");
+      const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
+      return res.json({ audioContent: dashAudio, usedProvider: "dashscope" });
     }
 
+    // ── "dashscope": Direct DashScope (no cascade needed) ──
     if (provider === "dashscope") {
-      const apiKey = keys?.dashscope || "sk-5197fd58bb1e45158b739f3166169310";
-      const baseUrl = config?.dashscopeBaseUrl || "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
-      const model = config?.dashscopeModel || "cosyvoice-v1";
-      const voice = config?.dashscopeVoice || "alloy"; // default voice for openai-compatible flow or cosyvoice
-
-      const response = await fetch(`${baseUrl}/audio/speech`, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${apiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: model,
-          input: cleanText,
-          voice: voice
-        })
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`DashScope/Alibaba TTS error: ${response.status} - ${errorText}`);
-      }
-
-      const buffer = await response.arrayBuffer();
-      const base64Audio = Buffer.from(buffer).toString("base64");
-      return res.json({ audioContent: base64Audio });
+      const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
+      return res.json({ audioContent: dashAudio, usedProvider: "dashscope" });
     }
 
-    return res.status(400).json({ error: `Unsupported or unknown TTS provider: ${provider}` });
+    // ── "browser": client-side only, no server action ──
+    if (provider === "browser") {
+      return res.status(400).json({ error: "Browser speech synthesis runs client-side. No server action required." });
+    }
+
+    return res.status(400).json({ error: `Unsupported TTS provider: ${provider}` });
   } catch (err: any) {
-    console.error("Sovereign Premium TTS synthesis failed:", err.message || err);
-    return res.status(500).json({ error: `Text-to-speech rendering failed: ${err.message || err}` });
+    console.error("[TTS] All synthesis engines failed:", err.message || err);
+    return res.status(500).json({ error: `TTS rendering failed: ${err.message || err}` });
   }
 });
 

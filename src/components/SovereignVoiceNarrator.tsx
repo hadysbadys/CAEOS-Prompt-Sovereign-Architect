@@ -420,12 +420,11 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
   const playPremiumTTS = async (speechText: string) => {
     setIsLoadingAudio(true);
     try {
-      const provider = settings?.ttsProvider || "google";
+      const provider = settings?.ttsProvider || "auto";
+      // Only send non-sensitive voice config — API keys are managed server-side
       const config = {
         googleVoice: settings?.googleVoice,
         elevenVoiceId: settings?.elevenLabsVoiceId,
-        dashscopeBaseUrl: settings?.dashscopeBaseUrl,
-        dashscopeModel: settings?.dashscopeModel,
         dashscopeVoice: settings?.dashscopeVoice
       };
 
@@ -435,11 +434,6 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
         body: JSON.stringify({
           text: speechText,
           provider: provider,
-          keys: {
-            google: settings?.googleApiKey,
-            elevenlabs: settings?.elevenLabsApiKey,
-            dashscope: settings?.dashscopeApiKey
-          },
           config: config,
           locale: locale
         })
@@ -453,6 +447,11 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
       const data = await res.json();
       if (!data.audioContent) {
         throw new Error("No audio payload returned from servers");
+      }
+
+      // Log which provider was actually used (may differ from requested if cascading occurred)
+      if (data.usedProvider && data.usedProvider !== (settings?.ttsProvider || "auto")) {
+        console.info(`[TTS] Cascaded to fallback provider: ${data.usedProvider} (primary exhausted)`);
       }
 
       // Play synthesized base64 MP3 block
@@ -542,8 +541,9 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
 
   const providerLabelMap: Record<string, string> = {
     browser: locale === "ar" ? "نظام المتصفح المدمج (مجاني ومحلي)" : "Local Browser Synth (Free)",
-    google: "Google Cloud TTS (Neural2)",
-    elevenlabs: "ElevenLabs AI Premium",
+    auto: locale === "ar" ? "ذكي تلقائي: Google → ElevenLabs → DashScope" : "Smart Auto: Google → ElevenLabs → DashScope",
+    google: "Google Cloud TTS (Neural2 Arabic)",
+    elevenlabs: "ElevenLabs AI Premium (Daniel)",
     dashscope: "Aliyun DashScope (CosyVoice)"
   };
 

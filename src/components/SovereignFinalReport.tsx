@@ -69,7 +69,7 @@ export const SovereignFinalReport: React.FC<SovereignFinalReportProps> = ({
     setAmendmentReport(null);
 
     try {
-      const response = await fetch("/api/gemini/amend", {
+      const response = await fetch("/api/ai/amend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -84,22 +84,15 @@ export const SovereignFinalReport: React.FC<SovereignFinalReportProps> = ({
       const data = await response.json();
       setAmendmentReport(data);
     } catch (err) {
-      console.error(err);
-      // Client-side robust fallback is extremely rich to keep application bulletproof
-      setAmendmentReport({
-        status: "WARNING_APPROVED",
-        suitabilityScore: 82,
-        decisionAr: "اعتماد مشروط للنظام الفرعي المستجد",
-        decisionEn: "Conditional approval for custom subsystem layer",
-        analysisAr: "حدث خطأ غير متوقع بالاتصال، دخل النظام في طور المحاكاة وحقق التوافق بنسبة 82%.",
-        analysisEn: "Network latency occurred. The local simulator mode checked the amendment and evaluated 82% compatibility.",
-        proposedFilesUpdates: [
-          { path: "src/components/CustomAmendView.tsx", purposeAr: "توليد طبقة التعديل", purposeEn: "Generate custom view layer element", action: "CREATE" }
-        ],
-        constitutionImpactAr: "يحافظ على نصوص الدستور الأربعة دون انحراف كودي.",
-        constitutionImpactEn: "No draft drift detected. The project core constitution laws encompass this modification.",
-        securityComplianceScore: 85
-      });
+      console.error("[SovereignFinalReport] Amendment API error:", err);
+      // Show a clear error state — do NOT fake a passing score
+      setAmendmentReport(null);
+      const errMsg = err instanceof Error ? err.message : String(err);
+      alert(
+        locale === "ar"
+          ? `⚠️ فشل الاتصال بمحرك التدقيق: ${errMsg}\nتحقق من اتصالك بالإنترنت وأعد المحاولة.`
+          : `⚠️ Amendment audit engine unreachable: ${errMsg}\nPlease check your connection and try again.`
+      );
     } finally {
       setAmendingLoading(false);
     }

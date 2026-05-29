@@ -228,11 +228,20 @@ export const ZenAudioEngine: React.FC<ZenAudioEngineProps> = ({ locale }) => {
     }
   };
 
-  // Handle Preset swapping in real-time
+  // Handle Preset swapping in real-time — with safe async teardown to prevent ghost oscillators
   const handlePresetSelect = (newPreset: SoundPreset) => {
     setPreset(newPreset);
     if (isPlaying && audioCtxRef.current && filterRef.current) {
-      setupOscils(audioCtxRef.current, filterRef.current, newPreset);
+      // Stop all current nodes first, then wait a frame before starting new ones
+      stopAllAudioNodes();
+      const ctx = audioCtxRef.current;
+      const filter = filterRef.current;
+      // Micro-delay ensures AudioContext processes the stops before new nodes start
+      setTimeout(() => {
+        if (ctx && filter && ctx.state !== "closed") {
+          setupOscils(ctx, filter, newPreset);
+        }
+      }, 80);
     }
   };
 
