@@ -6,3 +6,6 @@
 - [CAEOS Phase 10 Quick Wins](phase10-quickwins.md) — Lazy Loading مُطبَّق على 11 مكوناً ثقيلاً؛ StageLoadingSkeleton prop هو variant لا type
 - [CAEOS Video Background](video-bg.md) — الفيديو يُعاكَس counter-filter في light mode؛ opacity 0.18-0.22؛ gradient overlay dynamic حسب darkMode
 - [CAEOS Design System](design-system.md) — index.css يحتوي design system كامل: .glass-card/.glass-card-elevated (glassmorphism)، .btn-primary/.btn-ghost، .text-gradient-hero (animated)، .input-glow، .pipeline-line-active، .feature-card؛ لا Tailwind dark: variants
+- [CAEOS Stage Animations](stage-animations.md) — framer-motion مُثبَّت؛ استخدم motion.div بدل div في Stage title cards؛ AnimatePresence للقوانين بـ staggered delay؛ closing tags يجب تغييرها من </div> إلى </motion.div>
+- [CAEOS Law Cards](law-cards.md) — 4 قوانين بألوان: law-architecture(أخضر)/law-security(أحمر)/law-quality(أزرق)/law-governance(بنفسجي)؛ يُستخدَم [idx%4] للاختيار؛ .law-card CSS class مع border-left ملوَّن
+- [CAEOS Live Stats](live-stats.md) — platformStats state يُحمَّل من /api/stats في useEffect؛ totals هي strings ليست numbers (parseInt مطلوب)؛ يُحدَّث عند تغيير currentStep

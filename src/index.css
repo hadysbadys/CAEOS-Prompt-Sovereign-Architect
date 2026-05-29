@@ -380,3 +380,204 @@ body {
 .scrollbar-thin::-webkit-scrollbar { width: 3px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(16,185,129,0.2); }
 .scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* ══════════════════════════════════════════════════════
+   LAW CARDS — colored per type
+══════════════════════════════════════════════════════ */
+.law-card {
+  background: rgba(5, 8, 16, 0.85);
+  border: 1px solid rgba(16,185,129,0.12);
+  border-left-width: 3px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.02), 0 2px 12px rgba(0,0,0,0.3);
+  transition: all 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+.law-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: linear-gradient(135deg, currentColor, transparent);
+  opacity: 0.03;
+  pointer-events: none;
+}
+.law-card:hover { box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+
+.law-architecture { border-left-color: #10b981; }
+.law-security     { border-left-color: #ef4444; }
+.law-quality      { border-left-color: #3b82f6; }
+.law-governance   { border-left-color: #a855f7; }
+
+/* ══════════════════════════════════════════════════════
+   DECISION OPTION CARDS
+══════════════════════════════════════════════════════ */
+.decision-opt-card {
+  background: rgba(4, 7, 16, 0.9);
+  border: 1px solid rgba(16,185,129,0.08);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.decision-opt-card:hover {
+  border-color: rgba(16,185,129,0.25);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4), 0 0 12px rgba(16,185,129,0.06);
+  transform: translateY(-1px);
+}
+.decision-opt-card.recommended {
+  background: rgba(16,185,129,0.04);
+  border-color: rgba(16,185,129,0.3);
+  box-shadow: 0 0 20px rgba(16,185,129,0.08), inset 0 1px 0 rgba(16,185,129,0.08);
+}
+
+/* ══════════════════════════════════════════════════════
+   INTERROGATION OPTION CARDS
+══════════════════════════════════════════════════════ */
+.option-card {
+  background: rgba(4, 6, 12, 0.8);
+  border: 1px solid rgba(16,185,129,0.08);
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+.option-card:hover {
+  border-color: rgba(16,185,129,0.2);
+  background: rgba(16,185,129,0.04);
+}
+.option-card.selected {
+  background: rgba(16,185,129,0.06);
+  border-color: rgba(16,185,129,0.4);
+  box-shadow: 0 0 16px rgba(16,185,129,0.08), inset 0 0 0 1px rgba(16,185,129,0.15);
+}
+
+/* ══════════════════════════════════════════════════════
+   STAGE SECTION HEADER
+══════════════════════════════════════════════════════ */
+.stage-section-header {
+  background: linear-gradient(135deg, rgba(9,16,31,0.95) 0%, rgba(5,8,16,0.98) 100%);
+  border: 1px solid rgba(16,185,129,0.1);
+  box-shadow: 0 4px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(16,185,129,0.06);
+  position: relative;
+  overflow: hidden;
+}
+.stage-section-header::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(16,185,129,0.4), transparent);
+}
+
+/* ══════════════════════════════════════════════════════
+   METRIC SCORE BLOCK
+══════════════════════════════════════════════════════ */
+.metric-score-block {
+  background: rgba(5, 8, 16, 0.9);
+  border: 1px solid rgba(16,185,129,0.1);
+  transition: all 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+.metric-score-block:hover {
+  border-color: rgba(16,185,129,0.3);
+  box-shadow: 0 0 20px rgba(16,185,129,0.06);
+}
+
+/* ══════════════════════════════════════════════════════
+   SCORE BAR ANIMATION
+══════════════════════════════════════════════════════ */
+@keyframes score-fill {
+  from { width: 0%; }
+  to   { width: var(--score-pct); }
+}
+.score-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(16,185,129,0.15);
+  overflow: hidden;
+}
+.score-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  animation: score-fill 1s ease-out 0.3s both;
+}
+
+/* ══════════════════════════════════════════════════════
+   STAGE TRANSITION ANIMATION
+══════════════════════════════════════════════════════ */
+@keyframes stage-enter {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes stage-exit {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-16px); }
+}
+.stage-animate-in  { animation: stage-enter 0.4s cubic-bezier(0.16,1,0.3,1) both; }
+.stage-animate-out { animation: stage-exit  0.25s ease-in both; }
+
+/* ══════════════════════════════════════════════════════
+   RATIONALE BANNER
+══════════════════════════════════════════════════════ */
+.rationale-banner {
+  background: rgba(16,185,129,0.04);
+  border: 1px solid rgba(16,185,129,0.1);
+  border-left: 2px solid rgba(16,185,129,0.5);
+}
+
+/* ══════════════════════════════════════════════════════
+   TAG PILLS
+══════════════════════════════════════════════════════ */
+.entity-tag {
+  background: rgba(16,185,129,0.08);
+  border: 1px solid rgba(16,185,129,0.2);
+  color: #34d399;
+  font-size: 10px;
+  font-family: "JetBrains Mono", monospace;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  display: inline-block;
+}
+.constraint-tag {
+  background: rgba(245,158,11,0.06);
+  border: 1px solid rgba(245,158,11,0.2);
+  color: #fbbf24;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.risk-tag {
+  background: rgba(239,68,68,0.05);
+  border-left: 2px solid rgba(239,68,68,0.4);
+  padding: 5px 10px;
+  border-radius: 4px;
+}
+
+/* ══════════════════════════════════════════════════════
+   QUESTION TYPE BADGES
+══════════════════════════════════════════════════════ */
+.q-badge-database   { background: rgba(6,182,212,0.1);  color: #22d3ee; border: 1px solid rgba(6,182,212,0.25); }
+.q-badge-backend    { background: rgba(16,185,129,0.1); color: #34d399; border: 1px solid rgba(16,185,129,0.25); }
+.q-badge-frontend   { background: rgba(168,85,247,0.1); color: #c084fc; border: 1px solid rgba(168,85,247,0.25); }
+.q-badge-security   { background: rgba(239,68,68,0.1);  color: #f87171; border: 1px solid rgba(239,68,68,0.25); }
+.q-badge-default    { background: rgba(16,185,129,0.08); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.2); }
+
+/* ══════════════════════════════════════════════════════
+   PROGRESS INDICATOR
+══════════════════════════════════════════════════════ */
+.top-progress-bar {
+  position: fixed;
+  top: 0; left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #10b981, #34d399, #06b6d4);
+  background-size: 200% 100%;
+  animation: gradient-shift 1.5s linear infinite, progress-grow 0.4s ease-out both;
+  z-index: 9999;
+  box-shadow: 0 0 8px rgba(16,185,129,0.5);
+}
+@keyframes progress-grow {
+  from { width: 0; }
+  to   { width: var(--progress-width, 100%); }
+}
+

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Shield,
   Cpu,
@@ -215,6 +216,19 @@ export default function App() {
     setToasts(prev => [...prev.slice(-4), { id, type, msg }]);
     setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4200);
   };
+
+  // Platform live stats
+  const [platformStats, setPlatformStats] = useState({ total_projects: 0, total_constitutions: 0, total_blueprints: 0, total_amendments: 0 });
+  useEffect(() => {
+    fetch("/api/stats").then(r => r.json()).then(d => {
+      if (d?.totals) setPlatformStats({
+        total_projects: parseInt(d.totals.total_projects || "0"),
+        total_constitutions: parseInt(d.totals.total_constitutions || "0"),
+        total_blueprints: parseInt(d.totals.total_blueprints || "0"),
+        total_amendments: parseInt(d.totals.total_amendments || "0"),
+      });
+    }).catch(() => {});
+  }, [currentStep]);
 
   // Dark mode persistence effect
   useEffect(() => {
@@ -1478,17 +1492,18 @@ export default function App() {
                     : "A 5-stage intelligent pipeline that transforms your raw idea into complete engineering specifications — analysis, interrogation, decisions, constitution, and a real-code blueprint."}
                 </p>
 
-                {/* ── Stats Row ── */}
-                <div className="flex flex-wrap items-center justify-center gap-4 mb-7 animate-fade-up" style={{ animationDelay: "0.15s" }}>
+                {/* ── Stats Row — Live from /api/stats ── */}
+                <div className="flex flex-wrap items-center justify-center gap-3 mb-7 animate-fade-up" style={{ animationDelay: "0.15s" }}>
                   {[
-                    { valueAr: "5", valueEn: "5", labelAr: "مراحل معالجة", labelEn: "Pipeline Stages", color: "#10b981" },
-                    { valueAr: "4+", valueEn: "4+", labelAr: "محركات تصدير", labelEn: "Export Engines", color: "#06b6d4" },
-                    { valueAr: String(previousProjects.length || "∞"), valueEn: String(previousProjects.length || "∞"), labelAr: "مشروع محفوظ", labelEn: "Saved Projects", color: "#a855f7" },
-                    { valueAr: "100%", valueEn: "100%", labelAr: "مفتوح المصدر", labelEn: "Open Access", color: "#f59e0b" },
+                    { value: "5",  labelAr: "مراحل ذكاء اصطناعي", labelEn: "AI Pipeline Stages",  color: "#10b981", icon: "🔗" },
+                    { value: String(platformStats.total_projects  || previousProjects.length || "0"), labelAr: "مشروع معمّد", labelEn: "Projects Sealed", color: "#06b6d4", icon: "📦" },
+                    { value: String(platformStats.total_constitutions || "0"), labelAr: "دستور مُصاغ", labelEn: "Constitutions", color: "#a855f7", icon: "📜" },
+                    { value: String(platformStats.total_blueprints || "0"), labelAr: "بلوبرنت تقني", labelEn: "Blueprints", color: "#f59e0b", icon: "🏗️" },
                   ].map((s, i) => (
-                    <div key={i} className="stat-card px-4 py-2.5 rounded-xl text-center min-w-[90px] animate-count-up" style={{ animationDelay: `${0.2 + i * 0.08}s` }}>
-                      <div className="text-xl font-black font-mono" style={{ color: s.color }}>{locale === "ar" ? s.valueAr : s.valueEn}</div>
-                      <div className="text-[10px] text-gray-500 mt-0.5">{locale === "ar" ? s.labelAr : s.labelEn}</div>
+                    <div key={i} className="stat-card px-4 py-3 rounded-xl text-center min-w-[92px] animate-count-up" style={{ animationDelay: `${0.2 + i * 0.07}s` }}>
+                      <div className="text-lg mb-0.5">{s.icon}</div>
+                      <div className="text-xl font-black font-mono leading-none" style={{ color: s.color }}>{s.value}</div>
+                      <div className="text-[9px] text-gray-600 mt-0.5 font-mono uppercase tracking-wide">{locale === "ar" ? s.labelAr : s.labelEn}</div>
                     </div>
                   ))}
                 </div>
@@ -1796,65 +1811,75 @@ export default function App() {
             />
 
             {/* Stage Title */}
-            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6">
-              <div className="flex items-start justify-between gap-4">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              className="stage-section-header rounded-2xl p-6"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-emerald-950/25 pb-4 mb-5">
                 <div className="space-y-1">
-                  <span className="text-xs text-emerald-400 font-mono tracking-widest uppercase">Stage 01: Layered Extraction</span>
+                  <span className="inline-flex items-center gap-2 text-[10px] text-emerald-400 font-mono tracking-widest uppercase bg-emerald-500/5 border border-emerald-500/15 px-2.5 py-1 rounded-full mb-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Stage 01 · Layered Extraction
+                  </span>
                   <h3 className="text-xl font-bold text-white">
                     {locale === "ar" ? "تحليل النوايا ورصد حساسية الثغرات" : "Intent Extraction & Vulnerability Mapping"}
                   </h3>
                 </div>
-                <div className="text-end font-mono text-xs text-gray-500">
-                  {locale === "ar" ? "المدخل المكتوب:" : "Captured Intent:"}
-                  <span className="block text-gray-300 font-sans mt-1 line-clamp-1 max-w-xs">{rawIntent}</span>
+                <div className="text-end font-mono text-xs text-gray-600 hidden sm:block">
+                  <div className="text-[9px] uppercase tracking-widest mb-1">{locale === "ar" ? "المدخل المكتوب" : "Captured Intent"}</div>
+                  <span className="block text-gray-400 font-sans line-clamp-2 max-w-[200px] text-[10px] leading-relaxed">{rawIntent}</span>
                 </div>
               </div>
 
               {/* Grid block displaying extracted cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* Core Objective Card */}
-                <div className="p-4 rounded-xl border border-emerald-950/40 bg-[#050810] space-y-2">
-                  <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs">
-                    <Activity className="h-4 w-4" />
-                    <span>{locale === "ar" ? "الهدف النموذجي" : "Core Objective"}</span>
+                <div className="glass-card rounded-xl p-4 space-y-3 border-t-2 border-t-emerald-500/40">
+                  <div className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                      <Activity className="h-3.5 w-3.5 text-emerald-400" />
+                    </div>
+                    <span className="text-[11px] font-bold text-emerald-300 font-mono uppercase tracking-wider">{locale === "ar" ? "الهدف الجوهري" : "Core Objective"}</span>
                   </div>
-                  <p className="text-[11px] text-gray-400 leading-relaxed">
+                  <p className="text-[11px] text-gray-300 leading-relaxed">
                     {locale === "ar" ? analysis.goalAr : analysis.goal}
                   </p>
-                  <div className="pt-2 border-t border-emerald-950/20">
-                    <span className="text-[9px] text-gray-600 font-mono uppercase tracking-widest">SYSTEM TYPE</span>
-                    <span className="block text-xs text-gray-300 font-bold mt-0.5">{locale === "ar" ? analysis.systemTypeAr : analysis.systemType}</span>
+                  <div className="pt-2 border-t border-emerald-950/20 flex items-center gap-2">
+                    <span className="text-[9px] font-mono bg-emerald-500/8 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-widest">
+                      {locale === "ar" ? analysis.systemTypeAr : analysis.systemType}
+                    </span>
                   </div>
                 </div>
 
                 {/* Extracted Entities */}
-                <div className="p-4 rounded-xl border border-emerald-950/40 bg-[#050810] space-y-2">
-                  <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs">
-                    <Cpu className="h-4 w-4" />
-                    <span>{locale === "ar" ? "الكيانات الهندسية" : "Relational Entities"}</span>
+                <div className="glass-card rounded-xl p-4 space-y-3 border-t-2 border-t-cyan-500/40">
+                  <div className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
+                      <Cpu className="h-3.5 w-3.5 text-cyan-400" />
+                    </div>
+                    <span className="text-[11px] font-bold text-cyan-300 font-mono uppercase tracking-wider">{locale === "ar" ? "الكيانات الهندسية" : "Relational Entities"}</span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {(locale === "ar" ? analysis.entitiesAr : analysis.entities).map((entity, i) => (
-                      <span key={i} className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/40 text-emerald-400 border border-emerald-900/30">
-                        {entity}
-                      </span>
+                      <span key={i} className="entity-tag">{entity}</span>
                     ))}
                   </div>
-                  <p className="text-[10px] text-gray-500 mt-2">
-                    {locale === "ar" ? "المكونات الأساسية لبناء قاعدة البيانات وحفظ السجلات." : "Architectural system boundaries required for building state indexes."}
-                  </p>
                 </div>
 
                 {/* Red Flag Security Vulnerabilities */}
-                <div className="p-4 rounded-xl border border-red-950/30 bg-[#0f0709] space-y-2">
-                  <div className="flex items-center gap-2 text-red-400 font-mono text-xs">
-                    <AlertTriangle className="h-4 w-4" />
-                    <span>{locale === "ar" ? "حساسية الأمن والتهديدات" : "Security Risks & Threat Models"}</span>
+                <div className="rounded-xl p-4 space-y-3 border border-red-950/40 border-t-2 border-t-red-500/50 bg-red-950/5">
+                  <div className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+                      <AlertTriangle className="h-3.5 w-3.5 text-red-400" />
+                    </div>
+                    <span className="text-[11px] font-bold text-red-300 font-mono uppercase tracking-wider">{locale === "ar" ? "مخاطر الأمان" : "Security Risks"}</span>
                   </div>
-                  <div className="space-y-1 pt-1">
+                  <div className="space-y-1.5">
                     {(locale === "ar" ? analysis.risksAr : analysis.risks).map((risk, i) => (
-                      <div key={i} className="text-[11px] text-gray-400 flex items-start gap-1">
-                        <span className="text-red-500 font-mono mt-0.5">•</span>
+                      <div key={i} className="risk-tag text-[11px] text-gray-300 flex items-start gap-2">
+                        <span className="text-red-400 font-mono mt-0.5 shrink-0">▸</span>
                         <span>{risk}</span>
                       </div>
                     ))}
@@ -1877,18 +1902,29 @@ export default function App() {
                   ))}
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Questions to configure details (The Interrogation form) */}
-            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-6" id="questions_card">
-              <div className="flex items-center justify-between border-b border-emerald-950/30 pb-4">
-                <div className="flex items-center gap-2">
-                  <Terminal className="h-5 w-5 text-emerald-400 animate-pulse" />
-                  <h4 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
-                    {locale === "ar" ? "محرك الاستجواب واستنتاج براهين القرار" : "Decision Intel - Blueprint Questionnaire"}
-                  </h4>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              className="stage-section-header rounded-2xl p-6 space-y-6"
+              id="questions_card"
+            >
+              <div className="flex items-center justify-between border-b border-emerald-950/25 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="h-8 w-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                    <Terminal className="h-4 w-4 text-emerald-400" />
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-emerald-400/70 font-mono uppercase tracking-widest block">Stage 02 · Interrogation</span>
+                    <h4 className="text-sm font-bold text-white font-mono">
+                      {locale === "ar" ? "محرك الاستجواب واستنتاج براهين القرار" : "Decision Intel — Blueprint Questionnaire"}
+                    </h4>
+                  </div>
                 </div>
-                <span className="text-xs text-emerald-400 font-mono">
+                <span className="text-[10px] font-mono bg-emerald-500/8 text-emerald-400 border border-emerald-500/20 px-2.5 py-1 rounded-full">
                   {questions.length} {locale === "ar" ? "قرارات معلقة" : "Pending Decisions"}
                 </span>
               </div>
@@ -1917,30 +1953,26 @@ export default function App() {
                     </div>
 
                     {/* Presets choice */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                       {(Array.isArray(q.options) ? q.options : []).map((opt) => {
                         const isSelected = answers[q.id] === opt.value;
                         return (
                           <div
                             key={opt.value}
                             onClick={() => setAnswers(prev => ({ ...prev, [q.id]: opt.value }))}
-                            className={`p-3 rounded-lg border transition-all cursor-pointer text-start space-y-1.5 ${
-                              isSelected
-                                ? 'bg-emerald-500/5 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.05)]'
-                                : 'bg-[#04060c] border-emerald-950/40 hover:border-emerald-500/20'
-                            }`}
+                            className={`option-card rounded-xl p-4 text-start space-y-2 ${isSelected ? 'selected' : ''}`}
                           >
-                            <div className="flex items-center justify-between">
-                              <span className={`text-xs font-bold font-mono ${isSelected ? 'text-emerald-400' : 'text-gray-300'}`}>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`text-xs font-bold font-mono ${isSelected ? 'text-emerald-300' : 'text-gray-300'}`}>
                                 {locale === "ar" ? opt.textAr : opt.textEn}
                               </span>
-                              <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
-                                isSelected ? 'border-emerald-500 text-emerald-400' : 'border-gray-700'
+                              <div className={`h-4 w-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-all ${
+                                isSelected ? 'border-emerald-400 bg-emerald-500/10' : 'border-gray-700'
                               }`}>
-                                {isSelected && <span className="h-2 w-2 rounded-full bg-emerald-500" />}
+                                {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
                               </div>
                             </div>
-                            <p className="text-[10px] text-gray-500 leading-relaxed pl-1">
+                            <p className="text-[10px] text-gray-500 leading-relaxed">
                               {locale === "ar" ? opt.rationaleAr : opt.rationaleEn}
                             </p>
                           </div>
@@ -1968,7 +2000,7 @@ export default function App() {
                   {locale === "ar" ? "تأكيد واستخلاص القرارات مصفوفة التقنيات" : "Compile Option Weights →"}
                 </button>
               </div>
-            </div>
+            </motion.div>
           </div>
         )}
 
@@ -1986,21 +2018,28 @@ export default function App() {
               updateSettings={updateSettings}
             />
 
-            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-6">
-              <div className="space-y-1">
-                <span className="text-xs text-emerald-400 font-mono uppercase tracking-widest block">Stage 02: Decision Intelligence</span>
-                <h3 className="text-xl font-bold text-white">
-                  {locale === "ar" ? "مجلس القرارات ومقارنة المعماريات التقنية" : "Sovereign Decoupled Technology Matrix"}
-                </h3>
-                <p className="text-xs text-gray-400 leading-relaxed">
-                  {locale === "ar" ? "تفصيل المفاضلة التقنية لكل خيار مصيري استناداً على دقة الأداء والأحمال والسرعة." : "Sovereign calculation of structural trade-offs based on questionnaire criteria responses."}
-                </p>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              className="stage-section-header rounded-2xl p-6 space-y-6"
+            >
+              <div className="flex items-center gap-3 border-b border-emerald-950/25 pb-4">
+                <div className="h-8 w-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                  <Database className="h-4 w-4 text-emerald-400" />
+                </div>
+                <div>
+                  <span className="text-[9px] text-emerald-400/70 font-mono uppercase tracking-widest block">Stage 03 · Decision Council</span>
+                  <h3 className="text-lg font-bold text-white">
+                    {locale === "ar" ? "مجلس القرارات ومقارنة المعماريات التقنية" : "Sovereign Technology Decision Matrix"}
+                  </h3>
+                </div>
               </div>
 
               {/* Decision Grid Cards Comparison */}
               <div className="space-y-6 mt-4">
                 {decisions.map((decision, dIdx) => (
-                  <div key={dIdx} className="border border-emerald-950/40 rounded-xl p-4 bg-[#050810] space-y-4">
+                  <div key={dIdx} className="glass-card rounded-xl p-4 space-y-4">
                     <div className="flex items-center justify-between border-b border-emerald-950/20 pb-3">
                       <div className="flex items-center gap-2">
                         <Database className="h-4 w-4 text-emerald-400 animate-pulse" />
@@ -2015,30 +2054,34 @@ export default function App() {
                       {(Array.isArray(decision.options) ? decision.options : []).map((opt, oIdx) => (
                         <div
                           key={oIdx}
-                          className={`p-4 rounded-lg border relative overflow-hidden ${
-                            opt.recommended
-                              ? 'bg-emerald-950/10 border-emerald-500/30'
-                              : 'bg-gray-950/40 border-gray-900'
-                          }`}
+                          className={`decision-opt-card rounded-xl p-4 relative overflow-hidden ${opt.recommended ? 'recommended' : ''}`}
                         >
                           {opt.recommended && (
-                            <div className="absolute top-0 right-0 bg-emerald-500 text-black font-semibold text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-bl font-mono">
-                              Recommended
+                            <div className="absolute top-2.5 right-3 flex items-center gap-1 text-[9px] font-mono font-bold text-emerald-400 uppercase tracking-widest">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                              {locale === "ar" ? "موصى به" : "Recommended"}
                             </div>
                           )}
 
-                          <div className="flex items-center justify-between gap-2">
-                            <h5 className="text-xs font-bold text-emerald-400 font-mono">{opt.name}</h5>
-                            <span className="text-xs font-mono font-semibold text-emerald-400">Score: {opt.score}/100</span>
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <h5 className={`text-xs font-bold font-mono ${opt.recommended ? 'text-emerald-300' : 'text-gray-300'}`}>{opt.name}</h5>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-3 border-t border-emerald-950/20 text-[11px] leading-relaxed">
+                          {/* Score bar */}
+                          <div className="flex items-center gap-2 mb-3">
+                            <div className="score-bar flex-1" style={{ "--score-pct": `${opt.score}%` } as React.CSSProperties}>
+                              <div className="score-bar-fill" style={{ width: `${opt.score}%` }} />
+                            </div>
+                            <span className={`text-[10px] font-mono font-black shrink-0 ${opt.score >= 80 ? 'text-emerald-400' : 'text-gray-400'}`}>{opt.score}/100</span>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-white/5 text-[11px] leading-relaxed">
                             <div className="space-y-1">
-                              <span className="text-[9px] uppercase font-mono text-emerald-500/80 block">✔ Advantages</span>
+                              <span className="text-[9px] uppercase font-mono text-emerald-400/80 block font-bold">✔ {locale === "ar" ? "المزايا" : "Advantages"}</span>
                               <p className="text-gray-400">{locale === "ar" ? opt.advantagesAr : opt.advantagesEn}</p>
                             </div>
                             <div className="space-y-1">
-                              <span className="text-[9px] uppercase font-mono text-red-500/80 block">✘ Limitations</span>
+                              <span className="text-[9px] uppercase font-mono text-red-400/80 block font-bold">✘ {locale === "ar" ? "القيود" : "Limitations"}</span>
                               <p className="text-gray-400">{locale === "ar" ? opt.disadvantagesAr : opt.disadvantagesEn}</p>
                             </div>
                           </div>
@@ -2047,10 +2090,12 @@ export default function App() {
                     </div>
 
                     {/* Rationale explanation banner */}
-                    <div className="bg-[#091020]/70 p-3 rounded-lg border border-emerald-950/40 text-xs flex gap-3 leading-relaxed">
-                      <Cpu className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="rationale-banner p-3.5 rounded-xl text-[11px] flex gap-3 leading-relaxed">
+                      <Cpu className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
                       <div>
-                        <span className="font-bold text-gray-300 block mb-0.5">Sovereign Recommendation Rationale</span>
+                        <span className="font-bold text-emerald-300 text-[10px] font-mono uppercase tracking-wide block mb-1">
+                          {locale === "ar" ? "تبرير التوصية السيادية" : "Sovereign Recommendation Rationale"}
+                        </span>
                         <p className="text-gray-400">{locale === "ar" ? decision.rationaleAr : decision.rationaleEn}</p>
                       </div>
                     </div>
@@ -2075,7 +2120,7 @@ export default function App() {
                   {locale === "ar" ? "المتابعة لصياغة مواد الدستور" : "Compile Project Constitution →"}
                 </button>
               </div>
-            </div>
+            </motion.div>
           </div>
         )}
 
@@ -2120,35 +2165,51 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="space-y-6 pt-4">
-                {constitution.laws.map((law, idx) => (
-                  <div key={law.id} className="relative p-5 rounded-lg border border-emerald-950/60 bg-[#050810]/70 space-y-3 shadow-inner">
-                    <div className="absolute top-4 right-4 text-[10px] font-mono text-gray-500 uppercase">
-                      Article {idx + 1}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <div className="h-6 w-6 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-xs font-mono">
-                        {idx + 1}
+              <div className="space-y-4 pt-4">
+                {constitution.laws.map((law, idx) => {
+                  const lawConfig = [
+                    { cls: 'law-architecture', badge: locale === "ar" ? "المعمارية" : "ARCHITECTURE", icon: "🏗️", color: "text-emerald-400", accent: "border-emerald-400/20 bg-emerald-500/5" },
+                    { cls: 'law-security',     badge: locale === "ar" ? "الأمان" : "SECURITY",        icon: "🔐", color: "text-red-400",     accent: "border-red-400/20 bg-red-500/5" },
+                    { cls: 'law-quality',      badge: locale === "ar" ? "الجودة" : "QUALITY",          icon: "⭐", color: "text-blue-400",   accent: "border-blue-400/20 bg-blue-500/5" },
+                    { cls: 'law-governance',   badge: locale === "ar" ? "الحوكمة" : "GOVERNANCE",      icon: "⚖️", color: "text-purple-400", accent: "border-purple-400/20 bg-purple-500/5" },
+                  ][idx % 4];
+                  return (
+                    <motion.div
+                      key={law.id}
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.35, delay: idx * 0.07 }}
+                      className={`law-card ${lawConfig.cls} rounded-xl p-5 space-y-4`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="text-2xl">{lawConfig.icon}</span>
+                          <div>
+                            <span className={`text-[9px] font-mono font-bold uppercase tracking-widest ${lawConfig.color} inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border ${lawConfig.accent} mb-1.5`}>
+                              <Shield className="h-2.5 w-2.5" />
+                              {lawConfig.badge}
+                            </span>
+                            <h4 className={`text-sm font-bold ${lawConfig.color}`}>
+                              {locale === "ar" ? law.titleAr : law.titleEn}
+                            </h4>
+                          </div>
+                        </div>
+                        <span className="text-[40px] font-black text-white/4 font-mono leading-none shrink-0 select-none mt-1">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
                       </div>
-                      <h4 className="text-xs font-bold text-emerald-300">
-                        {locale === "ar" ? law.titleAr : law.titleEn}
-                      </h4>
-                    </div>
 
-                    <p className="text-[11px] text-gray-300 leading-relaxed font-mono bg-gray-950/60 p-3 rounded border border-emerald-950/20 italic">
-                      {locale === "ar" ? law.descriptionAr : law.descriptionEn}
-                    </p>
+                      <p className="text-[11px] text-gray-300 leading-relaxed bg-black/25 p-3.5 rounded-lg border border-white/5 italic font-mono">
+                        {locale === "ar" ? law.descriptionAr : law.descriptionEn}
+                      </p>
 
-                    <div className="text-[11px] leading-relaxed flex gap-2 pt-2 border-t border-emerald-950/10">
-                      <Cpu className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold text-xs text-gray-400 block">{locale === "ar" ? "الأثر والأهمية للمشروع:" : "Relevance Vector:"}</span>
-                        <span className="text-gray-400">{locale === "ar" ? law.relevanceAr : law.relevanceEn}</span>
+                      <div className="rationale-banner p-3 rounded-lg text-[11px] leading-relaxed flex gap-2.5">
+                        <Cpu className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                        <p className="text-gray-400">{locale === "ar" ? law.relevanceAr : law.relevanceEn}</p>
                       </div>
-                    </div>
-                  </div>
-                ))}
+                    </motion.div>
+                  );
+                })}
               </div>
             </div>
 
@@ -2307,46 +2368,56 @@ export default function App() {
             {/* Left Blueprint Area */}
             <div className="lg:col-span-8 space-y-6">
               {/* Conformance Metrics Dash */}
-              <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5 relative">
-                <div className="absolute top-4 right-4 bg-emerald-500/15 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] text-emerald-400 font-mono flex items-center gap-1">
-                  <CheckCircle className="h-3 w-3" />
-                  <span>{locale === "ar" ? "معمّد ومصدّق" : "Sealed & Authorized"}</span>
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                className="stage-section-header rounded-2xl p-6 space-y-5 relative"
+              >
+                <div className="flex items-start justify-between gap-3 border-b border-emerald-950/25 pb-4">
+                  <div>
+                    <span className="inline-flex items-center gap-2 text-[9px] text-emerald-400 font-mono tracking-widest uppercase bg-emerald-500/5 border border-emerald-500/15 px-2.5 py-1 rounded-full mb-2">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      Stage 05 · Blueprint & Forecast
+                    </span>
+                    <p className="text-[10px] text-gray-500 font-mono">
+                      SIGNED: {ratifierName.toUpperCase()} · ID: {constitution?.hash}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 bg-emerald-500/8 border border-emerald-500/20 px-2.5 py-1.5 rounded-full text-[10px] text-emerald-400 font-mono">
+                    <CheckCircle className="h-3 w-3" />
+                    <span>{locale === "ar" ? "معمّد ومصدّق" : "Sealed & Authorized"}</span>
+                  </div>
                 </div>
 
-                <div className="space-y-1">
-                  <span className="text-xs text-emerald-400 font-mono uppercase tracking-widest block">Layer 07: Security Forecast Dashboard</span>
-                  <p className="text-[11px] text-gray-400 font-mono">
-                    SIGNED BY: {ratifierName.toUpperCase()} • CONSTITUTION ID: {constitution?.hash}
-                  </p>
-                </div>
-
-                {/* Circular Metrics Score Blocks */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-3 text-center">
+                {/* Metrics Score Blocks */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
                   {[
-                    { titleAr: "معدل الحصانة", titleEn: "Health Score", metric: forecast.healthScore, color: "text-emerald-400", bg: "bg-emerald-500/5" },
-                    { titleAr: "مخاطر الثغرات", titleEn: "Security Safety", metric: forecast.securityRisk, color: "text-emerald-400", bg: "bg-emerald-500/5 text-emerald-400" },
-                    { titleAr: "الديون التقنية", titleEn: "Technical Debt", metric: forecast.technicalDebt, color: "text-emerald-400", bg: "bg-emerald-500/5 text-emerald-400" },
-                    { titleAr: "استقرار الكود", titleEn: "Agent Stability", metric: forecast.agentStability, color: "text-emerald-400", bg: "bg-emerald-500/5 text-emerald-400" },
-                    { titleAr: "مؤشر الصيانة", titleEn: "Maintainability", metric: forecast.maintainabilityIndex, color: "text-emerald-400", bg: "bg-emerald-500/5 text-emerald-400" }
+                    { icon: "🛡️", titleAr: "معدل الحصانة",   titleEn: "Health Score",    metric: forecast.healthScore,          scoreColor: (s:number) => s >= 80 ? "#10b981" : s >= 60 ? "#f59e0b" : "#ef4444" },
+                    { icon: "🔐", titleAr: "مخاطر الثغرات",  titleEn: "Security Safety", metric: forecast.securityRisk,         scoreColor: (s:number) => s >= 80 ? "#10b981" : s >= 60 ? "#f59e0b" : "#ef4444" },
+                    { icon: "⚙️", titleAr: "الديون التقنية", titleEn: "Technical Debt",  metric: forecast.technicalDebt,        scoreColor: (s:number) => s >= 80 ? "#10b981" : s >= 60 ? "#f59e0b" : "#ef4444" },
+                    { icon: "📊", titleAr: "استقرار الكود",  titleEn: "Agent Stability", metric: forecast.agentStability,       scoreColor: (s:number) => s >= 80 ? "#10b981" : s >= 60 ? "#f59e0b" : "#ef4444" },
+                    { icon: "🔧", titleAr: "مؤشر الصيانة",  titleEn: "Maintainability", metric: forecast.maintainabilityIndex, scoreColor: (s:number) => s >= 80 ? "#10b981" : s >= 60 ? "#f59e0b" : "#ef4444" },
                   ].map((block, bIdx) => {
                     const pct = block.metric.score;
                     return (
-                      <div key={bIdx} className={`p-3 rounded-lg border border-emerald-950/40 ${block.bg} space-y-1 fill-none relative group cursor-help`}>
+                      <div key={bIdx} className="metric-score-block rounded-xl p-3.5 space-y-2 relative group cursor-help text-center">
                         {/* Interactive Tooltip on Hover */}
                         <div className="absolute bottom-full left-1/2 min-w-[200px] -translate-x-1/2 mb-2 bg-[#050810] border border-emerald-950 p-2.5 rounded text-[10px] text-gray-400 leading-normal hidden group-hover:block z-50 text-start shadow-2xl">
                           <span className="font-bold text-white block mb-0.5">{locale === "ar" ? block.metric.labelAr : block.metric.labelEn}</span>
                           {locale === "ar" ? block.metric.detailsAr : block.metric.detailsEn}
                         </div>
 
-                        <div className="text-[10px] text-gray-500 font-mono uppercase tracking-widest leading-none">
-                          {locale === "ar" ? block.titleAr : block.titleEn}
-                        </div>
-                        <div className={`text-xl font-bold font-mono tracking-tight ${block.color} pt-1`}>
+                        <div className="text-lg mb-1">{block.icon}</div>
+                        <div className="text-xl font-bold font-mono tracking-tight pt-1" style={{ color: block.scoreColor(pct) }}>
                           {pct}%
                         </div>
-                        <span className="text-[9px] text-gray-500 font-mono block">
-                          {locale === "ar" ? block.metric.labelAr : block.metric.labelEn}
-                        </span>
+                        <div className="score-bar w-full mt-1">
+                          <div className="score-bar-fill" style={{ width: `${pct}%`, background: block.scoreColor(pct) }} />
+                        </div>
+                        <div className="text-[9px] text-gray-500 font-mono uppercase tracking-widest leading-none mt-1">
+                          {locale === "ar" ? block.titleAr : block.titleEn}
+                        </div>
                       </div>
                     );
                   })}
@@ -2432,7 +2503,7 @@ export default function App() {
                     ))}
                   </div>
                 </div>
-              </div>
+              </motion.div>
 
               {/* ── Phase 9B: Architecture Health Score Widget ── */}
               <ErrorBoundary locale={locale} componentName="HealthScoreWidget">
