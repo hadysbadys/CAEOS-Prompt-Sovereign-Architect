@@ -43,18 +43,36 @@ const PORT = process.env.PORT ? parseInt(process.env.PORT) : 5000;
 
 
 // ─── AI ENGINE: DashScope / Qwen-Max (Alibaba Cloud) ─────────────────────────
-const DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY || "";
 const DASHSCOPE_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 const QWEN_MODEL = "qwen-max";
 
 // ─── TTS ENGINE KEYS (Server-Side Only — never sent to client) ────────────────
-// Primary 1: Google Cloud TTS (Neural2 Arabic)
-const TTS_GOOGLE_KEY = process.env.GOOGLE_TTS_KEY || "";
-// Primary 2: ElevenLabs Premium TTS — Adam voice (stable multilingual v2)
-const TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "";
 const TTS_ELEVENLABS_DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB"; // Adam — stable multilingual
 // Fallback: DashScope CosyVoice (international endpoint)
 const TTS_DASHSCOPE_BASE = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+
+// ─── RUNTIME KEY OVERRIDES (loaded from DB app_settings at startup) ───────────
+let DASHSCOPE_API_KEY: string = process.env.DASHSCOPE_API_KEY || "";
+let TTS_GOOGLE_KEY: string = process.env.GOOGLE_TTS_KEY || "";
+let TTS_ELEVENLABS_KEY: string = process.env.ELEVENLABS_KEY || "";
+let GITHUB_TOKEN_OVERRIDE: string = "";
+
+// Load DB-stored key overrides — called after DB init
+async function loadKeyOverridesFromDB() {
+  try {
+    const result = await db.query("SELECT settings FROM app_settings WHERE id = 1");
+    if (result.rows.length > 0) {
+      const s = result.rows[0].settings || {};
+      if (s.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = s.dashscopeApiKeyOverride;
+      if (s.googleTtsKeyOverride) TTS_GOOGLE_KEY = s.googleTtsKeyOverride;
+      if (s.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = s.elevenLabsKeyOverride;
+      if (s.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = s.githubTokenOverride;
+      console.log("[Settings] Key overrides loaded from DB.");
+    }
+  } catch (_) {
+    // table may not exist yet on first run — will be created in initializeDatabase
+  }
+}
 
 // ─── POSTGRESQL CONNECTION POOL ───────────────────────────────────────────────
 const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
@@ -1455,6 +1473,71 @@ app.post("/api/settings/backup", (req, res) => {
     res.json({ status: "success", isBackupActive: isBackupActive_Internal });
   } else {
     res.status(400).json({ error: "isBackupActive must be a boolean value" });
+  }
+});
+
+// ─── APP SETTINGS CRUD ────────────────────────────────────────────────────────
+// GET /api/settings — returns current settings (API keys are masked)
+app.get("/api/settings", async (_req, res) => {
+  try {
+    const result = await db.query("SELECT settings FROM app_settings WHERE id = 1");
+    const s = result.rows[0]?.settings || {};
+    // Mask key values — send boolean indicating whether key is set
+    const masked = {
+      ...s,
+      dashscopeApiKeyOverride: s.dashscopeApiKeyOverride ? "••••••••••••••••" : "",
+      googleTtsKeyOverride: s.googleTtsKeyOverride ? "••••••••••••••••" : "",
+      elevenLabsKeyOverride: s.elevenLabsKeyOverride ? "••••••••••••••••" : "",
+      githubTokenOverride: s.githubTokenOverride ? "••••••••••••••••" : "",
+      // Flags so UI knows which keys are configured
+      hasDashscopeKey: !!s.dashscopeApiKeyOverride || !!process.env.DASHSCOPE_API_KEY,
+      hasGoogleTtsKey: !!s.googleTtsKeyOverride || !!process.env.GOOGLE_TTS_KEY,
+      hasElevenLabsKey: !!s.elevenLabsKeyOverride || !!process.env.ELEVENLABS_KEY,
+      hasGithubToken: !!s.githubTokenOverride || !!process.env.GITHUB_TOKEN,
+    };
+    res.json({ settings: masked });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/settings — saves settings and reloads key overrides
+app.post("/api/settings", async (req, res) => {
+  try {
+    const incoming = req.body as Record<string, any>;
+    // Load existing settings first so we don't overwrite keys with masked values
+    const existing = await db.query("SELECT settings FROM app_settings WHERE id = 1");
+    const current: Record<string, any> = existing.rows[0]?.settings || {};
+
+    const MASK = "••••••••••••••••";
+    const keyFields = ["dashscopeApiKeyOverride", "googleTtsKeyOverride", "elevenLabsKeyOverride", "githubTokenOverride"];
+    const merged: Record<string, any> = { ...current, ...incoming };
+    // Preserve existing key if the incoming value is masked or empty
+    for (const field of keyFields) {
+      if (incoming[field] === MASK || incoming[field] === "") {
+        merged[field] = current[field] || "";
+      }
+    }
+
+    await db.query(
+      "UPDATE app_settings SET settings = $1::jsonb, updated_at = NOW() WHERE id = 1",
+      [JSON.stringify(merged)]
+    );
+
+    // Reload key overrides into memory immediately
+    if (merged.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = merged.dashscopeApiKeyOverride;
+    else DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY || "";
+    if (merged.googleTtsKeyOverride) TTS_GOOGLE_KEY = merged.googleTtsKeyOverride;
+    else TTS_GOOGLE_KEY = process.env.GOOGLE_TTS_KEY || "";
+    if (merged.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = merged.elevenLabsKeyOverride;
+    else TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "";
+    if (merged.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = merged.githubTokenOverride;
+    else GITHUB_TOKEN_OVERRIDE = "";
+
+    console.log("[Settings] Settings saved and keys reloaded.");
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -3024,6 +3107,13 @@ async function initializeDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_audit_score ON sovereign_audit_history_v1(audit_score);
 
+      CREATE TABLE IF NOT EXISTS app_settings (
+        id INTEGER PRIMARY KEY DEFAULT 1,
+        settings JSONB NOT NULL DEFAULT '{}',
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      INSERT INTO app_settings (id, settings) VALUES (1, '{}') ON CONFLICT (id) DO NOTHING;
+
       CREATE TABLE IF NOT EXISTS constitution_versions (
         id SERIAL PRIMARY KEY,
         project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
@@ -3053,6 +3143,7 @@ async function initializeDatabase() {
 // ----------------------------------------------------
 async function startServer() {
   await initializeDatabase();
+  await loadKeyOverridesFromDB();
 
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
