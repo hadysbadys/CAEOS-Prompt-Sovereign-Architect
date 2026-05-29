@@ -51,6 +51,39 @@ const TTS_ELEVENLABS_DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB"; // Adam — stable 
 // Fallback: DashScope CosyVoice (workspace endpoint)
 const TTS_DASHSCOPE_BASE = "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
 
+// ─── GEMINI TTS CONFIG ────────────────────────────────────────────────────────
+// Gemini Vox voices — Arabic-capable, highly natural
+const GEMINI_TTS_VOICES: Record<string, string> = {
+  // Male voices
+  "charon":   "Charon",
+  "fenrir":   "Fenrir",
+  "orus":     "Orus",
+  "puck":     "Puck",
+  "achird":   "Achird",
+  "algieba":  "Algieba",
+  "algenib":  "Algenib",
+  "rasalghul":"Rasalghul",
+  "sadachbia": "Sadachbia",
+  "sadaltager":"Sadaltager",
+  "sulafat":  "Sulafat",
+  "umbriel":  "Umbriel",
+  "zubenelgenubi": "Zubenelgenubi",
+  // Female voices
+  "aoede":    "Aoede",
+  "callirrhoe":"Callirrhoe",
+  "despina":  "Despina",
+  "erinome":  "Erinome",
+  "gacrux":   "Gacrux",
+  "kore":     "Kore",
+  "laomedeia":"Laomedeia",
+  "leda":     "Leda",
+  "pulcherrima":"Pulcherrima",
+  "schedar":  "Schedar",
+  "vindemiatrix":"Vindemiatrix",
+  "zephyr":   "Zephyr",
+};
+const GEMINI_TTS_DEFAULT_VOICE = "Charon"; // Deep male, best for Arabic narration
+
 // ─── RUNTIME KEY OVERRIDES (loaded from DB app_settings at startup) ───────────
 let DASHSCOPE_API_KEY: string = process.env.DASHSCOPE_API_KEY || "";
 let TTS_GOOGLE_KEY: string = process.env.GOOGLE_TTS_KEY || "";
@@ -303,7 +336,7 @@ function zodSafe<T>(schema: z.ZodType<T>, data: any): T {
   return result.success ? result.data : (data as T);
 }
 
-// ─── TTS HELPER FUNCTIONS (Smart Cascade: Google → ElevenLabs → DashScope) ──
+// ─── TTS HELPER FUNCTIONS (Smart Cascade: Gemini → ElevenLabs → Google → DashScope) ──
 function isTTSQuotaError(status: number, body: string): boolean {
   if (status === 429 || status === 402) return true;
   if (status === 400 && (body.includes("RESOURCE_EXHAUSTED") || body.toLowerCase().includes("quota"))) return true;
@@ -408,6 +441,74 @@ async function synthDashScope(cleanText: string, voice?: string): Promise<string
     return Buffer.from(buffer).toString("base64");
   }
   return audioData as string;
+}
+
+// ─── GEMINI TTS (Gemini 2.5 Flash Preview TTS — أطبيعي صوت) ──────────────────
+async function synthGemini(cleanText: string, voiceName?: string): Promise<string | null> {
+  const GEMINI_KEY = process.env.GEMINI_API_KEY;
+  if (!GEMINI_KEY) {
+    console.warn("[TTS] Gemini API key not configured — skipping");
+    return null;
+  }
+  const voice = voiceName || GEMINI_TTS_DEFAULT_VOICE;
+  try {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${GEMINI_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: cleanText }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: voice }
+              }
+            }
+          }
+        })
+      }
+    );
+    if (!resp.ok) {
+      const errBody = await resp.text();
+      console.warn(`[TTS] Gemini failed (${resp.status}) — cascading. Body: ${errBody.slice(0, 200)}`);
+      return null;
+    }
+    const data = await resp.json() as any;
+    const b64 = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    if (!b64) {
+      console.warn("[TTS] Gemini: no audio data in response");
+      return null;
+    }
+    // Gemini returns raw PCM (L16) — convert to WAV by prepending header
+    const pcmBuffer = Buffer.from(b64, "base64");
+    const sampleRate = 24000;
+    const numChannels = 1;
+    const bitsPerSample = 16;
+    const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+    const blockAlign = numChannels * (bitsPerSample / 8);
+    const dataSize = pcmBuffer.length;
+    const wavHeader = Buffer.alloc(44);
+    wavHeader.write("RIFF", 0);
+    wavHeader.writeUInt32LE(36 + dataSize, 4);
+    wavHeader.write("WAVE", 8);
+    wavHeader.write("fmt ", 12);
+    wavHeader.writeUInt32LE(16, 16);
+    wavHeader.writeUInt16LE(1, 20); // PCM
+    wavHeader.writeUInt16LE(numChannels, 22);
+    wavHeader.writeUInt32LE(sampleRate, 24);
+    wavHeader.writeUInt32LE(byteRate, 28);
+    wavHeader.writeUInt16LE(blockAlign, 32);
+    wavHeader.writeUInt16LE(bitsPerSample, 34);
+    wavHeader.write("data", 36);
+    wavHeader.writeUInt32LE(dataSize, 40);
+    const wavBuffer = Buffer.concat([wavHeader, pcmBuffer]);
+    return wavBuffer.toString("base64");
+  } catch (err: any) {
+    console.warn("[TTS] Gemini network error — cascading:", err.message);
+    return null;
+  }
 }
 
 // Resilient parsing utility designed to handle common JSON syntax issues with generated text (like unescaped newlines/quotes or markdown wrapping)
@@ -1569,8 +1670,8 @@ app.post("/api/ai/analyze", aiLimiter, async (req, res) => {
       "risksAr": ["الخطر الأول باللغة العربية", "الخطر الثاني باللغة العربية"],
       "sensitivities": ["Sensitivity 1 in English"],
       "sensitivitiesAr": ["حساسية الأمن الأولى باللغة العربية"],
-      "voiceSummaryAr": "ملخص غني جداً وحقيقي باللهجة العامية المصرية الدارجة السلسة لمهندس برمجيات محترف يعلق على المشروع كأنه بيلخصه في اجتماع رسمي، يتبع نفس النمط بالضبط مثل: [نبرة هادئة وتحليلية] في أول مرحلة من تحليل النظام... كان هدفنا إننا نفهم طبيعة المنصة نفسها... مع ذكر أهداف النظام المحددة وكياناته.",
-      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration of the goal and primary risks."
+      "voiceSummaryAr": "اكتب نصاً صوتياً بالعامية المصرية الدارجة — مش تلخيص، ده أداء صوتي حقيقي. المتكلم هو مهندس برمجيات مصري محترف بيشرح المشروع قدام فريق تقني. الأسلوب: طبيعي، واثق، فيه إيقاع بشري. ابدأ بـ [نبرة هادئة وتحليلية] وانتقل للتفاصيل بشكل محكي مش مكتوب. مثال على الأسلوب المطلوب: 'بص... المشروع ده بيحاول يحل مشكلة حقيقية جداً... إحنا قعدنا نحلل الموضوع من كل الزوايا... ولقينا إن أهم حاجة هنا هي...' استخدم نفس البيانات المستخرجة من المشروع الحقيقي في النص.",
+      "voiceSummaryEn": "Spoken-style English narration as a senior architect presenting to a tech team. Natural, confident tone."
     }
 
     Raw Intent: "${intent}"`;
@@ -1638,8 +1739,8 @@ app.post("/api/ai/interrogate", aiLimiter, async (req, res) => {
           ]
         }
       ],
-      "voiceSummaryAr": "ملخص غني باللهجة المصرية الدارجة لمهندس يعلق على الاستجواب",
-      "voiceSummaryEn": "Sovereign English voice narration explaining Stage 2 interrogation."
+      "voiceSummaryAr": "اكتب نصاً صوتياً بالعامية المصرية الدارجة — أداء حقيقي مش تلخيص. مهندس مصري بيشرح الأسئلة التقنية المصيرية للفريق. الأسلوب: محكي، واثق، فيه pauses طبيعية. مثال: 'طب... بعد ما فهمنا المشروع كويس... وصلنا لنقطة مهمة جداً. عندنا شوية أسئلة مصيرية محتاجين نجاوب عليها قبل ما نبدأ نكتب أي كود...' استخدم تفاصيل الأسئلة الفعلية المولدة في النص.",
+      "voiceSummaryEn": "Spoken-style English narration presenting Stage 2 interrogation questions as a senior architect. Natural, engaging tone."
     }
 
     Requirements:
@@ -1715,8 +1816,8 @@ app.post("/api/ai/decision", aiLimiter, async (req, res) => {
           "rationaleEn": "Final cumulative engineering rationale for recommending this option in English based on answers"
         }
       ],
-      "voiceSummaryAr": "ملخص غني جداً وحقيقي باللهجة العامية المصرية الدارجة السلسة لمهندس برمجيات محترف يعلق على المفاضلات والقرارات الهندسية، يتبع نفس النمط ونبرة صوتية واضحة ومسار شرح مثل: [نبرة عملية وحاسمة] وصلنا يا هندسة لمجلس القرارات والمفاضلات التقنية العميقة. بناءً على إجاباتك في الاستجواب، بدأنا موازنة الأمور وقارنا بين الحلول المختلفة...",
-      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration describing Stage 3 decision council recomendations."
+      "voiceSummaryAr": "اكتب نصاً صوتياً بالعامية المصرية — أداء حقيقي مش تلخيص. مهندس بيشرح القرارات التقنية للفريق بعد تحليل الإجابات. الأسلوب: عملي، محكي، فيه منطق واضح. مثال: 'بعد ما شوفنا الإجابات... الصورة اتضحت. إحنا قارنا بين الحلول الموجودة... وفي النهاية استقرينا على...' اذكر القرارات الفعلية المختارة بأسمائها التقنية وربطها بأسباب حقيقية.",
+      "voiceSummaryEn": "Spoken-style English narration as a senior architect explaining Stage 3 decision rationale to the engineering team. Natural, logical tone."
     }`;
 
     if (wantStream) {
@@ -1773,8 +1874,8 @@ app.post("/api/ai/constitution", aiLimiter, async (req, res) => {
         }
       ],
       "hash": "Hexadecimal signature matching 'CAEOS-HASH-XXXXXX'",
-      "voiceSummaryAr": "ملخص غني جداً وحقيقي باللهجة العامية المصرية الدارجة السلسة لمهندس برمجيات محترف يعلق على مواد الدستور الأربعة وأهمية الالتزام بها، يتبع نفس النمط ونبرة صوتية واضحة ومسار شرح مثل: [نبرة مهيبة وقوية] والمرحلة الرابعة دي هي صياغة الدستور البرمجي والسيادة الأمنية لنظامنا... إحنا وضعنا هنا يا هندسة أربع قوانين صارمة فولاذية...",
-      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration explaining Stage 4 Constitution laws."
+      "voiceSummaryAr": "اكتب نصاً صوتياً بالعامية المصرية — أداء حقيقي مش تلخيص. مهندس بيعلن الدستور الهندسي للمشروع بنبرة جدية وواثقة. الأسلوب: مهيب، واضح، فيه ثقل. مثال: 'وصلنا للجزء الأهم... ده مش مجرد قرار تقني... ده دستور النظام. أربع قوانين ثابتة ما تتكسرش...' اذكر عنوان كل قانون فعلي وسبب وجوده بأسلوب محكي طبيعي.",
+      "voiceSummaryEn": "Spoken-style English narration presenting Stage 4 Constitution laws as authoritative engineering principles. Serious, confident tone."
     }`;
 
     if (wantStream) {
@@ -1859,8 +1960,8 @@ app.post("/api/ai/blueprint", aiLimiter, async (req, res) => {
       "architectureDiagramAscii": "Detailed visual ASCII diagrams (System Architecture and Class structures) showing flow from client proxy to persistent SQL rules",
       "architectureExplanationAr": "شرح هندسي مهيب ومفصل للبنية وكيف تنفذ الحوكمة والدستور الفني والأقسام الـ 11 الحيوية",
       "architectureExplanationEn": "In-depth engineering explanation detailing security measures, 11-module compliance, and blueprint guarantees",
-      "voiceSummaryAr": "ملخص غني جداً وحقيقي باللهجة العامية المصرية الدارجة لمهندس برمجيات محترف يعلق على الهيكل والملفات والبرومبت المولد الجاهز للإنتاج، يتبع نفس النمط ونبرة صوتية واضحة ومسار شرح مثل: [نبرة مطمئنة واحترافية] وأخيراً وصلنا لمرحلة التنفيذ الفني والوقاية... مبروك يا هندسة! إحنا ولدنا لك بنية فنية متكاملة ومواصفات معمارية جاهزة للبناء الحقيقي...",
-      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration describing Stage 5 files and engineering blueprints."
+      "voiceSummaryAr": "اكتب نصاً صوتياً بالعامية المصرية — أداء حقيقي مش تلخيص. مهندس بيعلن اكتمال البلوبرنت بنبرة مطمئنة وفخورة. الأسلوب: دافئ، واثق، فيه إحساس بالإنجاز الحقيقي. مثال: 'والنهارده... خلصنا الجزء الأصعب. عندنا دلوقتي بنية كاملة جاهزة للبناء... مش مجرد أفكار...' اذكر أهم ما في الهيكل الفعلي المولد بأسلوب محكي.",
+      "voiceSummaryEn": "Spoken-style English narration marking Stage 5 completion as a senior architect handing off the final blueprint. Warm, confident, accomplished tone."
     }
 
     Metadata inputs:
@@ -2086,58 +2187,68 @@ app.post("/api/ai/amend", aiLimiter, async (req, res) => {
 // All API keys are managed server-side only — never exposed to the client.
 app.post("/api/tts", ttsLimiter, async (req, res) => {
   const { text, provider, config, locale } = req.body;
-  // NOTE: Any "keys" from client body are intentionally ignored for security.
-  // Server uses its own environment-managed keys exclusively.
+  if (!text) return res.status(400).json({ error: "Text content is required for synthesis" });
 
-  if (!text) {
-    return res.status(400).json({ error: "Text content is required for synthesis" });
-  }
-
-  const cleanText = text.replace(/\[[^\]]+\]/g, "").trim();
+  // Strip expression markers like [نبرة هادئة] before sending to TTS
+  const cleanText = text.replace(/\[[^\]]+\]/g, " ").replace(/\s+/g, " ").trim();
   const lang = locale || "ar";
   const voiceConfig = config || {};
 
+  // Detect audio type for correct MIME type header
+  function audioMimeType(provider: string) {
+    return provider === "gemini" ? "audio/wav" : "audio/mp3";
+  }
+
   try {
-    // ── "auto" or "google": Google primary → ElevenLabs → DashScope cascade ──
-    if (!provider || provider === "auto" || provider === "google") {
-      const googleAudio = await synthGoogle(cleanText, lang, voiceConfig.googleVoice);
-      if (googleAudio) {
-        return res.json({ audioContent: googleAudio, usedProvider: "google" });
-      }
-      // Google quota exhausted → try ElevenLabs
+    // ── "gemini": Gemini Vox primary → ElevenLabs → Google → DashScope ──
+    if (provider === "gemini") {
+      const geminiAudio = await synthGemini(cleanText, voiceConfig.geminiVoice);
+      if (geminiAudio) return res.json({ audioContent: geminiAudio, usedProvider: "gemini", mimeType: "audio/wav" });
       const elevenAudio = await synthElevenLabs(cleanText, voiceConfig.elevenVoiceId);
-      if (elevenAudio) {
-        return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs" });
-      }
-      // ElevenLabs quota exhausted → DashScope final fallback
-      console.log("[TTS] Both primaries exhausted — activating DashScope CosyVoice fallback");
+      if (elevenAudio) return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs", mimeType: "audio/mp3" });
       const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
-      return res.json({ audioContent: dashAudio, usedProvider: "dashscope" });
+      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
     }
 
-    // ── "elevenlabs": ElevenLabs primary → DashScope fallback ──
+    // ── "elevenlabs": ElevenLabs primary → Gemini → DashScope ──
     if (provider === "elevenlabs") {
       const elevenAudio = await synthElevenLabs(cleanText, voiceConfig.elevenVoiceId);
-      if (elevenAudio) {
-        return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs" });
-      }
-      console.log("[TTS] ElevenLabs quota exhausted — cascading to DashScope");
+      if (elevenAudio) return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs", mimeType: "audio/mp3" });
+      const geminiAudio = await synthGemini(cleanText, voiceConfig.geminiVoice);
+      if (geminiAudio) return res.json({ audioContent: geminiAudio, usedProvider: "gemini", mimeType: "audio/wav" });
       const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
-      return res.json({ audioContent: dashAudio, usedProvider: "dashscope" });
+      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
     }
 
-    // ── "dashscope": Direct DashScope (no cascade needed) ──
+    // ── "google": Google Neural2 primary → Gemini → ElevenLabs → DashScope ──
+    if (provider === "google") {
+      const googleAudio = await synthGoogle(cleanText, lang, voiceConfig.googleVoice);
+      if (googleAudio) return res.json({ audioContent: googleAudio, usedProvider: "google", mimeType: "audio/mp3" });
+      const geminiAudio = await synthGemini(cleanText, voiceConfig.geminiVoice);
+      if (geminiAudio) return res.json({ audioContent: geminiAudio, usedProvider: "gemini", mimeType: "audio/wav" });
+      const elevenAudio = await synthElevenLabs(cleanText, voiceConfig.elevenVoiceId);
+      if (elevenAudio) return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs", mimeType: "audio/mp3" });
+      const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
+      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+    }
+
+    // ── "dashscope": Direct DashScope ──
     if (provider === "dashscope") {
       const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
-      return res.json({ audioContent: dashAudio, usedProvider: "dashscope" });
+      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
     }
 
-    // ── "browser": client-side only, no server action ──
-    if (provider === "browser") {
-      return res.status(400).json({ error: "Browser speech synthesis runs client-side. No server action required." });
+    // ── "auto" (default): Gemini → ElevenLabs → Google → DashScope ──
+    {
+      const geminiAudio = await synthGemini(cleanText, voiceConfig.geminiVoice);
+      if (geminiAudio) return res.json({ audioContent: geminiAudio, usedProvider: "gemini", mimeType: "audio/wav" });
+      const elevenAudio = await synthElevenLabs(cleanText, voiceConfig.elevenVoiceId);
+      if (elevenAudio) return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs", mimeType: "audio/mp3" });
+      const googleAudio = await synthGoogle(cleanText, lang, voiceConfig.googleVoice);
+      if (googleAudio) return res.json({ audioContent: googleAudio, usedProvider: "google", mimeType: "audio/mp3" });
+      const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
+      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
     }
-
-    return res.status(400).json({ error: `Unsupported TTS provider: ${provider}` });
   } catch (err: any) {
     console.error("[TTS] All synthesis engines failed:", err.message || err);
     return res.status(500).json({ error: `TTS rendering failed: ${err.message || err}` });

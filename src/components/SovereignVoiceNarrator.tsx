@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Play, Pause, RotateCcw, Volume2, Loader2, FileText, Settings, ChevronDown, ChevronUp, Check } from "lucide-react";
+import { Play, Pause, RotateCcw, Volume2, Loader2, Settings, ChevronDown, ChevronUp, Check, Mic } from "lucide-react";
 
 interface SovereignVoiceNarratorProps {
   textAr: string;
@@ -10,261 +10,61 @@ interface SovereignVoiceNarratorProps {
   updateSettings: (s: any) => void;
 }
 
-interface Storyteller {
+// ─── GEMINI VOX VOICES ─────────────────────────────────────────────────────────
+interface GeminiVoice {
   id: string;
   nameAr: string;
   nameEn: string;
-  categoryAr: string;
-  categoryEn: string;
+  gender: "male" | "female";
   descriptionAr: string;
   descriptionEn: string;
-  pitch: number;
-  rate: number;
-  type: 'cinematic' | 'pro' | 'dramatic' | 'natural' | 'base';
-  gender: 'male' | 'female';
 }
 
-const STORYTELLERS: Storyteller[] = [
-  // Cinematic & Majestic / أصوات سينمائية فخمة
-  {
-    id: "majid",
-    nameAr: "ماجد",
-    nameEn: "Majid",
-    categoryAr: "سينمائي وفخم",
-    categoryEn: "Cinematic & Majestic",
-    descriptionAr: "صوت رخيم، فخم، مشوق وهادئ - الأفضل للروايات والتحليلات العميقة",
-    descriptionEn: "Deep, rich, majestic storyteller - ideal for complex architectures",
-    pitch: 0.9,
-    rate: 0.9,
-    type: "cinematic",
-    gender: "male"
-  },
-  {
-    id: "omran",
-    nameAr: "عمران",
-    nameEn: "Omran",
-    categoryAr: "سينمائي وفخم",
-    categoryEn: "Cinematic & Majestic",
-    descriptionAr: "صوت خشن، فخم، وعميق جداً للمواقف الفنية والقرارات المصيرية",
-    descriptionEn: "Gravelly, grand, and extremely deep signature voice",
-    pitch: 0.75,
-    rate: 0.85,
-    type: "cinematic",
-    gender: "male"
-  },
-  {
-    id: "jaber",
-    nameAr: "جابر",
-    nameEn: "Jaber",
-    categoryAr: "سينمائي وفخم",
-    categoryEn: "Cinematic & Majestic",
-    descriptionAr: "نبرة قوية، حادة ومشوقة للسرد الهندسي المعماري الدقيق",
-    descriptionEn: "Strong, crisp, and high-impact theatrical structural style",
-    pitch: 0.9,
-    rate: 0.9,
-    type: "cinematic",
-    gender: "male"
-  },
-  {
-    id: "sultan",
-    nameAr: "سلطان",
-    nameEn: "Sultan",
-    categoryAr: "سينمائي وفخم",
-    categoryEn: "Cinematic & Majestic",
-    descriptionAr: "نبرة ملكية فخمة وهادئة جداً تعكس الحوكمة والأمن السيادي المعزز",
-    descriptionEn: "Royal, secure, and authoritative low-pace signature",
-    pitch: 0.8,
-    rate: 0.85,
-    type: "cinematic",
-    gender: "male"
-  },
-  // Professional / رواة محترفون
-  {
-    id: "hassan",
-    nameAr: "حسن",
-    nameEn: "Hassan",
-    categoryAr: "راوٍ محترف",
-    categoryEn: "Professional",
-    descriptionAr: "صوت رخيم بلمسة خشنة ممتعة تشبه المعلقين العلميين والتقنيين",
-    descriptionEn: "Warm, textured storyteller voice suitable for tech deep-dives",
-    pitch: 0.92,
-    rate: 0.95,
-    type: "pro",
-    gender: "male"
-  },
-  {
-    id: "nidal",
-    nameAr: "نضال",
-    nameEn: "Nidal",
-    categoryAr: "راوٍ محترف",
-    categoryEn: "Professional",
-    descriptionAr: "صوت رخيم للغاية وفخم - نبرة احترافية رصينة ومخارج حروف واضحة جداً",
-    descriptionEn: "Ultra-premium professional voice with exceptional clarity",
-    pitch: 0.85,
-    rate: 0.95,
-    type: "pro",
-    gender: "male"
-  },
-  {
-    id: "hisham",
-    nameAr: "هشام",
-    nameEn: "Hisham",
-    categoryAr: "راوٍ محترف",
-    categoryEn: "Professional",
-    descriptionAr: "سرد جذاب بنبرة هادئة ورسمية مثالية للتقديم الفني السلس",
-    descriptionEn: "Engaging and steady presentation speaker contour",
-    pitch: 0.95,
-    rate: 1.0,
-    type: "pro",
-    gender: "male"
-  },
-  {
-    id: "basma",
-    nameAr: "بسمة",
-    nameEn: "Basma",
-    categoryAr: "راوية محترفة",
-    categoryEn: "Professional",
-    descriptionAr: "نبرة وثائقية أنيقة، واضحة ومخارج حروف دقيقة جداً ومريحة للأذن",
-    descriptionEn: "Elegant documentary female voice with crisp phrasing",
-    pitch: 1.15,
-    rate: 1.0,
-    type: "pro",
-    gender: "female"
-  },
-  // Dramatic / دراما وتشويق
-  {
-    id: "fares",
-    nameAr: "فارس",
-    nameEn: "Fares",
-    categoryAr: "دراما وتشويق",
-    categoryEn: "Dramatic",
-    descriptionAr: "صوت حماسي وقوي يعبر عن كسر قيود البنية والتحرر ومكافحة التخريب",
-    descriptionEn: "Energetic, bold voice expressing defense and active testing",
-    pitch: 1.0,
-    rate: 1.0,
-    type: "dramatic",
-    gender: "male"
-  },
-  // Natural & Calm / طبيعي وهادئ
-  {
-    id: "layan",
-    nameAr: "ليان",
-    nameEn: "Layan",
-    categoryAr: "طبيعي وهادئ",
-    categoryEn: "Natural & Calm",
-    descriptionAr: "سرد تفاعلي ممتع، بطيء وسلس ومريح لأذن العميل ومقدمي الخدمات",
-    descriptionEn: "Friendly, interactive female guidance voice tone",
-    pitch: 1.2,
-    rate: 1.05,
-    type: "natural",
-    gender: "female"
-  },
-  {
-    id: "noor",
-    nameAr: "نور",
-    nameEn: "Noor",
-    categoryAr: "طبيعي وهادئ",
-    categoryEn: "Natural & Calm",
-    descriptionAr: "نبرة دافئة عذبة وهادئة ممتازة للمناقشة وتوليد الأفكار التقنية الطويلة",
-    descriptionEn: "Warm, gentle and calm conversational profile",
-    pitch: 1.08,
-    rate: 1.0,
-    type: "natural",
-    gender: "female"
-  },
-  {
-    id: "samer",
-    nameAr: "سامر",
-    nameEn: "Samer",
-    categoryAr: "طبيعي وهادئ",
-    categoryEn: "Natural & Calm",
-    descriptionAr: "صوت ودي وهادئ يعطي شعوراً بالمرافقة التقنية الموثوقة",
-    descriptionEn: "Companion style friendly, reliable feedback model",
-    pitch: 1.0,
-    rate: 1.0,
-    type: "natural",
-    gender: "male"
-  },
-  // Base / الأصوات الأساسية
-  {
-    id: "charon",
-    nameAr: "تشارون (أساسي)",
-    nameEn: "Charon (Base)",
-    categoryAr: "أصوات أساسية",
-    categoryEn: "Base Voices",
-    descriptionAr: "صوت عميق ومستقر وثنائي الاتجاه",
-    descriptionEn: "Deep and steady synthesized core response",
-    pitch: 0.75,
-    rate: 0.95,
-    type: "base",
-    gender: "male"
-  },
-  {
-    id: "fenrir",
-    nameAr: "فينرير (أساسي)",
-    nameEn: "Fenrir (Base)",
-    categoryAr: "أصوات أساسية",
-    categoryEn: "Base Voices",
-    descriptionAr: "نبرة قوية وحادة وهجومية",
-    descriptionEn: "Strong, commanding base voice model",
-    pitch: 0.85,
-    rate: 1.0,
-    type: "base",
-    gender: "male"
-  },
-  {
-    id: "kore",
-    nameAr: "كوري (أساسي)",
-    nameEn: "Kore (Base)",
-    categoryAr: "أصوات أساسية",
-    categoryEn: "Base Voices",
-    descriptionAr: "صوت ناعم، ملطف ومهندس لخطوات هادئة مريحة",
-    descriptionEn: "Soothing, soft synthesized sound style",
-    pitch: 1.1,
-    rate: 1.0,
-    type: "base",
-    gender: "female"
-  },
-  {
-    id: "aoede",
-    nameAr: "آويدي (أساسي)",
-    nameEn: "Aoede (Base)",
-    categoryAr: "أصوات أساسية",
-    categoryEn: "Base Voices",
-    descriptionAr: "صوت نبيل وواضح لدرجات الحوكمة المقروءة",
-    descriptionEn: "Noble and clear presentation output text",
-    pitch: 1.05,
-    rate: 1.0,
-    type: "base",
-    gender: "female"
-  },
-  {
-    id: "puck",
-    nameAr: "باك (أساسي)",
-    nameEn: "Puck (Base)",
-    categoryAr: "أصوات أساسية",
-    categoryEn: "Base Voices",
-    descriptionAr: "نبرة سريعة وحيوية ومرحة للاستعراض السريع",
-    descriptionEn: "Fast, energetic and playful synthesized tone",
-    pitch: 1.25,
-    rate: 1.15,
-    type: "base",
-    gender: "male"
-  },
-  {
-    id: "zephyr",
-    nameAr: "زيفير (أساسي)",
-    nameEn: "Zephyr (Base)",
-    categoryAr: "أصوات أساسية",
-    categoryEn: "Base Voices",
-    descriptionAr: "نبرة عصرية، مشرقة وسهلة الاستماع",
-    descriptionEn: "Modern, bright and light synthesized profile",
-    pitch: 1.0,
-    rate: 1.05,
-    type: "base",
-    gender: "male"
-  }
+const GEMINI_VOICES: GeminiVoice[] = [
+  { id: "Charon",    nameAr: "شارون",     nameEn: "Charon",    gender: "male",   descriptionAr: "صوت عميق وثقيل — الأفضل للسرد العربي",       descriptionEn: "Deep, rich — best for Arabic narration" },
+  { id: "Fenrir",    nameAr: "فينرير",    nameEn: "Fenrir",    gender: "male",   descriptionAr: "قوي وحاد — مناسب للإعلانات والقرارات",         descriptionEn: "Strong, commanding — great for announcements" },
+  { id: "Orus",      nameAr: "أوروس",     nameEn: "Orus",      gender: "male",   descriptionAr: "رصين ومحترف — نبرة تقنية واضحة",              descriptionEn: "Steady, professional — clear technical tone" },
+  { id: "Puck",      nameAr: "باك",       nameEn: "Puck",      gender: "male",   descriptionAr: "حيوي وسريع — مناسب للعروض السريعة",           descriptionEn: "Energetic, fast — good for quick presentations" },
+  { id: "Achird",    nameAr: "أكيرد",     nameEn: "Achird",    gender: "male",   descriptionAr: "دافئ ومريح للأذن",                             descriptionEn: "Warm, easy to listen to" },
+  { id: "Algieba",   nameAr: "الجيبا",    nameEn: "Algieba",   gender: "male",   descriptionAr: "ناعم ومتزن — للشرح الطويل",                   descriptionEn: "Smooth, balanced — for long explanations" },
+  { id: "Rasalghul", nameAr: "رأس الغول", nameEn: "Rasalghul", gender: "male",   descriptionAr: "حازم وواثق — للإلقاء الرسمي",                 descriptionEn: "Firm, confident — for formal delivery" },
+  { id: "Sulafat",   nameAr: "سلافات",    nameEn: "Sulafat",   gender: "male",   descriptionAr: "خفيف وطبيعي — للأسلوب المحكي",               descriptionEn: "Light, natural — for conversational style" },
+  { id: "Aoede",     nameAr: "أويدي",     nameEn: "Aoede",     gender: "female", descriptionAr: "ناعمة وواضحة — للسرد الأنثوي الاحترافي",     descriptionEn: "Smooth, clear — professional female narration" },
+  { id: "Kore",      nameAr: "كوري",      nameEn: "Kore",      gender: "female", descriptionAr: "هادئة ومطمئنة — لهجة ودودة",                  descriptionEn: "Calm, reassuring — friendly tone" },
+  { id: "Zephyr",    nameAr: "زيفير",     nameEn: "Zephyr",    gender: "female", descriptionAr: "عصرية ومشرقة — أسلوب حديث",                  descriptionEn: "Modern, bright — contemporary style" },
+  { id: "Gacrux",    nameAr: "جاكروكس",   nameEn: "Gacrux",   gender: "female", descriptionAr: "مميزة وجذابة — للعروض المهمة",                descriptionEn: "Distinctive, engaging — for important presentations" },
+  { id: "Leda",      nameAr: "ليدا",      nameEn: "Leda",      gender: "female", descriptionAr: "رقيقة ومعبرة — للأداء الصوتي العاطفي",       descriptionEn: "Delicate, expressive — for emotive narration" },
+  { id: "Schedar",   nameAr: "شيدار",     nameEn: "Schedar",   gender: "female", descriptionAr: "رسمية وموثوقة — للتقارير الرسمية",           descriptionEn: "Formal, trustworthy — for official reports" },
 ];
+
+// ─── ELEVENLABS VOICES ─────────────────────────────────────────────────────────
+interface ElevenLabsVoice {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  voiceId: string;
+  gender: "male" | "female";
+  descriptionAr: string;
+  descriptionEn: string;
+}
+
+const ELEVENLABS_VOICES: ElevenLabsVoice[] = [
+  { id: "adam",    nameAr: "آدم",    nameEn: "Adam",    voiceId: "pNInz6obpgDQGcFmaJgB", gender: "male",   descriptionAr: "صوت متعدد اللغات — الأكثر طبيعية للعربية", descriptionEn: "Multilingual — most natural for Arabic" },
+  { id: "charlie", nameAr: "تشارلي", nameEn: "Charlie", voiceId: "IKne3meq5aSn9XLyUdCD", gender: "male",   descriptionAr: "طبيعي وودي — مناسب للأسلوب المحادثاتي",   descriptionEn: "Natural, friendly — conversational style" },
+  { id: "callum",  nameAr: "كالوم",  nameEn: "Callum",  voiceId: "N2lVS1w4EtoT3dr4eOWO", gender: "male",   descriptionAr: "عميق وموثوق — للإلقاء الاحترافي",          descriptionEn: "Deep, authoritative — professional delivery" },
+  { id: "liam",    nameAr: "ليام",   nameEn: "Liam",    voiceId: "TX3LPaxmHKxFdv7VOQHJ", gender: "male",   descriptionAr: "خفيف وواضح — للمحتوى التقني",              descriptionEn: "Light, clear — for technical content" },
+  { id: "sarah",   nameAr: "سارة",   nameEn: "Sarah",   voiceId: "EXAVITQu4vr4xnSDxMaL", gender: "female", descriptionAr: "ناعمة واحترافية — للسرد الأنثوي",          descriptionEn: "Soft, professional — female narration" },
+  { id: "aria",    nameAr: "آريا",   nameEn: "Aria",    voiceId: "9BWtsMINqrJLrRacOk9x",  gender: "female", descriptionAr: "حيوية وجذابة — للعروض التفاعلية",          descriptionEn: "Lively, engaging — interactive presentations" },
+];
+
+type TTSEngine = "gemini" | "elevenlabs" | "google" | "auto";
+
+const ENGINE_LABELS: Record<TTSEngine, { ar: string; en: string; color: string }> = {
+  gemini:     { ar: "Gemini Vox",   en: "Gemini Vox",   color: "text-blue-400" },
+  elevenlabs: { ar: "ElevenLabs",   en: "ElevenLabs",   color: "text-purple-400" },
+  google:     { ar: "Google TTS",   en: "Google TTS",   color: "text-emerald-400" },
+  auto:       { ar: "تلقائي",       en: "Auto",          color: "text-amber-400" },
+};
 
 export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
   textAr,
@@ -274,57 +74,53 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
   settings,
   updateSettings
 }) => {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
-  const [rate, setRate] = useState(1.0);
-  const [progress, setProgress] = useState(0); 
-  const [transcriptOpen, setTranscriptOpen] = useState(true);
-  const [storytellerOpen, setStorytellerOpen] = useState(false);
-  const [currentWordIdx, setCurrentWordIdx] = useState<number>(-1);
-  
-  // Custom Storyteller choice
-  const [selectedStorytellerId, setSelectedStorytellerId] = useState<string>(() => {
-    return localStorage.getItem("caeos_selected_storyteller") || "majid";
-  });
-  
-  // Autoplay choice
-  const [autoPlay, setAutoPlay] = useState<boolean>(() => {
-    const saved = localStorage.getItem("caeos_narrator_autoplay");
-    return saved !== "false"; // Default to true if not found
+  const [isPlaying, setIsPlaying]         = useState(false);
+  const [isLoading, setIsLoading]         = useState(false);
+  const [progress, setProgress]           = useState(0);
+  const [settingsOpen, setSettingsOpen]   = useState(false);
+  const [ttsError, setTtsError]           = useState<string | null>(null);
+  const [usedProvider, setUsedProvider]   = useState<string | null>(null);
+
+  // Engine selection — default to gemini
+  const [engine, setEngine] = useState<TTSEngine>(() => {
+    return (localStorage.getItem("caeos_tts_engine") as TTSEngine) || "gemini";
   });
 
-  const [ttsError, setTtsError] = useState<string | null>(null);
-  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  // Gemini voice selection
+  const [geminiVoice, setGeminiVoice] = useState<string>(() => {
+    return localStorage.getItem("caeos_gemini_voice") || "Charon";
+  });
+
+  // ElevenLabs voice selection
+  const [elevenVoice, setElevenVoice] = useState<string>(() => {
+    return localStorage.getItem("caeos_eleven_voice") || "adam";
+  });
+
+  // Autoplay
+  const [autoPlay, setAutoPlay] = useState<boolean>(() => {
+    return localStorage.getItem("caeos_narrator_autoplay") !== "false";
+  });
+
+  const audioRef  = useRef<HTMLAudioElement | null>(null);
+  const timerRef  = useRef<NodeJS.Timeout | null>(null);
 
   const rawText = locale === "ar" ? textAr : textEn;
-  const words = rawText.split(/\s+/).filter(Boolean);
-  
-  const currentStoryteller = STORYTELLERS.find(s => s.id === selectedStorytellerId) || STORYTELLERS[0];
 
-  useEffect(() => {
-    return () => {
-      stopPlayback();
-    };
-  }, []);
-
-  // Handle Autoplay and stop playback when text/stage shifts
+  // Autoplay when text changes
   useEffect(() => {
     stopPlayback();
-    
-    // Auto-play trigger if enabled and have valid text
     if (autoPlay && rawText) {
-      const timer = setTimeout(() => {
-        handlePlay(rawText);
-      }, 700);
-      return () => clearTimeout(timer);
+      const t = setTimeout(() => play(), 800);
+      return () => clearTimeout(t);
     }
   }, [textAr, textEn, locale]);
 
+  useEffect(() => () => stopPlayback(), []);
+
   const stopPlayback = () => {
-    if (activeAudioRef.current) {
-      activeAudioRef.current.pause();
-      activeAudioRef.current = null;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
     }
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -332,389 +128,373 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
     }
     setIsPlaying(false);
     setProgress(0);
-    setCurrentWordIdx(-1);
   };
 
-  const playPremiumTTS = async (speechText: string) => {
-    setIsLoadingAudio(true);
-    try {
-      const provider = settings?.ttsProvider || "auto";
-      // Only send non-sensitive voice config — API keys are managed server-side
-      const config = {
-        googleVoice: settings?.googleVoice,
-        elevenVoiceId: settings?.elevenLabsVoiceId,
-        dashscopeVoice: settings?.dashscopeVoice
-      };
+  const play = async () => {
+    if (!rawText) return;
+    setTtsError(null);
+    setIsLoading(true);
+    setUsedProvider(null);
 
+    // Build voice config based on selected engine
+    const config: Record<string, string> = {};
+    if (engine === "gemini") config.geminiVoice = geminiVoice;
+    if (engine === "elevenlabs") {
+      const v = ELEVENLABS_VOICES.find(v => v.id === elevenVoice);
+      if (v) config.elevenVoiceId = v.voiceId;
+    }
+
+    try {
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: speechText,
-          provider: provider,
-          config: config,
-          locale: locale
-        })
+        body: JSON.stringify({ text: rawText, provider: engine, config, locale })
       });
 
       if (!res.ok) {
-        const errJson = await res.json();
-        throw new Error(errJson.error || `HTTP ${res.status}`);
+        const err = await res.json();
+        throw new Error(err.error || `HTTP ${res.status}`);
       }
 
       const data = await res.json();
-      if (!data.audioContent) {
-        throw new Error("No audio payload returned from servers");
-      }
+      if (!data.audioContent) throw new Error("No audio returned");
 
-      // Log which provider was actually used (may differ from requested if cascading occurred)
-      if (data.usedProvider && data.usedProvider !== (settings?.ttsProvider || "auto")) {
-        console.info(`[TTS] Cascaded to fallback provider: ${data.usedProvider} (primary exhausted)`);
-      }
+      setUsedProvider(data.usedProvider || engine);
 
-      // Play synthesized base64 MP3 block
-      const audioUrl = `data:audio/mp3;base64,${data.audioContent}`;
+      // Detect audio type: Gemini returns WAV, others MP3
+      const mime = data.mimeType || (data.usedProvider === "gemini" ? "audio/wav" : "audio/mp3");
+      const audioUrl = `data:${mime};base64,${data.audioContent}`;
       const audio = new Audio(audioUrl);
-      activeAudioRef.current = audio;
+      audioRef.current = audio;
+
+      audio.onplay = () => {
+        setIsPlaying(true);
+        let elapsed = 0;
+        if (timerRef.current) clearInterval(timerRef.current);
+        timerRef.current = setInterval(() => {
+          if (audio.duration && audio.currentTime !== undefined) {
+            setProgress(Math.round((audio.currentTime / audio.duration) * 100));
+          } else {
+            elapsed += 150;
+            const estimated = rawText.length * 60;
+            setProgress(Math.min(99, Math.round((elapsed / estimated) * 100)));
+          }
+        }, 150);
+      };
 
       audio.onended = () => {
         setIsPlaying(false);
         setProgress(100);
-        setCurrentWordIdx(-1);
-        if (timerRef.current) {
-          clearInterval(timerRef.current);
-          timerRef.current = null;
-        }
+        if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
       };
 
-      audio.onplay = () => {
-        setIsPlaying(true);
-        let curIndex = 0;
-        const speedVal = rate * currentStoryteller.rate;
-        const intervalMs = (words.length > 0) ? (350 / speedVal) : 300; 
-
-        if (timerRef.current) clearInterval(timerRef.current);
-        timerRef.current = setInterval(() => {
-          if (curIndex < words.length) {
-            setCurrentWordIdx(curIndex);
-            setProgress(Math.round(((curIndex + 1) / words.length) * 100));
-            curIndex++;
-          } else {
-            if (timerRef.current) {
-              clearInterval(timerRef.current);
-              timerRef.current = null;
-            }
-          }
-        }, intervalMs);
+      audio.onerror = () => {
+        setTtsError(locale === "ar" ? "خطأ في تشغيل الصوت" : "Audio playback error");
+        setIsPlaying(false);
       };
 
       audio.play();
     } catch (e: any) {
-      console.warn("Cloud TTS failed:", e);
-      setTtsError(locale === "ar" ? "فشل محرك الصوت السحابي — تحقق من المفاتيح أو اختر محركاً آخر" : "Cloud TTS failed — check API keys or select another engine");
+      setTtsError(e.message || (locale === "ar" ? "فشل محرك الصوت" : "TTS engine failed"));
       setIsPlaying(false);
     } finally {
-      setIsLoadingAudio(false);
+      setIsLoading(false);
     }
-  };
-
-  const handlePlay = (speechText: string) => {
-    setTtsError(null);
-    playPremiumTTS(speechText);
   };
 
   const handlePlayPause = () => {
     if (isPlaying) {
       stopPlayback();
     } else {
-      handlePlay(rawText);
+      play();
     }
   };
 
-  const handleReset = () => {
+  const selectEngine = (e: TTSEngine) => {
+    setEngine(e);
+    localStorage.setItem("caeos_tts_engine", e);
     stopPlayback();
   };
 
-  const selectStoryteller = (id: string) => {
-    setSelectedStorytellerId(id);
-    localStorage.setItem("caeos_selected_storyteller", id);
+  const selectGeminiVoice = (v: string) => {
+    setGeminiVoice(v);
+    localStorage.setItem("caeos_gemini_voice", v);
     stopPlayback();
   };
 
-  const toggleAutoPlay = (checked: boolean) => {
-    setAutoPlay(checked);
-    localStorage.setItem("caeos_narrator_autoplay", String(checked));
+  const selectElevenVoice = (v: string) => {
+    setElevenVoice(v);
+    localStorage.setItem("caeos_eleven_voice", v);
+    stopPlayback();
   };
 
-  const categories = [
-    { key: "cinematic", labelAr: "أصوات سينمائية فخمة", labelEn: "Cinematic & Majestic" },
-    { key: "pro", labelAr: "رواة محترفون", labelEn: "Professional Narrators" },
-    { key: "dramatic", labelAr: "دراما وتشويق", labelEn: "Dramatic Style" },
-    { key: "natural", labelAr: "طبيعي وهادئ", labelEn: "Natural & Calm" },
-    { key: "base", labelAr: "الأصوات الأساسية", labelEn: "Base Voices" }
-  ];
-
-  const providerLabelMap: Record<string, string> = {
-    auto: locale === "ar" ? "تلقائي ذكي: Google → ElevenLabs → DashScope" : "Smart Cascade: Google → ElevenLabs → DashScope",
-    google: "Google Cloud TTS (Neural2 Arabic)",
-    elevenlabs: "ElevenLabs AI (Adam Voice)",
-    dashscope: "Aliyun DashScope (CosyVoice)"
-  };
+  const currentEngine = ENGINE_LABELS[engine] || ENGINE_LABELS.auto;
+  const geminiVoiceLabel = GEMINI_VOICES.find(v => v.id === geminiVoice)?.nameAr || geminiVoice;
+  const elevenVoiceLabel = ELEVENLABS_VOICES.find(v => v.id === elevenVoice)?.nameAr || elevenVoice;
 
   return (
-    <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-4 md:p-5 shadow-lg relative overflow-hidden w-full" id={`narrator_console_${stageTitle.replace(/\s+/g, '_')}`}>
-      <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-emerald-500/20 via-emerald-400 to-transparent" />
-      
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        {/* Narrator Meta info panel */}
-        <div className="flex items-start gap-3 text-start">
-          <div className="h-10 w-10 rounded-lg bg-emerald-500/5 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-            {isLoadingAudio ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
-            ) : (
-              <Volume2 className={`h-5 w-5 ${isPlaying ? 'animate-[bounce_1s_infinite]' : ''}`} />
-            )}
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-widest">
-                {locale === "ar" ? "التعليق المساعد السيادي" : "Sovereign AI Voice"}
-              </span>
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-[pulse_1.5s_infinite]"></span>
-            </div>
-            <h4 className="text-white text-xs font-semibold mt-0.5">
-              {locale === "ar" ? `ملخص الأداء الصوتي: ${stageTitle}` : `Voice presentation: ${stageTitle}`}
-            </h4>
-            <div className="flex items-center gap-1.5 flex-wrap mt-1">
-              <span className="text-[10px] text-gray-500 font-mono">
-                {locale === "ar" 
-                  ? `الراوي: ${currentStoryteller.nameAr} | المحرك: ${providerLabelMap[settings?.ttsProvider || "browser"]}` 
-                  : `Speaker: ${currentStoryteller.nameEn} | Engine: ${providerLabelMap[settings?.ttsProvider || "browser"]}`}
-              </span>
-              <span className="text-[#10b981] bg-emerald-900/20 border border-emerald-800/35 px-1.5 py-0.5 rounded text-[8px] font-mono">
-                {locale === "ar" ? "لهجة مصرية دارجة طبيعية" : "Egyptian Colloquial Pro"}
-              </span>
-            </div>
-          </div>
-        </div>
+    <div className="bg-[#070e1c] border border-emerald-950/50 rounded-2xl shadow-xl overflow-hidden w-full">
+      {/* Top accent line */}
+      <div className="h-[2px] bg-gradient-to-r from-emerald-500/0 via-emerald-400 to-emerald-500/0" />
 
-        {/* Console triggers settings */}
-        <div className="flex items-center gap-3 self-end lg:self-auto flex-wrap">
-          <label className="flex items-center gap-2 text-[10px] font-mono text-gray-400 hover:text-white cursor-pointer select-none bg-black/30 border border-emerald-950/40 p-1.5 rounded-lg">
-            <input
-              type="checkbox"
-              checked={autoPlay}
-              onChange={(e) => toggleAutoPlay(e.target.checked)}
-              className="rounded border-emerald-900 bg-[#050810] text-emerald-500 focus:ring-emerald-500/40 h-3.5 w-3.5"
-            />
-            <span>{locale === "ar" ? "تشغيل تلقائي" : "Auto-Play"}</span>
-          </label>
-
-          <div className="flex items-center gap-1 bg-[#050810] border border-emerald-950/80 rounded-lg p-1">
-            {[0.8, 1.0, 1.2].map(speed => (
-              <button
-                key={speed}
-                onClick={() => {
-                  setRate(speed);
-                  if (isPlaying) {
-                    stopPlayback();
-                    setTimeout(() => handlePlay(rawText), 150);
-                  }
-                }}
-                className={`text-[9px] font-mono px-2 py-1 rounded transition-all cursor-pointer ${
-                  rate === speed ? 'bg-emerald-500 text-black font-bold' : 'text-gray-500 hover:text-gray-300'
-                }`}
-              >
-                {speed}x
-              </button>
-            ))}
-          </div>
-
-          <button
-            onClick={() => setStorytellerOpen(!storytellerOpen)}
-            className={`h-9 px-3 rounded-lg text-xs font-mono border transition-all flex items-center gap-1.5 cursor-pointer ${
-              storytellerOpen 
-                ? 'bg-[#10b981]/15 border-emerald-500/50 text-white font-bold' 
-                : 'bg-[#050810] border-emerald-950/80 text-gray-400 hover:text-gray-200'
+      <div className="p-4 md:p-5">
+        {/* ── Main Row: icon + info + controls ── */}
+        <div className="flex items-center gap-4">
+          {/* Animated icon */}
+          <div className={`relative shrink-0 h-12 w-12 rounded-xl flex items-center justify-center
+            ${isPlaying
+              ? "bg-emerald-500/10 border border-emerald-500/40 shadow-[0_0_16px_rgba(16,185,129,0.2)]"
+              : "bg-emerald-500/5 border border-emerald-900/60"
             }`}
           >
-            <Settings className="h-3.5 w-3.5 text-emerald-500" />
-            <span>{locale === "ar" ? "اختر الراوي" : "Select Storyteller"}</span>
-            {storytellerOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-          </button>
+            {isLoading ? (
+              <Loader2 className="h-5 w-5 text-emerald-400 animate-spin" />
+            ) : isPlaying ? (
+              <div className="flex items-end gap-0.5 h-5">
+                {[1,2,3,4,5].map(i => (
+                  <span key={i} className="w-[3px] rounded-full bg-emerald-400"
+                    style={{
+                      height: `${Math.abs(Math.sin(i * 0.9)) * 14 + 6}px`,
+                      animation: `pulse ${0.3 + i * 0.07}s ease-in-out infinite alternate`
+                    }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <Volume2 className="h-5 w-5 text-emerald-600" />
+            )}
+          </div>
 
-          <div className="flex items-center gap-2">
+          {/* Info */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[10px] font-mono font-bold text-emerald-400 uppercase tracking-widest">
+                {locale === "ar" ? "الراوي السيادي" : "Sovereign Narrator"}
+              </span>
+              {usedProvider && (
+                <span className="text-[9px] font-mono bg-emerald-900/30 border border-emerald-800/40 text-emerald-300 px-1.5 py-0.5 rounded">
+                  {usedProvider}
+                </span>
+              )}
+            </div>
+            <p className="text-white text-xs font-semibold truncate mt-0.5">{stageTitle}</p>
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
+              <span className={`text-[10px] font-mono font-bold ${currentEngine.color}`}>
+                {locale === "ar" ? currentEngine.ar : currentEngine.en}
+              </span>
+              <span className="text-[10px] text-gray-500 font-mono">
+                {engine === "gemini" ? `· ${geminiVoiceLabel}` : engine === "elevenlabs" ? `· ${elevenVoiceLabel}` : ""}
+              </span>
+            </div>
+          </div>
+
+          {/* Controls */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Auto-play toggle */}
+            <label className="flex items-center gap-1.5 cursor-pointer select-none group">
+              <div
+                onClick={() => {
+                  const next = !autoPlay;
+                  setAutoPlay(next);
+                  localStorage.setItem("caeos_narrator_autoplay", String(next));
+                }}
+                className={`relative h-5 w-9 rounded-full transition-all cursor-pointer ${autoPlay ? "bg-emerald-500" : "bg-gray-700"}`}
+              >
+                <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${autoPlay ? "left-[18px]" : "left-0.5"}`} />
+              </div>
+              <span className="text-[9px] font-mono text-gray-500 group-hover:text-gray-300 transition-colors hidden sm:block">
+                {locale === "ar" ? "تلقائي" : "Auto"}
+              </span>
+            </label>
+
+            {/* Settings button */}
             <button
-              onClick={handlePlayPause}
-              disabled={isLoadingAudio}
-              className={`h-9 px-4 rounded-lg flex items-center justify-center gap-2 text-xs font-mono font-bold transition-all active:scale-95 cursor-pointer ${
-                isPlaying 
-                  ? 'bg-red-500/15 border border-red-500/30 text-red-400 hover:bg-red-500/20' 
-                  : 'bg-emerald-500 text-black hover:bg-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.25)]'
+              onClick={() => setSettingsOpen(o => !o)}
+              className={`h-9 w-9 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                settingsOpen
+                  ? "bg-emerald-900/30 border-emerald-500/50 text-emerald-400"
+                  : "bg-[#050810] border-emerald-950/70 text-gray-500 hover:text-gray-300 hover:border-emerald-900"
               }`}
             >
-              {isLoadingAudio ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>{locale === "ar" ? "جاري التوليد..." : "Rendering..."}</span>
-                </>
-              ) : (
-                <>
-                  {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-                  <span>{isPlaying ? (locale === "ar" ? "إيقاف" : "Pause") : (locale === "ar" ? "تشغيل" : "Play")}</span>
-                </>
-              )}
+              <Settings className="h-3.5 w-3.5" />
             </button>
 
+            {/* Reset */}
             <button
-              onClick={handleReset}
-              disabled={progress === 0 && !isPlaying}
-              className="h-9 w-9 bg-[#050810] border border-emerald-950/80 hover:bg-emerald-950/20 text-gray-400 hover:text-white rounded-lg flex items-center justify-center disabled:opacity-40 transition-all cursor-pointer"
+              onClick={stopPlayback}
+              disabled={!isPlaying && progress === 0}
+              className="h-9 w-9 bg-[#050810] border border-emerald-950/70 hover:bg-emerald-950/20 text-gray-500 hover:text-white rounded-lg flex items-center justify-center disabled:opacity-30 transition-all cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
 
+            {/* PLAY / PAUSE — الزر الرئيسي البارز */}
             <button
-              onClick={() => setTranscriptOpen(!transcriptOpen)}
-              className={`h-9 px-3 rounded-lg text-xs font-mono border transition-all flex items-center gap-1.5 cursor-pointer ${
-                transcriptOpen ? 'bg-[#0b1222] border-emerald-500/30 text-emerald-400' : 'bg-[#050810] border-emerald-950/80 text-gray-500 hover:text-gray-300'
+              onClick={handlePlayPause}
+              disabled={isLoading || !rawText}
+              className={`h-11 px-6 rounded-xl flex items-center justify-center gap-2 text-sm font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-50 shadow-lg ${
+                isPlaying
+                  ? "bg-red-500/15 border border-red-500/40 text-red-400 hover:bg-red-500/25"
+                  : "bg-emerald-500 text-black hover:bg-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.35)]"
               }`}
             >
-              <FileText className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{locale === "ar" ? "النص" : "Script"}</span>
+              {isLoading ? (
+                <><Loader2 className="h-4 w-4 animate-spin" /><span>{locale === "ar" ? "يُولَّد..." : "Rendering..."}</span></>
+              ) : isPlaying ? (
+                <><Pause className="h-4 w-4" /><span>{locale === "ar" ? "إيقاف" : "Pause"}</span></>
+              ) : (
+                <><Play className="h-4 w-4 fill-current" /><span>{locale === "ar" ? "استمع" : "Play"}</span></>
+              )}
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Storyteller Select Drawer */}
-      {storytellerOpen && (
-        <div className="mt-4 bg-[#040812] border border-emerald-950 rounded-lg p-3 md:p-4 space-y-4 animate-[fadeIn_0.2s_ease-out]">
-          <div className="flex items-center justify-between border-b border-emerald-950/60 pb-2">
-            <h5 className="text-[11px] font-mono tracking-wider text-emerald-400 font-bold uppercase">
-              {locale === "ar" ? "اختيار طبقة الصوت ونبرة المتحدث" : "Select Storyteller Voice Profile"}
-            </h5>
-            <span className="text-[9px] text-gray-500 font-mono">
-              {locale === "ar" ? "يدعم لهجة طبيعية وعميقة" : "Optimized for natural narration flow"}
-            </span>
-          </div>
-
-          <div className="space-y-4 max-h-64 overflow-y-auto scrollbar-thin">
-            {categories.map(cat => {
-              const matches = STORYTELLERS.filter(s => s.type === cat.key);
-              if (matches.length === 0) return null;
-              
-              return (
-                <div key={cat.key} className="space-y-2">
-                  <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest block border-l border-emerald-500/40 pl-1.5 ml-1 text-start">
-                    {locale === "ar" ? cat.labelAr : cat.labelEn}
-                  </span>
-                  
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {matches.map(storyteller => {
-                      const isSelected = selectedStorytellerId === storyteller.id;
-                      return (
-                        <button
-                          key={storyteller.id}
-                          onClick={() => selectStoryteller(storyteller.id)}
-                          className={`p-2.5 rounded-lg border text-right transition-all cursor-pointer flex flex-col justify-between h-auto gap-1 relative overflow-hidden ${
-                            isSelected 
-                              ? 'bg-emerald-950/30 border-emerald-500 text-white shadow-[0_0_8px_rgba(16,185,129,0.1)]' 
-                              : 'bg-black/30 border-emerald-950/60 hover:border-emerald-950 hover:bg-black/50 text-gray-400'
-                          }`}
-                        >
-                          {isSelected && (
-                            <span className="absolute top-1 left-1 h-4 w-4 rounded-full bg-emerald-500 text-black flex items-center justify-center">
-                              <Check className="h-2.5 w-2.5 stroke-[3px]" />
-                            </span>
-                          )}
-                          <div className={`text-xs font-bold leading-none ${isSelected ? 'text-emerald-400' : 'text-gray-200'}`}>
-                            {locale === "ar" ? storyteller.nameAr : storyteller.nameEn}
-                            <span className="text-[9px] font-mono opacity-60 ml-1.5 font-normal">
-                              ({storyteller.rate}x, {storyteller.pitch}p)
-                            </span>
-                          </div>
-                          <p className="text-[9px] text-gray-400 leading-normal line-clamp-2 mt-1">
-                            {locale === "ar" ? storyteller.descriptionAr : storyteller.descriptionEn}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* TTS Error Banner */}
-      {ttsError && (
-        <div className="mt-3 flex items-start gap-2 bg-red-950/40 border border-red-500/25 rounded-lg px-3 py-2 text-[10px] font-mono text-red-300">
-          <span className="shrink-0 mt-0.5">⚠</span>
-          <span className="leading-relaxed flex-1">{ttsError}</span>
-          <button onClick={() => setTtsError(null)} className="text-red-400/60 hover:text-red-300 transition-colors shrink-0 cursor-pointer">✕</button>
-        </div>
-      )}
-
-      {/* Progress Soundwaves tracking bar */}
-      <div className="mt-4 space-y-2">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 h-5 w-16 shrink-0 justify-center">
-            {[1, 2, 3, 4, 5, 6].map(i => (
-              <span
-                key={i}
-                className={`w-0.5 rounded-full bg-emerald-500 transition-all duration-150 ${isPlaying ? 'animate-[pulse_0.4s_infinite_alternate]' : 'h-1'}`}
-                style={{
-                  height: isPlaying ? `${Math.sin(i * 1.5) * 12 + 14}px` : "4px",
-                  animationDelay: `${i * 0.08}s`
-                }}
+        {/* Progress bar */}
+        {(isPlaying || progress > 0) && (
+          <div className="mt-4 flex items-center gap-3">
+            <div className="flex items-end gap-0.5 h-4 w-12 shrink-0">
+              {[1,2,3,4,5,6].map(i => (
+                <span key={i} className={`w-[2px] rounded-full transition-all duration-150 ${isPlaying ? "bg-emerald-500" : "bg-emerald-800"}`}
+                  style={{ height: isPlaying ? `${Math.abs(Math.sin(i * 1.3 + Date.now()/500)) * 10 + 4}px` : "4px" }}
+                />
+              ))}
+            </div>
+            <div className="flex-1 h-1.5 bg-[#0a1020] rounded-full overflow-hidden border border-emerald-950/40">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full transition-all duration-200"
+                style={{ width: `${progress}%` }}
               />
-            ))}
+            </div>
+            <span className="text-[9px] font-mono text-gray-500 w-8 text-right shrink-0">{progress}%</span>
           </div>
+        )}
 
-          <div className="flex-1 h-1.5 bg-[#050810] rounded-full overflow-hidden border border-emerald-950/30">
-            <div 
-              className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full transition-all duration-150"
-              style={{ width: `${progress}%` }}
-            />
+        {/* Error banner */}
+        {ttsError && (
+          <div className="mt-3 flex items-start gap-2 bg-red-950/40 border border-red-500/25 rounded-lg px-3 py-2 text-[10px] font-mono text-red-300">
+            <span className="shrink-0">⚠</span>
+            <span className="flex-1 leading-relaxed">{ttsError}</span>
+            <button onClick={() => setTtsError(null)} className="text-red-400/60 hover:text-red-300 cursor-pointer shrink-0">✕</button>
           </div>
-          <span className="text-[9px] font-mono text-gray-500 w-8 text-right shrink-0">
-            {progress}%
-          </span>
-        </div>
+        )}
+
+        {/* ── Settings Panel ── */}
+        {settingsOpen && (
+          <div className="mt-4 bg-[#040810] border border-emerald-950/60 rounded-xl p-4 space-y-5 animate-[fadeIn_0.2s_ease-out]">
+
+            {/* Engine selector */}
+            <div>
+              <p className="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-widest mb-2">
+                {locale === "ar" ? "محرك الصوت" : "TTS Engine"}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(["gemini", "elevenlabs", "google", "auto"] as TTSEngine[]).map(e => (
+                  <button
+                    key={e}
+                    onClick={() => selectEngine(e)}
+                    className={`p-2.5 rounded-lg border text-center text-xs font-mono font-bold transition-all cursor-pointer ${
+                      engine === e
+                        ? "bg-emerald-950/40 border-emerald-500 text-emerald-400"
+                        : "bg-black/30 border-emerald-950/50 text-gray-400 hover:border-emerald-900 hover:text-gray-200"
+                    }`}
+                  >
+                    <div className={ENGINE_LABELS[e].color}>{ENGINE_LABELS[e].en}</div>
+                    {e === "gemini" && <div className="text-[8px] text-gray-500 mt-0.5">أطبيعي</div>}
+                    {e === "elevenlabs" && <div className="text-[8px] text-gray-500 mt-0.5">عالي الجودة</div>}
+                    {e === "google" && <div className="text-[8px] text-gray-500 mt-0.5">Neural2</div>}
+                    {e === "auto" && <div className="text-[8px] text-gray-500 mt-0.5">تلقائي</div>}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Gemini voices — shown only when gemini or auto */}
+            {(engine === "gemini" || engine === "auto") && (
+              <div>
+                <p className="text-[10px] font-mono text-blue-400 font-bold uppercase tracking-widest mb-2">
+                  {locale === "ar" ? "صوت Gemini Vox" : "Gemini Voice"}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto scrollbar-thin pr-1">
+                  {/* Male */}
+                  <div className="col-span-full text-[9px] font-mono text-gray-600 uppercase tracking-widest border-b border-emerald-950/40 pb-1 mb-1">
+                    {locale === "ar" ? "أصوات ذكورية" : "Male Voices"}
+                  </div>
+                  {GEMINI_VOICES.filter(v => v.gender === "male").map(v => (
+                    <button key={v.id} onClick={() => selectGeminiVoice(v.id)}
+                      className={`p-2.5 rounded-lg border text-start text-xs transition-all cursor-pointer flex flex-col gap-0.5 ${
+                        geminiVoice === v.id
+                          ? "bg-blue-950/30 border-blue-500 text-white"
+                          : "bg-black/30 border-emerald-950/50 text-gray-400 hover:border-blue-900 hover:text-gray-200"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px]">{locale === "ar" ? v.nameAr : v.nameEn}</span>
+                        {geminiVoice === v.id && <Check className="h-3 w-3 text-blue-400 shrink-0" />}
+                      </div>
+                      <span className="text-[9px] text-gray-500 leading-snug">{locale === "ar" ? v.descriptionAr : v.descriptionEn}</span>
+                    </button>
+                  ))}
+                  {/* Female */}
+                  <div className="col-span-full text-[9px] font-mono text-gray-600 uppercase tracking-widest border-b border-emerald-950/40 pb-1 mt-2 mb-1">
+                    {locale === "ar" ? "أصوات أنثوية" : "Female Voices"}
+                  </div>
+                  {GEMINI_VOICES.filter(v => v.gender === "female").map(v => (
+                    <button key={v.id} onClick={() => selectGeminiVoice(v.id)}
+                      className={`p-2.5 rounded-lg border text-start text-xs transition-all cursor-pointer flex flex-col gap-0.5 ${
+                        geminiVoice === v.id
+                          ? "bg-blue-950/30 border-blue-500 text-white"
+                          : "bg-black/30 border-emerald-950/50 text-gray-400 hover:border-blue-900 hover:text-gray-200"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px]">{locale === "ar" ? v.nameAr : v.nameEn}</span>
+                        {geminiVoice === v.id && <Check className="h-3 w-3 text-blue-400 shrink-0" />}
+                      </div>
+                      <span className="text-[9px] text-gray-500 leading-snug">{locale === "ar" ? v.descriptionAr : v.descriptionEn}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ElevenLabs voices — shown only when elevenlabs */}
+            {engine === "elevenlabs" && (
+              <div>
+                <p className="text-[10px] font-mono text-purple-400 font-bold uppercase tracking-widest mb-2">
+                  {locale === "ar" ? "صوت ElevenLabs" : "ElevenLabs Voice"}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ELEVENLABS_VOICES.map(v => (
+                    <button key={v.id} onClick={() => selectElevenVoice(v.id)}
+                      className={`p-2.5 rounded-lg border text-start text-xs transition-all cursor-pointer flex flex-col gap-0.5 ${
+                        elevenVoice === v.id
+                          ? "bg-purple-950/30 border-purple-500 text-white"
+                          : "bg-black/30 border-emerald-950/50 text-gray-400 hover:border-purple-900 hover:text-gray-200"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px]">{locale === "ar" ? v.nameAr : v.nameEn}</span>
+                        {elevenVoice === v.id && <Check className="h-3 w-3 text-purple-400 shrink-0" />}
+                      </div>
+                      <span className="text-[9px] text-gray-500 leading-snug">{locale === "ar" ? v.descriptionAr : v.descriptionEn}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Google info */}
+            {engine === "google" && (
+              <div className="bg-emerald-950/20 border border-emerald-900/30 rounded-lg p-3 text-[10px] text-emerald-300 font-mono">
+                {locale === "ar"
+                  ? "Google Neural2 Arabic — صوت ar-XA-Neural2-B (ذكر عربي طبيعي)"
+                  : "Google Neural2 Arabic — ar-XA-Neural2-B voice (natural Arabic male)"}
+              </div>
+            )}
+
+          </div>
+        )}
       </div>
-
-      {/* Script reader box */}
-      {transcriptOpen && (
-        <div className="mt-4 bg-[#040812] border border-emerald-950/60 rounded-lg p-3 text-[11px] leading-relaxed max-h-24 overflow-y-auto font-sans scrollbar-thin select-none relative">
-          <p className="text-gray-300 text-justify tracking-wide px-1">
-            {words.map((word, wIdx) => {
-              const isHighlight = currentWordIdx === wIdx;
-              const isExpression = word.startsWith("[") && word.endsWith("]");
-              
-              if (isExpression) {
-                return (
-                  <span key={wIdx} className="text-amber-400 font-mono font-semibold text-[10px] mx-1">
-                    {word}{" "}
-                  </span>
-                );
-              }
-
-              return (
-                <span 
-                  key={wIdx} 
-                  className={`inline-block rounded px-0.5 mx-0.5 transition-all duration-150 ${
-                    isHighlight ? "bg-emerald-500 text-black font-bold scale-105" : "text-gray-300"
-                  }`}
-                >
-                  {word}{" "}
-                </span>
-              );
-            })}
-          </p>
-        </div>
-      )}
     </div>
   );
 };

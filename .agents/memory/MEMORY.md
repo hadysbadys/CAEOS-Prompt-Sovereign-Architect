@@ -1,6 +1,6 @@
 - [CAEOS Dark Mode](dark-mode.md) — يُطبَّق عبر CSS filter على root div؛ الصيغة الصحيحة: invert(1) hue-rotate(180deg) لحفظ علاقات الألوان الأصلية
 - [Rate Limiter Trust Proxy](trust-proxy.md) — Replit proxy يُرسل X-Forwarded-For؛ يجب `app.set("trust proxy", 1)` قبل أي rate-limiter
-- [CAEOS TTS Cascade](caeos-tts-cascade.md) — DashScope يحتاج native API لا OpenAI-compatible؛ ElevenLabs: Adam voice (pNInz6obpgDQGcFmaJgB) بدل Daniel المحذوف
+- [CAEOS TTS Cascade](caeos-tts-cascade.md) — Gemini Vox هو الأفضل للعربية؛ يعيد PCM L16 24kHz يحتاج WAV header؛ endpoint: gemini-2.5-flash-preview-tts؛ ElevenLabs: Adam (pNInz6obpgDQGcFmaJgB)
 - [CAEOS Build Fix](caeos-build-fix.md) — createRequire(import.meta.url) يُفشل esbuild CJS build؛ استبدل بـ import مباشر لـ archiver
 - [CAEOS Zod Defaults](caeos-zod-defaults.md) — .default({}) في Zod يحتاج كائناً كامل الحقول بالقيم الافتراضية لا كائناً فارغاً
 - [CAEOS Phase 10 Quick Wins](phase10-quickwins.md) — Lazy Loading مُطبَّق على 11 مكوناً ثقيلاً؛ StageLoadingSkeleton prop هو variant لا type
