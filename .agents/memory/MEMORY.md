@@ -1,7 +1,8 @@
-- [CAEOS Dark Mode](dark-mode.md) — يُطبَّق عبر CSS filter على root div؛ الصيغة الصحيحة: invert(1) hue-rotate(180deg) لحفظ علاقات الألوان الأصلية (تحسين من invert(0.92))
+- [CAEOS Dark Mode](dark-mode.md) — يُطبَّق عبر CSS filter على root div؛ الصيغة الصحيحة: invert(1) hue-rotate(180deg) لحفظ علاقات الألوان الأصلية
 - [Rate Limiter Trust Proxy](trust-proxy.md) — Replit proxy يُرسل X-Forwarded-For؛ يجب `app.set("trust proxy", 1)` قبل أي rate-limiter
 - [CAEOS TTS Cascade](caeos-tts-cascade.md) — DashScope يحتاج native API لا OpenAI-compatible؛ ElevenLabs: Adam voice (pNInz6obpgDQGcFmaJgB) بدل Daniel المحذوف
 - [CAEOS Build Fix](caeos-build-fix.md) — createRequire(import.meta.url) يُفشل esbuild CJS build؛ استبدل بـ import مباشر لـ archiver
 - [CAEOS Zod Defaults](caeos-zod-defaults.md) — .default({}) في Zod يحتاج كائناً كامل الحقول بالقيم الافتراضية لا كائناً فارغاً
-- [CAEOS Phase 10 Quick Wins](phase10-quickwins.md) — Lazy Loading مُطبَّق على 11 مكوناً ثقيلاً؛ Suspense boundary واحد في main + مودالان منفصلان؛ StageLoadingSkeleton prop هو variant لا type
-- [CAEOS Video Background](video-bg.md) — الفيديو يُعاكَس counter-filter في light mode؛ opacity تحتاج 0.18-0.20 لتكون مرئية؛ gradient overlay يستخدم لون dynamic حسب darkMode
+- [CAEOS Phase 10 Quick Wins](phase10-quickwins.md) — Lazy Loading مُطبَّق على 11 مكوناً ثقيلاً؛ StageLoadingSkeleton prop هو variant لا type
+- [CAEOS Video Background](video-bg.md) — الفيديو يُعاكَس counter-filter في light mode؛ opacity 0.18-0.22؛ gradient overlay dynamic حسب darkMode
+- [CAEOS Design System](design-system.md) — index.css يحتوي design system كامل: .glass-card/.glass-card-elevated (glassmorphism)، .btn-primary/.btn-ghost، .text-gradient-hero (animated)، .input-glow، .pipeline-line-active، .feature-card؛ لا Tailwind dark: variants

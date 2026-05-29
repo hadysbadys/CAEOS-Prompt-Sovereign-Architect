@@ -3153,45 +3153,53 @@ CMD ["npm", "start"]
 // ----------------------------------------------------
 // PHASE 9: Generate Promo Video Audio via ElevenLabs
 // ----------------------------------------------------
+// In-memory cache for promo audio (per language) — survives server restarts only per process
+const promoAudioCache: Record<string, { base64: string; mimeType: string; provider: string; cachedAt: number }> = {};
+const PROMO_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
 app.post("/api/tts/promo", async (req, res) => {
   try {
-    const { text, lang = "ar", voiceId } = req.body;
+    const { text, lang = "ar" } = req.body;
     if (!text) return res.status(400).json({ error: "text required" });
 
+    const cacheKey = lang;
+    const cached = promoAudioCache[cacheKey];
+    if (cached && (Date.now() - cached.cachedAt) < PROMO_CACHE_TTL_MS) {
+      console.log(`[TTS/Promo] Serving cached audio for lang=${lang}`);
+      return res.json({ audioBase64: cached.base64, mimeType: cached.mimeType, provider: cached.provider, fromCache: true });
+    }
+
     const cleanText = sanitizeInput(text, 4000);
-    const vid = voiceId || TTS_ELEVENLABS_DEFAULT_VOICE;
 
-    if (!TTS_ELEVENLABS_KEY) {
-      return res.status(503).json({ error: "ElevenLabs key not configured" });
+    // Cascade: ElevenLabs → DashScope (same as main TTS route)
+    let base64: string | null = null;
+    let provider = "unknown";
+
+    const elevenAudio = await synthElevenLabs(cleanText, TTS_ELEVENLABS_DEFAULT_VOICE);
+    if (elevenAudio) {
+      base64 = elevenAudio;
+      provider = "elevenlabs";
+    } else {
+      console.log("[TTS/Promo] ElevenLabs failed — cascading to DashScope");
+      try {
+        const dashAudio = await synthDashScope(cleanText);
+        base64 = dashAudio;
+        provider = "dashscope";
+      } catch (dashErr: any) {
+        console.error("[TTS/Promo] DashScope also failed:", dashErr.message);
+        return res.status(503).json({ error: "All TTS engines failed. Check API keys." });
+      }
     }
 
-    const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vid}`, {
-      method: "POST",
-      headers: {
-        "xi-api-key": TTS_ELEVENLABS_KEY,
-        "Content-Type": "application/json",
-        "Accept": "audio/mpeg"
-      },
-      body: JSON.stringify({
-        text: cleanText,
-        model_id: "eleven_multilingual_v2",
-        voice_settings: {
-          stability: 0.45,
-          similarity_boost: 0.80,
-          style: 0.35,
-          use_speaker_boost: true
-        }
-      })
-    });
-
-    if (!resp.ok) {
-      const errBody = await resp.text();
-      return res.status(resp.status).json({ error: `ElevenLabs: ${resp.status} — ${errBody.slice(0, 200)}` });
+    if (!base64) {
+      return res.status(503).json({ error: "No TTS audio generated" });
     }
 
-    const buffer = await resp.arrayBuffer();
-    const base64 = Buffer.from(buffer).toString("base64");
-    res.json({ audioBase64: base64, mimeType: "audio/mpeg", provider: "elevenlabs" });
+    // Cache server-side
+    promoAudioCache[cacheKey] = { base64, mimeType: "audio/mpeg", provider, cachedAt: Date.now() };
+    console.log(`[TTS/Promo] Generated and cached promo audio via ${provider}, lang=${lang}`);
+
+    res.json({ audioBase64: base64, mimeType: "audio/mpeg", provider, fromCache: false });
   } catch (err: any) {
     console.error("[CAEOS] Promo TTS error:", err.message);
     res.status(500).json({ error: err.message });

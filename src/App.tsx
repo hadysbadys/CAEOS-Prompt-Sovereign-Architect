@@ -1080,34 +1080,44 @@ export default function App() {
 
       {/* PIPELINE LANDSCAPE STEP TRACKER */}
       {currentStep > 0 && (
-        <section className="bg-[#080d1a] border-b border-emerald-950/20 py-4 px-4 overflow-x-auto scrollbar-none" id="pipeline_tracker">
-          <div className="max-w-7xl mx-auto flex items-center justify-between min-w-[700px] text-xs font-mono gap-4">
+        <section className="border-b border-emerald-950/25 py-4 px-4 overflow-x-auto scrollbar-none" style={{ background: "linear-gradient(180deg, rgba(5,10,20,0.9) 0%, rgba(4,6,11,0.95) 100%)" }} id="pipeline_tracker">
+          <div className="max-w-7xl mx-auto flex items-center justify-between min-w-[680px] text-xs font-mono gap-2">
             {[
-              { idx: 1, titleAr: "تحليل النوايا", titleEn: "Intent Extract" },
-              { idx: 2, titleAr: "الاستجواب العميق", titleEn: "Dynamic Inquiry" },
-              { idx: 3, titleAr: "مجلس القرارات", titleEn: "Decision Grid" },
-              { idx: 4, titleAr: "دستور القوانين", titleEn: "Constitution Drafting" },
-              { idx: 5, titleAr: "التنفيذ الفني والوقاية", titleEn: "Blueprint & Risk Tracing" }
+              { idx: 1, titleAr: "تحليل النوايا", titleEn: "Intent", icon: "🔍" },
+              { idx: 2, titleAr: "الاستجواب", titleEn: "Interrogation", icon: "🎯" },
+              { idx: 3, titleAr: "مجلس القرارات", titleEn: "Decisions", icon: "⚖️" },
+              { idx: 4, titleAr: "الدستور", titleEn: "Constitution", icon: "📜" },
+              { idx: 5, titleAr: "البلوبرنت", titleEn: "Blueprint", icon: "🏗️" }
             ].map((step, sIdx) => {
               const isActive = currentStep === sIdx;
               const isPast = currentStep > sIdx;
               return (
-                <div key={sIdx} className="flex items-center gap-2 flex-1 last:flex-initial">
-                  <div className={`h-7 w-7 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-300 ${
-                    isActive ? 'bg-emerald-500 text-black shadow-[0_0_12px_rgba(16,185,129,0.4)]' :
-                    isPast ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-500/40' : 'bg-gray-900 text-gray-600 border border-gray-800'
-                  }`}>
-                    {step.idx}
-                  </div>
-                  <div className="text-start">
-                    <div className={`font-semibold text-[11px] leading-tight ${isActive ? 'text-white' : 'text-gray-500'}`}>
-                      {locale === "ar" ? step.titleAr : step.titleEn}
+                <div key={sIdx} className="flex items-center gap-1.5 flex-1 last:flex-initial">
+                  {/* Step circle */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className={`relative h-8 w-8 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-500 ${
+                      isActive
+                        ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 text-black shadow-[0_0_16px_rgba(16,185,129,0.5),0_0_32px_rgba(16,185,129,0.2)]'
+                        : isPast
+                        ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/40'
+                        : 'bg-[#0a1020] text-gray-600 border border-gray-800/60'
+                    }`}>
+                      {isPast ? <CheckCircle className="h-3.5 w-3.5 text-emerald-400" /> : <span>{step.icon}</span>}
+                      {isActive && <span className="absolute inset-0 rounded-full bg-emerald-400/20 animate-ping" />}
                     </div>
-                    <div className="text-[9px] text-gray-600 leading-none mt-0.5">
-                      {isPast ? (locale === "ar" ? "مكتمل" : "Verified") : isActive ? (locale === "ar" ? "جارٍ الفحص" : "Active Stage") : (locale === "ar" ? "مجدول" : "Pending")}
+                    <div className="text-start">
+                      <div className={`font-bold text-[11px] leading-tight transition-colors ${isActive ? 'text-white' : isPast ? 'text-emerald-500/70' : 'text-gray-600'}`}>
+                        {locale === "ar" ? step.titleAr : step.titleEn}
+                      </div>
+                      <div className={`text-[9px] leading-none mt-0.5 font-mono ${isActive ? 'text-emerald-400' : isPast ? 'text-emerald-600/60' : 'text-gray-700'}`}>
+                        {isPast ? (locale === "ar" ? "✓ مكتمل" : "✓ Done") : isActive ? (locale === "ar" ? "● نشط" : "● Active") : (locale === "ar" ? "○ انتظار" : "○ Pending")}
+                      </div>
                     </div>
                   </div>
-                  {sIdx < 4 && <div className={`h-[1px] flex-1 bg-gradient-to-r mx-2 ${isPast ? 'from-emerald-500/40 to-emerald-500/20' : 'from-gray-800 to-gray-900'}`} />}
+                  {/* Connector */}
+                  {sIdx < 4 && (
+                    <div className={`flex-1 h-[2px] mx-2 rounded-full transition-all duration-700 ${isPast ? 'pipeline-line-active' : 'bg-gray-800/60'}`} />
+                  )}
                 </div>
               );
             })}
@@ -1172,32 +1182,42 @@ export default function App() {
         )}
 
         {/* MASTER SERVICE TAB SWITCHER */}
-        <div className="flex items-center gap-2 border-b border-emerald-950/40 pb-4 mb-8 flex-wrap sm:flex-nowrap" id="master_tab_switcher">
+        <div className="flex items-center gap-2 border-b border-emerald-950/30 pb-5 mb-8 flex-wrap sm:flex-nowrap" id="master_tab_switcher">
           <button
             onClick={() => setActiveTab('compiler')}
-            className={`flex-1 sm:flex-initial py-3 px-5 rounded-lg font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
-              activeTab === 'compiler' 
-                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
-                : 'bg-black/30 hover:bg-[#0c1426]/50 border-transparent text-gray-500 hover:text-gray-300'
+            className={`relative flex-1 sm:flex-initial py-2.5 px-6 rounded-xl font-mono text-xs font-bold transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
+              activeTab === 'compiler'
+                ? 'bg-gradient-to-r from-emerald-500/12 to-teal-500/8 border border-emerald-500/35 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.08)]'
+                : 'glass-card text-gray-500 hover:text-gray-300 hover:border-emerald-950/60'
             }`}
           >
-            <Cpu className="h-4 w-4" />
+            {activeTab === 'compiler' && <span className="absolute -bottom-[1.25rem] left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-emerald-500 to-transparent rounded-full" />}
+            <Cpu className="h-3.5 w-3.5" />
             <span>{locale === "ar" ? "مجمّع النظم السيادي" : "Sovereign Compiler"}</span>
+            {activeTab === 'compiler' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />}
           </button>
 
           <button
             onClick={() => setActiveTab('api')}
-            className={`flex-1 sm:flex-initial py-3 px-5 rounded-lg font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
-              activeTab === 'api' 
-                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
-                : 'bg-black/30 hover:bg-[#0c1426]/50 border-transparent text-gray-500 hover:text-gray-300'
+            className={`relative flex-1 sm:flex-initial py-2.5 px-6 rounded-xl font-mono text-xs font-bold transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
+              activeTab === 'api'
+                ? 'bg-gradient-to-r from-emerald-500/12 to-teal-500/8 border border-emerald-500/35 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.08)]'
+                : 'glass-card text-gray-500 hover:text-gray-300 hover:border-emerald-950/60'
             }`}
             id="tab_api_gateway"
           >
-            <Terminal className="h-4 w-4" />
-            <span>{locale === "ar" ? "بوابة المطورين (Developers API)" : "Developer Gateway"}</span>
+            {activeTab === 'api' && <span className="absolute -bottom-[1.25rem] left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-emerald-500 to-transparent rounded-full" />}
+            <Terminal className="h-3.5 w-3.5" />
+            <span>{locale === "ar" ? "بوابة المطورين" : "Developer Gateway"}</span>
           </button>
 
+          {/* Spacer + stats */}
+          <div className="hidden sm:flex flex-1 items-center justify-end gap-3">
+            <span className="text-[10px] font-mono text-gray-700 flex items-center gap-1.5">
+              <span className="h-1 w-1 rounded-full bg-emerald-500/50" />
+              {locale === "ar" ? "قيد التشغيل" : "LIVE"}
+            </span>
+          </div>
         </div>
 
         {/* (Settings moved to modal — opened via gear icon in header) */}
@@ -1397,84 +1417,169 @@ export default function App() {
         {/* STAGE 0: PROMPT INTERACTION / INPUT INTENT */}
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
         {activeTab === 'compiler' && currentStep === 0 && (
-          <div className="space-y-8" id="stage_zero_container">
-            {/* Hero Brand Section */}
-            <div className="relative text-center max-w-3xl mx-auto space-y-4">
+          <div className="space-y-10" id="stage_zero_container">
 
-              {/* ── Background Network Video ── */}
+            {/* ══════════════════════════════════════════════════════
+                HERO SECTION — Modern Redesign
+            ══════════════════════════════════════════════════════ */}
+            <div className="relative overflow-hidden rounded-3xl" id="hero_section">
+
+              {/* Background layers */}
+              <div className="absolute inset-0 hero-grid-bg opacity-60 pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-br from-emerald-950/20 via-transparent to-transparent pointer-events-none" />
+
+              {/* Background Network Video */}
               <div
-                className="absolute inset-x-[-60px] inset-y-[-40px] overflow-hidden rounded-3xl pointer-events-none select-none -z-10"
+                className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none select-none"
                 style={!darkMode ? { filter: "invert(1) hue-rotate(180deg)" } : {}}
               >
                 <video
                   src="/videos/bg-network.mp4"
                   autoPlay muted loop playsInline
                   className="absolute inset-0 w-full h-full object-cover scale-110"
-                  style={{ opacity: darkMode ? 0.20 : 0.18 }}
+                  style={{ opacity: darkMode ? 0.22 : 0.16 }}
                 />
-                <div className={`absolute inset-0 bg-gradient-to-b ${darkMode ? "from-[#04060b]/40 via-transparent to-[#04060b]/60" : "from-white/40 via-transparent to-white/60"}`} />
+                <div className="absolute inset-0 bg-gradient-to-b from-[#04060b]/20 via-transparent to-[#04060b]/80" />
               </div>
 
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/5 border border-emerald-500/10 text-emerald-400 font-mono text-[11px] mb-2">
-                <Sparkles className="h-3 w-3" />
-                <span>{locale === "ar" ? "دستور حوكمة الذكاء الاصطناعي السيادي" : "Autonomous Engineering Constitution AI"}</span>
+              {/* Glow orbs */}
+              <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-emerald-500/6 blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-16 -left-16 w-64 h-64 rounded-full bg-cyan-500/5 blur-3xl pointer-events-none" />
+
+              {/* Hero Content */}
+              <div className="relative z-10 px-6 pt-12 pb-10 text-center max-w-4xl mx-auto">
+
+                {/* Badge */}
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/8 text-emerald-400 font-mono text-[11px] mb-5 animate-fade-down shimmer">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>{locale === "ar" ? "نظام حوكمة الذكاء الاصطناعي الدستوري · v1.2" : "Constitutional AI Governance System · v1.2"}</span>
+                  <Sparkles className="h-3 w-3 opacity-70" />
+                </div>
+
+                {/* Main Headline */}
+                <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white leading-[1.1] tracking-tight mb-4 animate-fade-up">
+                  {locale === "ar" ? (
+                    <>
+                      <span className="block">حوّل أفكارك إلى</span>
+                      <span className="block text-gradient-hero mt-1">دستور هندسي فولاذي</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="block">Transform Ideas Into</span>
+                      <span className="block text-gradient-hero mt-1">Unbreakable Architecture</span>
+                    </>
+                  )}
+                </h1>
+
+                {/* Sub headline */}
+                <p className="text-gray-400 text-sm md:text-base leading-relaxed max-w-2xl mx-auto mb-6 animate-fade-up" style={{ animationDelay: "0.1s" }}>
+                  {locale === "ar"
+                    ? "خط أنابيب ذكي من 5 مراحل يحول فكرتك الخام إلى مواصفات هندسية كاملة — تحليل، استجواب، قرارات، دستور، وبلوبرنت تقني بكود حقيقي."
+                    : "A 5-stage intelligent pipeline that transforms your raw idea into complete engineering specifications — analysis, interrogation, decisions, constitution, and a real-code blueprint."}
+                </p>
+
+                {/* ── Stats Row ── */}
+                <div className="flex flex-wrap items-center justify-center gap-4 mb-7 animate-fade-up" style={{ animationDelay: "0.15s" }}>
+                  {[
+                    { valueAr: "5", valueEn: "5", labelAr: "مراحل معالجة", labelEn: "Pipeline Stages", color: "#10b981" },
+                    { valueAr: "4+", valueEn: "4+", labelAr: "محركات تصدير", labelEn: "Export Engines", color: "#06b6d4" },
+                    { valueAr: String(previousProjects.length || "∞"), valueEn: String(previousProjects.length || "∞"), labelAr: "مشروع محفوظ", labelEn: "Saved Projects", color: "#a855f7" },
+                    { valueAr: "100%", valueEn: "100%", labelAr: "مفتوح المصدر", labelEn: "Open Access", color: "#f59e0b" },
+                  ].map((s, i) => (
+                    <div key={i} className="stat-card px-4 py-2.5 rounded-xl text-center min-w-[90px] animate-count-up" style={{ animationDelay: `${0.2 + i * 0.08}s` }}>
+                      <div className="text-xl font-black font-mono" style={{ color: s.color }}>{locale === "ar" ? s.valueAr : s.valueEn}</div>
+                      <div className="text-[10px] text-gray-500 mt-0.5">{locale === "ar" ? s.labelAr : s.labelEn}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* ── CTA Buttons ── */}
+                <div className="flex flex-wrap items-center justify-center gap-3 animate-fade-up" style={{ animationDelay: "0.25s" }}>
+                  <button
+                    onClick={() => { document.getElementById("intent_input_card")?.scrollIntoView({ behavior: "smooth" }); }}
+                    className="btn-primary inline-flex items-center gap-2.5 px-7 py-3 rounded-xl font-mono text-sm font-bold"
+                  >
+                    <Zap className="h-4 w-4" />
+                    <span>{locale === "ar" ? "ابدأ التحليل الآن" : "Start Analysis"}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    onClick={() => setShowVideoModal(true)}
+                    className="btn-ghost inline-flex items-center gap-2.5 px-5 py-3 rounded-xl font-mono text-sm group"
+                  >
+                    <span className="h-7 w-7 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:bg-emerald-500/30 transition-all glow-emerald-sm">
+                      <Play className="h-3 w-3 text-emerald-400 fill-emerald-400 translate-x-0.5" />
+                    </span>
+                    <span>{locale === "ar" ? "شاهد الفيديو" : "Watch Demo"}</span>
+                  </button>
+
+                  <button
+                    onClick={() => setShowTutorialModal(true)}
+                    className="btn-ghost inline-flex items-center gap-2.5 px-5 py-3 rounded-xl font-mono text-sm"
+                  >
+                    <BookOpen className="h-4 w-4 text-emerald-400" />
+                    <span>{locale === "ar" ? "دليل الاستخدام" : "Tutorial"}</span>
+                  </button>
+                </div>
+
               </div>
-              <h2 className="text-2xl sm:text-4xl font-bold text-white tracking-tight">
-                {locale === "ar" ? "صن الأكواد المليونية من" : "Protect Your Systems from"}
-                <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-500 bg-clip-text text-transparent block mt-1">
-                  {locale === "ar" ? "الانهيار المعماري والتخبط العشوائي" : "Architectural Drift & Silent AI Collapse"}
-                </span>
-              </h2>
-              <p className="text-gray-400 text-sm md:text-base leading-relaxed">
-                {locale === "ar" ? 
-                  "نظام متكامل يفرض الدساتير الهندسية الصارمة على الـAgents والمطورين قبل كتابة أي سطر كود. يحول رغبتك الخام إلى قرارات مقارنة مدروسة، ملفات حقيقية، توقع دقيق للمخاطر وتدقيق دستوري للمقترحات اللاحقة." : 
-                  "Transform raw product descriptions into bulletproof comparative tech choices, strict engineering laws, and immutable architectures. Standardize multi-agent deployments securely."}
-              </p>
 
-              {/* ── Video Buttons Row ── */}
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-
-                {/* Promo Video */}
-                <button
-                  onClick={() => setShowVideoModal(true)}
-                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 hover:border-emerald-500/30 text-sm text-gray-300 hover:text-white transition-all group"
-                >
-                  <span className="h-7 w-7 rounded-full bg-emerald-500 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(16,185,129,0.4)] group-hover:scale-110 transition-transform">
-                    <Play className="h-3 w-3 text-black fill-black translate-x-0.5" />
-                  </span>
-                  <span className="font-medium">
-                    {locale === "ar" ? "شاهد فيديو CAEOS" : "Watch CAEOS Video"}
-                  </span>
-                </button>
-
-                {/* Tutorial Video */}
-                <button
-                  onClick={() => setShowTutorialModal(true)}
-                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-emerald-500/8 hover:bg-emerald-500/15 border border-emerald-500/20 hover:border-emerald-500/40 text-sm text-emerald-300 hover:text-emerald-200 transition-all group"
-                >
-                  <span className="h-7 w-7 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0 group-hover:bg-emerald-500/30 transition-all">
-                    <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
-                  </span>
-                  <span className="font-medium">
-                    {locale === "ar" ? "كيف تستخدم CAEOS؟" : "How to Use CAEOS?"}
-                  </span>
-                </button>
-
+              {/* ── Feature Grid ── */}
+              <div className="relative z-10 px-6 pb-8">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 max-w-5xl mx-auto">
+                  {[
+                    { icon: "🔍", labelAr: "تحليل النوايا", labelEn: "Intent Analysis", desc: "Stage 1", color: "emerald" },
+                    { icon: "🎯", labelAr: "الاستجواب العميق", labelEn: "Deep Interrogation", desc: "Stage 2", color: "cyan" },
+                    { icon: "⚖️", labelAr: "مجلس القرارات", labelEn: "Decision Council", desc: "Stage 3", color: "blue" },
+                    { icon: "📜", labelAr: "الدستور الهندسي", labelEn: "Constitution", desc: "Stage 4", color: "purple" },
+                    { icon: "🏗️", labelAr: "البلوبرنت التقني", labelEn: "Technical Blueprint", desc: "Stage 5", color: "teal" },
+                    { icon: "🚀", labelAr: "تصدير كامل", labelEn: "Full Export", desc: "ZIP·PDF·GitHub", color: "amber" },
+                  ].map((f, i) => (
+                    <div
+                      key={i}
+                      className="feature-card glass-card rounded-xl p-3.5 text-center cursor-default"
+                      style={{ animationDelay: `${0.3 + i * 0.06}s` }}
+                    >
+                      <div className="text-2xl mb-1.5">{f.icon}</div>
+                      <div className="text-[11px] font-bold text-white leading-tight">{locale === "ar" ? f.labelAr : f.labelEn}</div>
+                      <div className="text-[9px] font-mono text-gray-600 mt-0.5 uppercase tracking-widest">{f.desc}</div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
             {/* Main input card and presets panel */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* Core design builder input */}
-              <div className="lg:col-span-7 bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5 shadow-lg relative" id="intent_input_card">
-                <div className="absolute top-4 right-4 flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping"></span>
-                  <span className="text-[10px] text-emerald-400 font-mono uppercase tracking-widest leading-none">Awaiting Intent</span>
+              <div className="lg:col-span-7 glass-card-elevated rounded-2xl p-7 space-y-6 relative" id="intent_input_card">
+                {/* Status badge */}
+                <div className="absolute top-5 right-5 flex items-center gap-2">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                  <span className="text-[9px] text-emerald-400/70 font-mono uppercase tracking-widest">{locale === "ar" ? "جاهز للتحليل" : "Ready"}</span>
+                </div>
+
+                {/* Card title */}
+                <div className="space-y-1 border-b border-emerald-950/40 pb-4">
+                  <div className="flex items-center gap-2">
+                    <div className="h-7 w-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                      <Cpu className="h-3.5 w-3.5 text-emerald-400" />
+                    </div>
+                    <h3 className="text-sm font-bold text-white">{locale === "ar" ? "محرك استخراج الحوكمة" : "Governance Extraction Engine"}</h3>
+                  </div>
+                  <p className="text-[11px] text-gray-500 font-mono pr-2">
+                    {locale === "ar" ? "أدخل فكرتك ← سيحللها الذكاء الاصطناعي ← ويُصدر دستوراً هندسياً كاملاً" : "Input idea → AI analyzes → Full engineering constitution generated"}
+                  </p>
                 </div>
 
                 {/* 1. Project Name */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-mono uppercase font-bold text-gray-400 block tracking-widest flex items-center gap-2">
+                    <span className="h-1 w-3 bg-emerald-500 rounded-full inline-block" />
                     {locale === "ar" ? "اسم المشروع *" : "Project Name *"}
                   </label>
                   <input
@@ -1482,13 +1587,14 @@ export default function App() {
                     value={projectName}
                     onChange={(e) => setProjectName(e.target.value)}
                     placeholder={locale === "ar" ? "مثال: منصة إدارة الخدمات المنزلية" : "e.g., Home Services Platform"}
-                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg px-4 py-3 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all font-mono"
+                    className="input-glow w-full bg-[#040710]/80 border border-emerald-950/60 rounded-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-700 focus:outline-none transition-all font-mono"
                   />
                 </div>
 
                 {/* 2. System Type cards */}
                 <div className="space-y-2">
-                  <label className="text-xs font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                  <label className="text-[10px] font-mono uppercase font-bold text-gray-400 block tracking-widest flex items-center gap-2">
+                    <span className="h-1 w-3 bg-cyan-500 rounded-full inline-block" />
                     {locale === "ar" ? "نوع النظام" : "System Type"}
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1499,16 +1605,16 @@ export default function App() {
                           key={type.value}
                           type="button"
                           onClick={() => setSystemType(type.value)}
-                          className={`p-2.5 rounded-lg border text-start transition-all duration-200 cursor-pointer ${
+                          className={`p-2.5 rounded-xl border text-start transition-all duration-200 cursor-pointer ${
                             isSelected
-                              ? "bg-emerald-500/10 border-emerald-500 text-emerald-400 font-bold shadow-[0_0_12px_rgba(16,185,129,0.1)]"
-                              : "bg-[#050810] border-emerald-950/60 text-gray-400 hover:border-emerald-500/20 hover:text-gray-200"
+                              ? "bg-emerald-500/10 border-emerald-500/60 text-emerald-300 font-bold shadow-[0_0_16px_rgba(16,185,129,0.12),inset_0_1px_0_rgba(16,185,129,0.1)]"
+                              : "bg-[#040710]/60 border-emerald-950/40 text-gray-500 hover:border-emerald-500/25 hover:text-gray-300 hover:bg-emerald-950/20"
                           }`}
                         >
                           <div className="text-[11px] font-mono leading-tight truncate">
                             {locale === "ar" ? type.labelAr : type.labelEn}
                           </div>
-                          <div className="text-[8px] text-gray-600 uppercase tracking-widest mt-0.5 font-mono">
+                          <div className={`text-[8px] uppercase tracking-widest mt-0.5 font-mono ${isSelected ? 'text-emerald-500/70' : 'text-gray-700'}`}>
                             {type.value}
                           </div>
                         </button>
@@ -1518,28 +1624,35 @@ export default function App() {
                 </div>
 
                 {/* 3. Project Description */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-mono uppercase font-bold text-gray-400 block tracking-wider">
-                    {locale === "ar" ? "وصف المشروع *" : "Project Description *"}
-                  </label>
-                  <p className="text-[10px] text-gray-500 leading-normal -mt-0.5 mb-1">
-                    {locale === "ar" 
-                      ? "اشرح هدف المشروع، المستخدمين المستهدفين، المشكلة التي يحلها، والمتطلبات الأساسية... كلما كان الوصف أدق، كان الدستور أشمل وأكثر دقة."
-                      : "Explain the project's goal, target users, problem it solves, and core requirements... The more accurate the description, the more comprehensive and precise the constitution is."}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-mono uppercase font-bold text-gray-400 tracking-widest flex items-center gap-2">
+                      <span className="h-1 w-3 bg-purple-500 rounded-full inline-block" />
+                      {locale === "ar" ? "وصف المشروع *" : "Project Description *"}
+                    </label>
+                    <span className={`text-[9px] font-mono transition-colors ${rawIntent.length > 800 ? 'text-amber-400' : 'text-gray-700'}`}>
+                      {rawIntent.length}/1500
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-gray-600 leading-normal">
+                    {locale === "ar"
+                      ? "اشرح الهدف، المستخدمين، المشكلة، والمتطلبات — كلما كان الوصف أدق، كان الدستور أشمل."
+                      : "Explain goal, users, problem, and requirements — the more precise, the more comprehensive the constitution."}
                   </p>
                   <textarea
                     id="intent_textarea"
                     value={rawIntent}
                     onChange={(e) => setRawIntent(e.target.value)}
-                    rows={4}
+                    rows={5}
                     placeholder={locale === "ar" ? "مثال: أريد إنشاء نظام لتنظيم وجدولة الخدمات المنزلية يدعم حجز العمال، دفع آلي آمن، متابعة حية لموقع الفني عبر الخريطة وصلاحيات صارمة لمنع التلاعب بالتقييم..." : "Describe e.g., On-demand cleaning marketplace, automated order dispatch routes, stripe integration, security logging, and role base access barriers for mechanics..."}
-                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg p-4 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all resize-none font-mono leading-relaxed"
+                    className="input-glow w-full bg-[#040710]/80 border border-emerald-950/60 rounded-xl p-4 text-sm text-gray-100 placeholder-gray-700 focus:outline-none transition-all resize-none font-mono leading-relaxed"
                   />
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-                  <div className="text-[11px] text-gray-500 font-mono max-w-sm">
-                    {locale === "ar" ? "💡 يُفضّل إدخال الأطراف، البيانات، وطرق التحميل لتوليد دستور دقيق." : "💡 Mention roles, transactional safety, and data flow to help optimize logic guidelines."}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-1">
+                  <div className="flex items-center gap-2 text-[10px] text-gray-600 font-mono">
+                    <Shield className="h-3 w-3 text-emerald-700" />
+                    <span>{locale === "ar" ? "يعمل بمحرك qwen-max — لا حفظ للبيانات" : "Powered by qwen-max — no data stored"}</span>
                   </div>
                   <button
                     id="btn_analyze_intent"
@@ -1554,40 +1667,55 @@ export default function App() {
                       }
                       executeIntentAnalysis(getCompiledIntent());
                     }}
-                    className="w-full sm:w-auto px-6 py-3 rounded-lg bg-emerald-500 text-black hover:bg-emerald-400 font-mono text-xs font-bold transition-all shadow-[0_0_20px_rgba(16,185,129,0.25)] flex items-center justify-center gap-2 active:scale-95 group cursor-pointer"
+                    className="btn-primary w-full sm:w-auto px-7 py-3 rounded-xl font-mono text-sm flex items-center justify-center gap-2 group cursor-pointer"
                   >
-                    <span>{locale === "ar" ? "بدء استخراج الحوكمة" : "Initiate System Governance"}</span>
+                    <Zap className="h-4 w-4" />
+                    <span>{locale === "ar" ? "بدء استخراج الحوكمة" : "Initiate Governance"}</span>
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </button>
                 </div>
               </div>
 
               {/* Dynamic Presets (Right side bento grid) */}
-              <div className="lg:col-span-5 space-y-4" id="presets_container">
+              <div className="lg:col-span-5 space-y-5" id="presets_container">
                 <div className="flex items-center gap-2">
-                  <Cpu className="h-4 w-4 text-emerald-500" />
+                  <div className="h-6 w-6 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
+                    <Zap className="h-3 w-3 text-cyan-400" />
+                  </div>
                   <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
-                    {locale === "ar" ? "مخططات جاهزة للاستيراد السريع" : "Pre-engineered Model Frameworks"}
+                    {locale === "ar" ? "قوالب جاهزة — تحميل فوري" : "Quick-start Templates"}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4">
-                  {PRESETS.map((p, idx) => (
+                <div className="grid grid-cols-1 gap-3">
+                  {[
+                    { ...PRESETS[0], icon: "🛒", accent: "#10b981", badge: locale === "ar" ? "سوق" : "Market" },
+                    { ...PRESETS[1], icon: "💰", accent: "#06b6d4", badge: locale === "ar" ? "مالية" : "Finance" },
+                    { ...PRESETS[2], icon: "🔐", accent: "#a855f7", badge: locale === "ar" ? "أمان" : "Secure" },
+                  ].map((p, idx) => (
                     <div
                       key={idx}
                       onClick={() => handlePresetSelect(p)}
-                      className="p-4 rounded-xl border border-emerald-950/20 bg-[#080d1a]/50 hover:bg-[#0b1324] hover:border-emerald-500/30 transition-all cursor-pointer group space-y-2 relative overflow-hidden"
+                      className="preset-accent-top feature-card glass-card rounded-xl p-4 cursor-pointer group space-y-2.5 relative overflow-hidden"
                     >
-                      <div className="absolute top-0 right-0 h-1 text-emerald-500 w-0 group-hover:w-full bg-emerald-500/30 transition-all duration-500" />
-                      <div className="flex justify-between items-start gap-3">
-                        <h4 className="text-xs font-bold text-emerald-400 uppercase font-mono tracking-tight group-hover:text-white transition-colors">
-                          {locale === "ar" ? p.titleAr : p.titleEn}
-                        </h4>
-                        <span className="text-[10px] font-mono text-gray-600 bg-gray-950 px-2 py-0.5 rounded border border-gray-900">
-                          Preset #{idx + 1}
-                        </span>
+                      {/* Hover glow */}
+                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none rounded-xl" style={{ background: `radial-gradient(circle at top right, ${p.accent}10, transparent 60%)` }} />
+
+                      <div className="flex items-start justify-between gap-3 relative">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-xl shrink-0">{p.icon}</span>
+                          <div>
+                            <h4 className="text-xs font-bold text-white group-hover:text-emerald-300 transition-colors leading-tight">
+                              {locale === "ar" ? p.titleAr : p.titleEn}
+                            </h4>
+                            <span className="text-[9px] font-mono uppercase tracking-widest mt-0.5 block" style={{ color: p.accent + "99" }}>{p.badge}</span>
+                          </div>
+                        </div>
+                        <div className="shrink-0 h-6 w-6 rounded-full bg-white/5 border border-white/10 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all group-hover:border-emerald-500/30 group-hover:bg-emerald-500/10">
+                          <ArrowRight className="h-3 w-3 text-emerald-400" />
+                        </div>
                       </div>
-                      <p className="text-[11px] text-gray-400 leading-relaxed line-clamp-2">
+                      <p className="text-[11px] text-gray-500 leading-relaxed line-clamp-2 relative">
                         {locale === "ar" ? p.descAr : p.descEn}
                       </p>
                     </div>
@@ -1596,12 +1724,12 @@ export default function App() {
 
                 {/* HISTORICAL BLUEPRINTS REGISTRY */}
                 {previousProjects.length > 0 && (
-                  <div className="space-y-4 pt-4 border-t border-emerald-950/40" id="historical_projects_registry">
+                  <div className="space-y-3 pt-4 border-t border-emerald-950/30" id="historical_projects_registry">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <FileCode className="h-4 w-4 text-emerald-400" />
-                        <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
-                          {locale === "ar" ? "آخر المشاريع المعمارية المعمدة" : "Latest Conformed Systems Registry"}
+                        <FileCode className="h-3.5 w-3.5 text-emerald-400" />
+                        <span className="text-[11px] font-mono uppercase font-bold text-gray-400 tracking-wider">
+                          {locale === "ar" ? "المشاريع المحفوظة" : "Saved Projects"} ({previousProjects.length})
                         </span>
                       </div>
                       <button
@@ -1611,48 +1739,37 @@ export default function App() {
                             localStorage.removeItem("caeos_projects_registry");
                           }
                         }}
-                        className="text-[9px] font-mono text-red-400 hover:text-red-300 flex items-center gap-1 cursor-pointer bg-transparent border-0"
-                        title={locale === "ar" ? "مسح السجل كلياً" : "Purge history"}
+                        className="text-[9px] font-mono text-red-400/60 hover:text-red-300 flex items-center gap-1 cursor-pointer bg-transparent border-0 transition-colors"
                       >
-                        <Trash2 className="h-3 w-3" />
-                        <span>{locale === "ar" ? "تصفير" : "Purge"}</span>
+                        <Trash2 className="h-2.5 w-2.5" />
+                        <span>{locale === "ar" ? "مسح" : "Clear"}</span>
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 max-h-[380px] overflow-y-auto scrollbar-thin pr-1">
+                    <div className="grid grid-cols-1 gap-2 max-h-[300px] overflow-y-auto scrollbar-thin pr-1">
                       {previousProjects.map((proj, pIdx) => {
                         return (
                           <div
                             key={proj.id || pIdx}
                             onClick={() => loadProjectIntoState(proj)}
-                            className="p-3.5 rounded-lg border border-emerald-950/45 bg-[#050810]/80 hover:bg-[#0c1426]/75 hover:border-emerald-500/25 transition-all cursor-pointer group space-y-2 relative text-start"
+                            className="feature-card glass-card rounded-xl p-3 cursor-pointer group space-y-1.5 relative text-start overflow-hidden"
                           >
-                            <div className="flex justify-between items-center">
-                              <span className="text-[10px] font-mono text-emerald-400 font-bold tracking-tight">
-                                {proj.id || "CAEOS-9FA04B2"}
+                            <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-emerald-500/30 rounded-full group-hover:bg-emerald-500/60 transition-colors" />
+                            <div className="flex justify-between items-center pl-2">
+                              <span className="text-[10px] font-mono text-emerald-500/80 font-bold tracking-tight">
+                                {proj.id || "CAEOS-" + pIdx}
                               </span>
-                              <span className="text-[9px] text-gray-600 font-mono">
-                                {proj.timestamp}
-                              </span>
+                              <span className="text-[9px] text-gray-700 font-mono">{proj.timestamp}</span>
                             </div>
-
-                            <div>
-                              <h4 className="text-[11px] font-bold text-white leading-tight">
-                                {proj.name}
-                              </h4>
+                            <div className="pl-2">
+                              <h4 className="text-[11px] font-bold text-gray-200 group-hover:text-white transition-colors leading-tight">{proj.name}</h4>
                               <div className="flex items-center gap-2 mt-1">
-                                <span className="text-[9px] bg-emerald-500/10 text-emerald-300 px-1.5 py-0.5 rounded font-mono uppercase">
+                                <span className="text-[9px] bg-emerald-500/8 text-emerald-400 px-1.5 py-0.5 rounded font-mono uppercase border border-emerald-500/15">
                                   {proj.type}
                                 </span>
-                                <span className="text-[9px] text-gray-500 font-mono">
-                                  {locale === "ar" ? "✓ نظام معمد وموثق" : "✓ Sealed and Validated"}
-                                </span>
+                                <span className="text-[9px] text-emerald-600/60 font-mono">✓ {locale === "ar" ? "معمّد" : "Sealed"}</span>
                               </div>
                             </div>
-
-                            <p className="text-[9.5px] text-gray-500 line-clamp-2 leading-normal font-sans">
-                              {proj.intent}
-                            </p>
                           </div>
                         );
                       })}
@@ -3190,17 +3307,58 @@ export default function App() {
         ))}
       </div>
 
-      {/* FOOTER METADATA BAR */}
-      <footer className="border-t border-emerald-950/40 py-6 text-center text-xs text-gray-500 font-mono mt-12 bg-[#04060b]">
-        <div className="max-w-7xl mx-auto px-4 space-y-2">
-          <p>© 2026 Sovereign Architect (CAEOS v1.0). All Rights Sealed &amp; Immutable.</p>
-          <p className="text-[10px] text-emerald-600/60 font-medium">Empowered by Constitutional Engineering Intelligence Pipeline.</p>
-          <button
-            onClick={() => setShowOnboarding(true)}
-            className="text-[10px] text-emerald-700/50 hover:text-emerald-500 font-mono transition-colors underline underline-offset-2"
-          >
-            {locale === "ar" ? "دليل الاستخدام والمساعدة" : "Usage Guide & Help"}
-          </button>
+      {/* FOOTER */}
+      <footer className="border-t border-emerald-950/25 mt-16 bg-[#03050a]">
+        <div className="max-w-7xl mx-auto px-4 py-8">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            {/* Brand */}
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/20 flex items-center justify-center">
+                <Shield className="h-4 w-4 text-emerald-400" />
+              </div>
+              <div>
+                <div className="text-sm font-black text-white font-mono tracking-tight">CAEOS <span className="text-[10px] text-emerald-500/70 font-normal">v1.2</span></div>
+                <div className="text-[10px] text-gray-600 font-mono">Constitutional AI Engineering OS</div>
+              </div>
+            </div>
+
+            {/* Links */}
+            <div className="flex flex-wrap items-center gap-6">
+              <button
+                onClick={() => setShowOnboarding(true)}
+                className="text-[11px] text-gray-500 hover:text-emerald-400 font-mono transition-colors flex items-center gap-1.5"
+              >
+                <BookOpen className="h-3 w-3" />
+                {locale === "ar" ? "دليل الاستخدام" : "User Guide"}
+              </button>
+              <button
+                onClick={() => setShowVideoModal(true)}
+                className="text-[11px] text-gray-500 hover:text-emerald-400 font-mono transition-colors flex items-center gap-1.5"
+              >
+                <Play className="h-3 w-3" />
+                {locale === "ar" ? "فيديو CAEOS" : "Demo Video"}
+              </button>
+              <button
+                onClick={() => setShowSettings(true)}
+                className="text-[11px] text-gray-500 hover:text-emerald-400 font-mono transition-colors flex items-center gap-1.5"
+              >
+                <Settings className="h-3 w-3" />
+                {locale === "ar" ? "الإعدادات" : "Settings"}
+              </button>
+            </div>
+
+            {/* Status */}
+            <div className="flex items-center gap-2 text-[10px] font-mono text-gray-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>{locale === "ar" ? "نظام نشط · qwen-max · PostgreSQL" : "System active · qwen-max · PostgreSQL"}</span>
+            </div>
+          </div>
+
+          <div className="border-t border-emerald-950/20 mt-6 pt-4 text-center">
+            <p className="text-[10px] text-gray-700 font-mono">
+              © 2026 Sovereign Architect (CAEOS v1.2) — All Engineering Laws Sealed &amp; Immutable.
+            </p>
+          </div>
         </div>
       </footer>
 

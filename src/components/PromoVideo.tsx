@@ -540,6 +540,30 @@ function CTAVisualEn() {
   );
 }
 
+// ── Module-level audio cache — persists between modal open/close ──────────────
+// Key: language ("ar" | "en") → blob URL (already decoded, ready to assign to <audio>)
+const _promoBlobCache: Record<string, string> = {};
+
+function _sessionKey(lang: string) { return `caeos_promo_audio_${lang}`; }
+
+function _loadFromSession(lang: string): string | null {
+  try {
+    const raw = sessionStorage.getItem(_sessionKey(lang));
+    if (!raw) return null;
+    const { base64, mimeType, ts } = JSON.parse(raw);
+    // Expire after 12 hours
+    if (Date.now() - ts > 12 * 60 * 60 * 1000) { sessionStorage.removeItem(_sessionKey(lang)); return null; }
+    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    const blob = new Blob([bytes], { type: mimeType || "audio/mpeg" });
+    return URL.createObjectURL(blob);
+  } catch { return null; }
+}
+
+function _saveToSession(lang: string, base64: string, mimeType: string) {
+  try { sessionStorage.setItem(_sessionKey(lang), JSON.stringify({ base64, mimeType, ts: Date.now() })); }
+  catch { /* sessionStorage full — skip */ }
+}
+
 // ── Main PromoVideo Component ────────────────────────────────────────────────
 
 export const PromoVideo: React.FC<PromoVideoProps> = ({ locale = "ar", autoPlay = false }) => {
@@ -549,6 +573,7 @@ export const PromoVideo: React.FC<PromoVideoProps> = ({ locale = "ar", autoPlay 
   const [muted, setMuted] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioReady, setAudioReady] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const [activeLang, setActiveLang] = useState<Lang>(locale);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -586,10 +611,39 @@ export const PromoVideo: React.FC<PromoVideoProps> = ({ locale = "ar", autoPlay 
     return clearTimers;
   }, [sceneIdx, playing, activeLang]);
 
-  // Load audio from ElevenLabs via server
-  const loadAudio = async () => {
-    if (audioLoading || audioReady) return;
+  // Apply a cached blob URL to the audio element and mark ready
+  const _applyBlobUrl = (url: string, autostart: boolean) => {
+    if (!audioRef.current) return;
+    audioRef.current.src = url;
+    audioRef.current.load();
+    setAudioReady(true);
+    if (autostart && !muted) {
+      audioRef.current.play().catch(() => {});
+      setPlaying(true);
+    }
+  };
+
+  // Load audio — checks module cache → sessionStorage → server
+  const loadAudio = async (autostart = false) => {
+    if (audioLoading) return;
+
+    // 1. Module-level cache (fastest — no decode)
+    if (_promoBlobCache[activeLang]) {
+      _applyBlobUrl(_promoBlobCache[activeLang], autostart);
+      return;
+    }
+
+    // 2. sessionStorage cache
+    const sessionUrl = _loadFromSession(activeLang);
+    if (sessionUrl) {
+      _promoBlobCache[activeLang] = sessionUrl;
+      _applyBlobUrl(sessionUrl, autostart);
+      return;
+    }
+
+    // 3. Fetch from server
     setAudioLoading(true);
+    setAudioError(null);
     try {
       const script = activeLang === "ar" ? SCRIPT_AR : SCRIPT_EN;
       const res = await fetch("/api/tts/promo", {
@@ -597,27 +651,42 @@ export const PromoVideo: React.FC<PromoVideoProps> = ({ locale = "ar", autoPlay 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: script, lang: activeLang })
       });
-      if (!res.ok) throw new Error("TTS failed");
-      const data = await res.json();
-      const blob = new Blob(
-        [Uint8Array.from(atob(data.audioBase64), c => c.charCodeAt(0))],
-        { type: data.mimeType }
-      );
-      const url = URL.createObjectURL(blob);
-      if (audioRef.current) {
-        audioRef.current.src = url;
-        audioRef.current.load();
-        setAudioReady(true);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+        throw new Error(err.error || `HTTP ${res.status}`);
       }
-    } catch (e) {
+      const data = await res.json();
+      if (!data.audioBase64) throw new Error("No audio data in response");
+
+      // Save to sessionStorage for future mounts
+      _saveToSession(activeLang, data.audioBase64, data.mimeType || "audio/mpeg");
+
+      // Decode blob + cache in module
+      const bytes = Uint8Array.from(atob(data.audioBase64), c => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type: data.mimeType || "audio/mpeg" });
+      const url = URL.createObjectURL(blob);
+      _promoBlobCache[activeLang] = url;
+
+      _applyBlobUrl(url, autostart);
+    } catch (e: any) {
       console.warn("[PromoVideo] Audio load failed:", e);
+      setAudioError(e.message || "TTS error");
     } finally {
       setAudioLoading(false);
     }
   };
 
+  // Auto-load audio silently on mount so it's ready when user hits play
+  useEffect(() => {
+    loadAudio(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLang]);
+
   const togglePlay = () => {
-    if (!audioReady && !audioLoading) loadAudio();
+    if (!audioReady && !audioLoading) {
+      loadAudio(true);
+      return;
+    }
     setPlaying(p => {
       const next = !p;
       if (audioRef.current) {
@@ -641,6 +710,7 @@ export const PromoVideo: React.FC<PromoVideoProps> = ({ locale = "ar", autoPlay 
     setElapsed(0);
     setAudioReady(false);
     setAudioLoading(false);
+    setAudioError(null);
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = "";
@@ -842,7 +912,17 @@ export const PromoVideo: React.FC<PromoVideoProps> = ({ locale = "ar", autoPlay 
           {audioReady && !audioLoading && (
             <span className="text-emerald-400/60 flex items-center gap-1">
               <Volume2 className="h-3 w-3" />
-              ElevenLabs
+              {activeLang === "ar" ? "صوت جاهز" : "Audio ready"}
+            </span>
+          )}
+          {audioError && !audioLoading && (
+            <span
+              className="text-rose-400/70 flex items-center gap-1 cursor-pointer hover:text-rose-300 transition-colors"
+              title={audioError}
+              onClick={() => { setAudioError(null); loadAudio(false); }}
+            >
+              <VolumeX className="h-3 w-3" />
+              {activeLang === "ar" ? "إعادة محاولة" : "Retry audio"}
             </span>
           )}
           <span>{sceneIdx + 1}/{SCENES.length}</span>
