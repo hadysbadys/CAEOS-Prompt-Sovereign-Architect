@@ -1,6 +1,3047 @@
-import React from "react";
-import VideoTemplate from "./components/video/VideoTemplate";
+import React, { useState, useEffect } from "react";
+import {
+  Shield,
+  Cpu,
+  FileText,
+  CheckCircle,
+  AlertTriangle,
+  Activity,
+  Terminal,
+  ChevronRight,
+  ChevronLeft,
+  User,
+  Lock,
+  Database,
+  Code,
+  Sliders,
+  Key,
+  Trash2,
+  Settings,
+  Play,
+  Sparkles,
+  Globe,
+  RefreshCw,
+  FileCode,
+  TrendingUp,
+  Gauge,
+  XCircle,
+  ThumbsUp,
+  ArrowRight,
+  Download,
+  PackageOpen,
+  FileDown,
+  Share2,
+  Github,
+  ExternalLink,
+  X,
+  Sun,
+  Moon,
+  DollarSign,
+  Zap,
+  Server,
+  History,
+  GitBranch
+} from "lucide-react";
+import {
+  IntentAnalysis,
+  InterrogationQuestion,
+  RecommendationNode,
+  ProjectConstitution,
+  TechnicalBlueprint,
+  SovereignForecast,
+  ConstitutionComparison
+} from "./types";
+import { ArchitectureGraph } from "./components/ArchitectureGraph";
+import { ZenAudioEngine } from "./components/ZenAudioEngine";
+import { SovereignAgentGuide } from "./components/SovereignAgentGuide";
+import { SovereignAuditor } from "./components/SovereignAuditor";
+import { SovereignComparison } from "./components/SovereignComparison";
+import { SovereignFinalReport } from "./components/SovereignFinalReport";
+import { SovereignVoiceNarrator } from "./components/SovereignVoiceNarrator";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 export default function App() {
-  return <VideoTemplate />;
+  // Navigation & Pipeline State
+  const [currentStep, setCurrentStep] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [loadingText, setLoadingText] = useState<string>("");
+  const [aiMode, setAiMode] = useState<{ connected: boolean; mode: string; isBackupActive?: boolean }>({
+    connected: false,
+    mode: "Sovereign Simulator Engine",
+    isBackupActive: false
+  });
+
+  // Current global view tab: 'compiler' | 'api' | 'settings'
+  const [activeTab, setActiveTab] = useState<'compiler' | 'api' | 'settings'>('compiler');
+
+  // Default configuration variables
+  const DEFAULT_SETTINGS = {
+    architectSignature: "م. سليمان بن صقر (رئيس الحوكمة السيادية)",
+    cloudProvider: "Google Cloud (GCP)",
+    multiAgentGuard: "High Compliance (أمان جداري صارم)",
+    strictLevel: "95% Egyptian Dialect",
+    latencyToleranceMs: 150,
+    voiceEngine: "Egypt Real-Life Space Pro",
+    narratorSpeed: 1.0,
+    autoPlaySummary: false,
+    theme: "Sovereign Deep",
+    isolationMode: "Serializable Isolation",
+    logRetentionDays: 30,
+
+    // NEW PREMIUM MULTI-ENGINE TTS SETTINGS AND USER PROVIDED KEYS
+    // TTS Engine: "auto" = Google primary → ElevenLabs primary → DashScope fallback (on quota exhaustion)
+    ttsProvider: "auto", // "browser" | "auto" | "google" | "elevenlabs" | "dashscope"
+    googleVoice: "ar-XA-Neural2-B",
+    elevenLabsVoiceId: "onwK4e9ZLuTAKqWW03F9", // Daniel (verified working multilingual)
+    dashscopeVoice: "alloy"
+  };
+
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [previousProjects, setPreviousProjects] = useState<any[]>([]);
+
+  // Live API Sandbox Playground States
+  const [sandboxPath, setSandboxPath] = useState<string>("/api/ai/analyze");
+  const [sandboxPayload, setSandboxPayload] = useState<string>(
+    JSON.stringify({ intent: "A secure split payments ecosystem with real-time audit triggers." }, null, 2)
+  );
+  const [sandboxResponse, setSandboxResponse] = useState<string>("");
+  const [sandboxLoading, setSandboxLoading] = useState<boolean>(false);
+
+  // Multilingual toggle - Bilingual UI
+  const [locale, setLocale] = useState<"ar" | "en">("ar");
+
+  // Input intent state
+  const [rawIntent, setRawIntent] = useState<string>("");
+  const [projectName, setProjectName] = useState<string>("");
+  const [systemType, setSystemType] = useState<string>("Marketplace");
+  
+  // Pipeline output states
+  const [analysis, setAnalysis] = useState<IntentAnalysis | null>(null);
+  const [questions, setQuestions] = useState<InterrogationQuestion[]>([]);
+  const [questionsVoiceSummaryAr, setQuestionsVoiceSummaryAr] = useState<string>("");
+  const [questionsVoiceSummaryEn, setQuestionsVoiceSummaryEn] = useState<string>("");
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [decisions, setDecisions] = useState<RecommendationNode[]>([]);
+  const [decisionsVoiceSummaryAr, setDecisionsVoiceSummaryAr] = useState<string>("");
+  const [decisionsVoiceSummaryEn, setDecisionsVoiceSummaryEn] = useState<string>("");
+  const [constitution, setConstitution] = useState<ProjectConstitution | null>(null);
+  const [comparison, setComparison] = useState<ConstitutionComparison | null>(null);
+  const [loadingCompare, setLoadingCompare] = useState<boolean>(false);
+  const [ratified, setRatified] = useState<boolean>(false);
+  const [ratifierName, setRatifierName] = useState<string>("");
+  const [blueprint, setBlueprint] = useState<TechnicalBlueprint | null>(null);
+  const [forecast, setForecast] = useState<SovereignForecast | null>(null);
+  const [streamingText, setStreamingText] = useState<string>("");
+  const [copiedFileIndex, setCopiedFileIndex] = useState<number | null>(null);
+  const [exportingZip, setExportingZip] = useState<boolean>(false);
+  const [exportingPdf, setExportingPdf] = useState<boolean>(false);
+  const [showGithubModal, setShowGithubModal] = useState<boolean>(false);
+  const [githubToken, setGithubToken] = useState<string>(() => localStorage.getItem("caeos_gh_token") || "");
+  const [githubRepoName, setGithubRepoName] = useState<string>("");
+  const [githubStatus, setGithubStatus] = useState<null | "loading" | "success" | "error">(null);
+  const [githubRepoUrl, setGithubRepoUrl] = useState<string>("");
+
+  // Dark/Light Mode
+  const [darkMode, setDarkMode] = useState<boolean>(() => localStorage.getItem("caeos_dark_mode") !== "false");
+
+  // Code Generator
+  const [codegenResult, setCodegenResult] = useState<any>(null);
+  const [showCodegenModal, setShowCodegenModal] = useState<boolean>(false);
+  const [loadingCodegen, setLoadingCodegen] = useState<boolean>(false);
+  const [copiedCodegenIndex, setCopiedCodegenIndex] = useState<number | null>(null);
+
+  // Cost Estimator
+  const [costEstimate, setCostEstimate] = useState<any>(null);
+  const [loadingCost, setLoadingCost] = useState<boolean>(false);
+
+  // Constitution Versioning
+  const [constitutionVersions, setConstitutionVersions] = useState<any[]>([]);
+  const [showVersionHistory, setShowVersionHistory] = useState<boolean>(false);
+  const [compareVersionA, setCompareVersionA] = useState<any>(null);
+  const [compareVersionB, setCompareVersionB] = useState<any>(null);
+  const [loadingVersions, setLoadingVersions] = useState<boolean>(false);
+
+  // Red Team audit chat states
+  const [chatMessage, setChatMessage] = useState<string>("");
+  const [chatLog, setChatLog] = useState<Array<{ sender: 'user' | 'authority'; text: string; time: string }>>([
+    {
+      sender: 'authority',
+      text: "سلطة الرقابة والتدقيق الدستوري نشطة الآن. اطرح أي مقترح برمي لتعديل الكود أو تلافي القيود وسنفحصه فوراً.\n\nSovereign Constitutional Audit system live. Input any code edit ideas to check conformity.",
+      time: new Date().toLocaleTimeString()
+    }
+  ]);
+  const [auditing, setAuditing] = useState<boolean>(false);
+
+  // Dark mode persistence effect
+  useEffect(() => {
+    localStorage.setItem("caeos_dark_mode", String(darkMode));
+  }, [darkMode]);
+
+  // Helper to dynamically sense backup activation in the engine
+  const checkBackupStatus = (data: any) => {
+    if (data && data.isBackupMode) {
+      setAiMode(prev => ({ ...prev, isBackupActive: true }));
+    }
+  };
+
+  const toggleBackupMode = async (forceBackup: boolean) => {
+    try {
+      const res = await fetch("/api/settings/backup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isBackupActive: forceBackup }),
+      });
+      const data = await res.json();
+      if (data.status === "success") {
+        setAiMode(prev => ({
+          ...prev,
+          isBackupActive: data.isBackupActive,
+          mode: (prev.connected && !data.isBackupActive) ? "Sovereign AI Engine" : "Sovereign Simulator Engine (Bypass Active)"
+        }));
+      }
+    } catch (err) {
+      console.error("Failed to toggle backup mode in server:", err);
+    }
+  };
+
+  const updateSettings = (newSettings: typeof DEFAULT_SETTINGS) => {
+    setSettings(newSettings);
+    localStorage.setItem("caeos_settings", JSON.stringify(newSettings));
+    if (newSettings.architectSignature) {
+      setRatifierName(newSettings.architectSignature);
+    }
+  };
+
+  const exportProjectPdf = async () => {
+    if (!blueprint || !constitution) return;
+    setExportingPdf(true);
+    try {
+      const res = await fetch("/api/export/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectName, projectIntent: getCompiledIntent(), constitution, blueprint, forecast, decisions })
+      });
+      if (!res.ok) throw new Error("PDF export failed");
+      const html = await res.text();
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+    } catch (e) {
+      console.error("PDF export error:", e);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const createGithubRepo = async () => {
+    if (!blueprint || !constitution || !githubToken.trim() || !githubRepoName.trim()) return;
+    setGithubStatus("loading");
+    try {
+      const res = await fetch("/api/github/create-repo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: githubToken.trim(),
+          repoName: githubRepoName.trim(),
+          constitution, blueprint,
+          projectName,
+          projectIntent: getCompiledIntent()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed");
+      localStorage.setItem("caeos_gh_token", githubToken.trim());
+      setGithubRepoUrl(data.repoUrl);
+      setGithubStatus("success");
+    } catch (e: any) {
+      console.error("GitHub create error:", e);
+      setGithubStatus("error");
+    }
+  };
+
+  const exportProjectZip = async () => {
+    if (!blueprint || !constitution) return;
+    setExportingZip(true);
+    try {
+      const res = await fetch("/api/export/zip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectName,
+          projectIntent: getCompiledIntent(),
+          constitution,
+          blueprint,
+          forecast,
+          decisions
+        })
+      });
+      if (!res.ok) throw new Error("Export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(projectName || "caeos-project").replace(/\s+/g, "-").toLowerCase()}-blueprint.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error("ZIP export error:", e);
+    } finally {
+      setExportingZip(false);
+    }
+  };
+
+  const loadProjectIntoState = (proj: any) => {
+    setProjectName(proj.name);
+    setSystemType(proj.type);
+    setRawIntent(proj.intent);
+    setAnalysis(proj.analysis);
+    setQuestions(proj.questions);
+    setAnswers(proj.answers);
+    setDecisions(proj.decisions);
+    setConstitution(proj.constitution);
+    setBlueprint(proj.blueprint);
+    setForecast(proj.forecast);
+    setRatified(true);
+    setCurrentStep(4);
+    setActiveTab('compiler');
+  };
+
+  const runSandboxInvoke = async () => {
+    setSandboxLoading(true);
+    setSandboxResponse("");
+    try {
+      let parsed;
+      try {
+        parsed = JSON.parse(sandboxPayload);
+      } catch (jsonErr) {
+        setSandboxResponse(JSON.stringify({ error: "Invalid JSON format inside payload. Please verify braces and variables." }, null, 2));
+        setSandboxLoading(false);
+        return;
+      }
+
+      const response = await fetch(sandboxPath, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed)
+      });
+      const data = await response.json();
+      setSandboxResponse(JSON.stringify(data, null, 2));
+    } catch (e: any) {
+      setSandboxResponse(JSON.stringify({ error: e.message || "Failed to contact secure local sandbox routing core." }, null, 2));
+    } finally {
+      setSandboxLoading(false);
+    }
+  };
+
+  // Initial Check for API connection & Settings load
+  useEffect(() => {
+    const storedSet = localStorage.getItem("caeos_settings");
+    if (storedSet) {
+      try {
+        const parsed = JSON.parse(storedSet);
+        setSettings(parsed);
+        if (parsed.architectSignature) {
+          setRatifierName(parsed.architectSignature);
+        }
+      } catch (e) {
+        console.warn("Recovering defaults for settings.");
+      }
+    } else {
+      localStorage.setItem("caeos_settings", JSON.stringify(DEFAULT_SETTINGS));
+      setRatifierName(DEFAULT_SETTINGS.architectSignature);
+    }
+
+    const storedProjs = localStorage.getItem("caeos_projects_registry");
+    let localProjects: any[] = [];
+    if (storedProjs) {
+      try {
+        localProjects = JSON.parse(storedProjs);
+        setPreviousProjects(localProjects);
+      } catch (e) {
+        console.warn("Recovering project list parsing.");
+      }
+    }
+
+    // Merge with PostgreSQL projects
+    fetch("/api/projects")
+      .then(r => r.json())
+      .then(({ projects: dbProjects }) => {
+        if (!Array.isArray(dbProjects) || dbProjects.length === 0) return;
+        const localIds = new Set(localProjects.map((p: any) => p.dbId).filter(Boolean));
+        const newFromDb = dbProjects
+          .filter((dp: any) => !localIds.has(dp.id))
+          .map((dp: any) => ({
+            id: `CAEOS-DB-${dp.id.slice(0, 6).toUpperCase()}`,
+            dbId: dp.id,
+            name: dp.name,
+            type: dp.system_type || "Unknown",
+            timestamp: new Date(dp.created_at).toLocaleDateString("ar-EG"),
+            intent: dp.intent || "",
+            analysis: null, questions: [], answers: {}, decisions: [],
+            constitution: { laws: [], hash: "" }, blueprint: null, forecast: null
+          }));
+        if (newFromDb.length > 0) {
+          setPreviousProjects(prev => [...prev, ...newFromDb]);
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/health")
+      .then(res => res.json())
+      .then(data => {
+        setAiMode({ 
+          connected: data.aiConnected, 
+          mode: data.mode,
+          isBackupActive: !!data.isBackupActive
+        });
+      })
+      .catch(() => {
+        setAiMode({ connected: false, mode: "Sovereign Simulator Engine (Offline)", isBackupActive: false });
+      });
+  }, []);
+
+  // System Types available for quick configuration
+  const SYSTEM_TYPES = [
+    { value: "Marketplace", labelAr: "منصة تجارية", labelEn: "Marketplace/Platform" },
+    { value: "SaaS", labelAr: "برمجيات كخدمة", labelEn: "SaaS Application" },
+    { value: "Internal Tool", labelAr: "أداة داخلية", labelEn: "Internal Tool" },
+    { value: "Mobile App", labelAr: "تطبيق جوال", labelEn: "Mobile App" },
+    { value: "API Platform", labelAr: "منصة API", labelEn: "API Platform" },
+    { value: "AI System", labelAr: "نظام ذكاء اصطناعي", labelEn: "AI Integrated System" },
+    { value: "E-Commerce", labelAr: "تجارة إلكترونية", labelEn: "E-Commerce System" },
+    { value: "Other", labelAr: "أخرى", labelEn: "Other" }
+  ];
+
+  // Standard Presets to make it quick & delightful to test
+  const PRESETS = [
+    {
+      titleAr: "تطبيق إدارة الخدمات المنزلية الفورية",
+      titleEn: "On-demand Home Services Platform (Marketplace)",
+      descAr: "سوق يربط العملاء بمزودي الخدمات مع تتبع حي للخرائط وإجراء تسويات الدفع وحل النزاعات.",
+      descEn: "Marketplace connecting consumers with home maintenance pros, live maps, instant payment split.",
+      projectNameAr: "منصة إدارة الخدمات المنزلية",
+      projectNameEn: "On-demand Home Services",
+      systemType: "Marketplace",
+      intent: "E-Commerce Market connecting consumers with home maintenance providers, dynamic booking, split payments gateway, real-time map tracking to prevent fraud."
+    },
+    {
+      titleAr: "منصة التداول المالي وسلاسل التوريد",
+      titleEn: "Relational Supply Chain Financial Engine",
+      descAr: "إدارة الحركات المالية الحساسة للمخازن والتمويل برباطات معلقة وضمانات سيادية بنكية.",
+      descEn: "Secured enterprise supply-chain portal linking multiple stores and bank gateways with ACID transactional locking rules.",
+      projectNameAr: "منصة سلاسل التوريد والمالية",
+      projectNameEn: "Relational Supply Chain Engine",
+      systemType: "SaaS",
+      intent: "Strict ACID Supply Chain tracking with double-entry ledgers, banking host, tiered organizational approvals, zero-tolerance transaction failure rules."
+    },
+    {
+      titleAr: "تطبيق دردشة وتعاون فوري مشفر للشركات",
+      titleEn: "Encrypted Enterprise Real-Time Sync Portal",
+      descAr: "نظام محادثات فوري للمؤسسات يدعم الغرف المحمية وفلاتر فحص الملفات المرفقة ضد الهجمات.",
+      descEn: "Sub-second live collaborative canvas with secure end-to-end socket channels, document scanning triggers, automated auditing logs.",
+      projectNameAr: "نظام الدردشة الآمن للمؤسسات",
+      projectNameEn: "Encrypted Enterprise Portal",
+      systemType: "Internal Tool",
+      intent: "Enterprise dynamic messenger with websocket triggers, end-to-end encrypted messaging, malware upload checks, and instant telemetry log tracing."
+    }
+  ];
+
+  // ─── T001: Streaming utilities ────────────────────────────────────────────
+  const clientJsonParse = (text: string): any => {
+    if (!text) return {};
+    let cleaned = text.trim();
+    if (cleaned.startsWith("```json")) cleaned = cleaned.slice(7);
+    else if (cleaned.startsWith("```")) cleaned = cleaned.slice(3);
+    if (cleaned.endsWith("```")) cleaned = cleaned.slice(0, -3);
+    cleaned = cleaned.trim();
+    try { return JSON.parse(cleaned); } catch {}
+    const s = cleaned.indexOf("{"), e = cleaned.lastIndexOf("}");
+    if (s !== -1 && e !== -1) { try { return JSON.parse(cleaned.slice(s, e + 1)); } catch {} }
+    return {};
+  };
+
+  const streamAICall = async (
+    endpoint: string,
+    body: any,
+    onToken: (accumulated: string) => void,
+    maxRetries: number = 3
+  ): Promise<any> => {
+    let lastError: any;
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+          body: JSON.stringify(body)
+        });
+        if (!res.body) return res.json();
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let fullText = "";
+        let buf = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const d = line.slice(6).trim();
+            if (d === "[DONE]") return clientJsonParse(fullText);
+            try {
+              const { token } = JSON.parse(d);
+              if (token) { fullText += token; onToken(fullText); }
+            } catch {}
+          }
+        }
+        return clientJsonParse(fullText);
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxRetries - 1) {
+          const delay = 1000 * Math.pow(2, attempt);
+          console.warn(`[CAEOS] streamAICall attempt ${attempt + 1} failed — retrying in ${delay}ms`, err);
+          await new Promise(r => setTimeout(r, delay));
+        }
+      }
+    }
+    console.error(`[CAEOS] streamAICall exhausted ${maxRetries} retries:`, lastError);
+    throw lastError;
+  };
+
+  // Pipeline execution triggers
+  const executeIntentAnalysis = async (selectedIntent: string) => {
+    setLoading(true);
+    setStreamingText("");
+    setLoadingText(locale === "ar" ? "جاري استخراج النوايا والقيود المعمارية عبر الذكاء الاصطناعي السيادي..." : "Extracting strategic intent and structural laws via sovereign AI...");
+    try {
+      const data = await streamAICall(
+        "/api/ai/analyze",
+        { intent: selectedIntent },
+        (acc) => setStreamingText(acc)
+      );
+      checkBackupStatus(data);
+      setAnalysis(data);
+      setStreamingText("");
+
+      setLoadingText(locale === "ar" ? "جاري هيكلة شجرة الاستجواب العميق للأسئلة المصيرية..." : "Structuring dynamic decision branches for interrogation...");
+      const qData = await streamAICall(
+        "/api/ai/interrogate",
+        { intent: selectedIntent, analysis: data },
+        (acc) => setStreamingText(acc)
+      );
+      checkBackupStatus(qData);
+      setQuestions(qData.questions || []);
+      setQuestionsVoiceSummaryAr(qData.voiceSummaryAr || "");
+      setQuestionsVoiceSummaryEn(qData.voiceSummaryEn || "");
+
+      const defaults: Record<string, string> = {};
+      (qData.questions || []).forEach((q: any) => {
+        if (q.options && q.options.length > 0) {
+          defaults[q.id] = q.options[0].value;
+        }
+      });
+      setAnswers(defaults);
+      setCurrentStep(1);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setStreamingText("");
+      setLoading(false);
+    }
+  };
+
+  const executeDecisionMatrix = async () => {
+    setLoading(true);
+    setStreamingText("");
+    setLoadingText(locale === "ar" ? "جاري عقد مجلس القرارات الهندسية والمقارنة بالأوزان والمخاطر..." : "Synthesizing comparative tradeoffs and engineering node balances...");
+    try {
+      const data = await streamAICall(
+        "/api/ai/decision",
+        { intent: getCompiledIntent(), answers, analysis, questions },
+        (acc) => setStreamingText(acc)
+      );
+      checkBackupStatus(data);
+      setDecisions(data.recommendations || []);
+      setDecisionsVoiceSummaryAr(data.voiceSummaryAr || "");
+      setDecisionsVoiceSummaryEn(data.voiceSummaryEn || "");
+      setCurrentStep(2);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setStreamingText("");
+      setLoading(false);
+    }
+  };
+
+  const generateConstitution = async () => {
+    setLoading(true);
+    setStreamingText("");
+    setLoadingText(locale === "ar" ? "جاري صياغة مذكرات الدستور الهندسي الأربعة الصارمة..." : "Drafting the 4 core monumental pillars of your system engineering constitution...");
+    try {
+      const data = await streamAICall(
+        "/api/ai/constitution",
+        { intent: getCompiledIntent(), decisions, answers, analysis, questions },
+        (acc) => setStreamingText(acc)
+      );
+      checkBackupStatus(data);
+      setConstitution(data);
+      setCurrentStep(3);
+      fetchAIComparison(data);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setStreamingText("");
+      setLoading(false);
+    }
+  };
+
+  const fetchAIComparison = async (activeConstitution?: any) => {
+    setLoadingCompare(true);
+    try {
+      const res = await fetch("/api/ai/compare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          intent: getCompiledIntent(),
+          systemType,
+          decisions,
+          constitution: activeConstitution || constitution,
+          answers,
+          questions,
+          analysis
+        })
+      });
+      const data = await res.json();
+      checkBackupStatus(data);
+      setComparison(data);
+    } catch (e) {
+      console.error("AI Compare error:", e);
+    } finally {
+      setLoadingCompare(false);
+    }
+  };
+
+  const ratifyAndBuildBlueprint = async () => {
+    const authorSign = ratifierName.trim() || settings.architectSignature || "م. سليمان بن صقر (رئيس الحوكمة)";
+    setLoading(true);
+    setStreamingText("");
+    setLoadingText(locale === "ar" ? "جاري ختم وتعميد القوانين، وتوليد معمارية الملفات والتعليمات البرمجية الحية..." : "Stamping constitutional seal and generating immutable safety file structures...");
+    try {
+      setRatified(true);
+
+      const bData = await streamAICall(
+        "/api/ai/blueprint",
+        { intent: getCompiledIntent(), decisions, constitution },
+        (acc) => setStreamingText(acc)
+      );
+      checkBackupStatus(bData);
+      setBlueprint(bData);
+      setStreamingText("");
+
+      setLoadingText(locale === "ar" ? "جاري حساب معاملات الأمان والديون التقنية واستقرار الـAgents للمستقبل الصامت..." : "Forecasting architectural health score and security integrity vectors...");
+      const fData = await streamAICall(
+        "/api/ai/forecast",
+        { intent: getCompiledIntent(), decisions, blueprint: bData },
+        (acc) => setStreamingText(acc)
+      );
+      checkBackupStatus(fData);
+      setForecast(fData);
+
+      // Auto-trigger cost estimator (non-blocking, fire-and-forget)
+      fetchCostEstimate(bData).catch(() => {});
+
+      // Save conformed system into local projects history registry + PostgreSQL
+      const projName = projectName || (locale === "ar" ? "نظام مجمع سيادي" : "Sovereign Conformed System");
+      const newProj: any = {
+        id: "CAEOS-" + Math.floor(Math.random() * 900000 + 100000),
+        name: projName,
+        type: systemType,
+        timestamp: new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US") + " " + new Date().toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-US"),
+        intent: getCompiledIntent(),
+        analysis: analysis || bData,
+        questions,
+        answers,
+        decisions,
+        constitution: constitution || { laws: [], hash: "CAEOS-9FA04B2" },
+        blueprint: bData,
+        forecast: fData
+      };
+
+      // Save to PostgreSQL (non-blocking, silent on failure)
+      try {
+        const dbRes = await fetch("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: projName, intent: getCompiledIntent(), systemType, locale })
+        });
+        if (dbRes.ok) {
+          const { project } = await dbRes.json();
+          newProj.dbId = project.id;
+          // Save constitution & blueprint in parallel
+          if (constitution) {
+            fetch(`/api/projects/${project.id}/constitution`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ laws: constitution.laws, hash: constitution.hash, voiceSummaryAr: constitution.voiceSummaryAr, voiceSummaryEn: constitution.voiceSummaryEn })
+            }).catch(() => {});
+            // Save as a versioned snapshot
+            saveConstitutionVersion({ dbId: project.id }, constitution, ratifierName).catch(() => {});
+          }
+          fetch(`/api/projects/${project.id}/blueprint`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ folders: bData.folders, files: bData.files, diagramAscii: bData.architectureDiagramAscii, explanationAr: bData.architectureExplanationAr, explanationEn: bData.architectureExplanationEn })
+          }).catch(() => {});
+        }
+      } catch (_dbErr) {
+        // DB save failure is non-fatal — localStorage still works as backup
+      }
+
+      const updatedList = [newProj, ...previousProjects];
+      setPreviousProjects(updatedList);
+      localStorage.setItem("caeos_projects_registry", JSON.stringify(updatedList));
+
+      setCurrentStep(4);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setStreamingText("");
+      setLoading(false);
+    }
+  };
+
+  // ─── Constitution Versioning Functions ───────────────────────────────────────
+
+  const saveConstitutionVersion = async (proj: any, constitutionData: any, ratifier: string) => {
+    try {
+      await fetch("/api/constitution-versions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: proj?.dbId || null,
+          intentHash: constitutionData.hash,
+          laws: constitutionData.laws,
+          hash: constitutionData.hash,
+          voiceSummaryAr: constitutionData.voiceSummaryAr,
+          voiceSummaryEn: constitutionData.voiceSummaryEn,
+          changeSummaryAr: "إصدار جديد من الدستور الهندسي",
+          changeSummaryEn: "New constitutional engineering version",
+          ratifier: ratifier || null
+        })
+      });
+    } catch (_) {
+      // Non-fatal — versioning failure doesn't block ratification
+    }
+  };
+
+  const fetchConstitutionVersions = async () => {
+    if (!constitution?.hash) return;
+    setLoadingVersions(true);
+    setConstitutionVersions([]);
+    setCompareVersionA(null);
+    setCompareVersionB(null);
+    try {
+      const res = await fetch(`/api/constitution-versions?intentHash=${encodeURIComponent(constitution.hash)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setConstitutionVersions(data.versions || []);
+      }
+    } catch (_) {}
+    setLoadingVersions(false);
+  };
+
+  const computeLawDiff = (lawsA: any[], lawsB: any[]) => {
+    const maxLen = Math.max(lawsA?.length || 0, lawsB?.length || 0);
+    const diffs = [];
+    for (let i = 0; i < maxLen; i++) {
+      const la = lawsA?.[i];
+      const lb = lawsB?.[i];
+      const changed = la && lb && (la.descriptionAr !== lb.descriptionAr || la.titleAr !== lb.titleAr);
+      const added = !la && !!lb;
+      const removed = !!la && !lb;
+      diffs.push({ la, lb, changed, added, removed, idx: i });
+    }
+    return diffs;
+  };
+
+  const generateCode = async () => {
+    if (!blueprint || !constitution) return;
+    setLoadingCodegen(true);
+    setCodegenResult(null);
+    try {
+      const res = await fetch("/api/ai/codegen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          blueprint,
+          constitution,
+          decisions,
+          intent: getCompiledIntent()
+        })
+      });
+      const data = await res.json();
+      checkBackupStatus(data);
+      setCodegenResult(data);
+      setShowCodegenModal(true);
+    } catch (e) {
+      console.error("Code gen error:", e);
+    } finally {
+      setLoadingCodegen(false);
+    }
+  };
+
+  const fetchCostEstimate = async (bData?: any) => {
+    setLoadingCost(true);
+    try {
+      const res = await fetch("/api/ai/cost-estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          blueprint: bData || blueprint,
+          decisions,
+          systemType,
+          intent: getCompiledIntent()
+        })
+      });
+      const data = await res.json();
+      checkBackupStatus(data);
+      setCostEstimate(data);
+    } catch (e) {
+      console.error("Cost estimate error:", e);
+    } finally {
+      setLoadingCost(false);
+    }
+  };
+
+  const sendAuditMessage = async () => {
+    if (!chatMessage.trim()) return;
+    const msg = chatMessage;
+    setChatMessage("");
+    setChatLog(prev => [...prev, { sender: 'user', text: msg, time: new Date().toLocaleTimeString() }]);
+    setAuditing(true);
+
+    try {
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chatHistory: [],
+          message: msg,
+          constitution: constitution || {}
+        })
+      });
+      const data = await res.json();
+      checkBackupStatus(data);
+      setChatLog(prev => [...prev, { sender: 'authority', text: data.text, time: new Date().toLocaleTimeString() }]);
+    } catch (e) {
+      setChatLog(prev => [...prev, { sender: 'authority', text: "Verification connection timing out; security bypass detected.", time: new Date().toLocaleTimeString() }]);
+    } finally {
+      setAuditing(false);
+    }
+  };
+
+  const getCompiledIntent = (customIntent?: string) => {
+    const activeText = customIntent !== undefined ? customIntent : rawIntent;
+    return `[System Overview Design]\nProject Name: ${projectName || "Unnamed Application"}\nSystem Paradigm / Type: ${systemType}\n\n[Core Intent & Requirements Description]\n${activeText}`;
+  };
+
+  const handlePresetSelect = (preset: any) => {
+    setRawIntent(preset.intent);
+    setProjectName(locale === "ar" ? preset.projectNameAr : preset.projectNameEn);
+    setSystemType(preset.systemType);
+    
+    const compiled = `[System Overview Design]\nProject Name: ${locale === "ar" ? preset.projectNameAr : preset.projectNameEn}\nSystem Paradigm / Type: ${preset.systemType}\n\n[Core Intent & Requirements Description]\n${preset.intent}`;
+    executeIntentAnalysis(compiled);
+  };
+
+  const clearAllGoBack = () => {
+    setCurrentStep(0);
+    setAnalysis(null);
+    setQuestions([]);
+    setAnswers({});
+    setDecisions([]);
+    setConstitution(null);
+    setComparison(null);
+    setRatified(false);
+    setRatifierName("");
+    setBlueprint(null);
+    setForecast(null);
+    setProjectName("");
+    setSystemType("Marketplace");
+  };
+
+  return (
+    <div
+      className="min-h-screen bg-[#070b13] text-gray-200 antialiased font-sans relative selection:bg-emerald-500/30 selection:text-white"
+      id="main_root_container"
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      style={!darkMode ? { filter: "invert(0.92) hue-rotate(180deg) saturate(0.85) brightness(1.08)" } : {}}
+    >
+      {/* Dynamic Background subtle grid / elements */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.05),transparent_40%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.005)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.005)_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
+
+      {/* HEADER */}
+      <header className="border-b border-emerald-950/40 bg-[#080d19]/80 backdrop-blur-md sticky top-0 z-50 px-4 py-3" id="app_header">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]">
+              <Shield className="h-5 w-5 animate-pulse" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-mono border border-emerald-500/20 uppercase tracking-widest">CAEOS v1.0</span>
+                <span className="text-[10px] text-gray-500 font-mono">2026 EDITION</span>
+              </div>
+              <h1 className="text-lg font-bold text-white tracking-tight leading-none mt-1">
+                SOVEREIGN ARCHITECT
+                <span className="text-xs text-gray-400 font-normal block sm:inline sm:ml-2 font-mono text-emerald-400/80">المعماري السيادي لحوكمة الأنظمة</span>
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex flex-col md:flex-row items-center gap-3 w-full sm:w-auto ml-auto">
+            {/* Ambient Relax Focus Sound Device */}
+            <ZenAudioEngine locale={locale} />
+
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-end w-full sm:w-auto">
+              {/* Status indicator */}
+              <div className="flex items-center gap-2 bg-[#0c1426] border border-emerald-950/60 px-3 py-1.5 rounded-md text-xs font-mono">
+                {aiMode.isBackupActive ? (
+                  <>
+                    <span className="h-2 w-2 rounded-full bg-amber-500 animate-[pulse_1.5s_infinite] shadow-[0_0_8px_rgba(245,158,11,0.6)] animate-pulse"></span>
+                    <span className="text-amber-400 font-bold uppercase">Resilience Active</span>
+                  </>
+                ) : (
+                  <>
+                    <span className={`h-2.5 w-2.5 rounded-full ${aiMode.connected ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-amber-500 animate-pulse'} `}></span>
+                    <span className="text-gray-400 text-[10px] sm:text-xs">{aiMode.connected ? 'QWEN-MAX ACTIVE' : 'SIMULATOR PASS'}</span>
+                  </>
+                )}
+              </div>
+
+              {/* Dark/Light Mode Toggle */}
+              <button
+                id="btn_dark_mode_toggle"
+                onClick={() => setDarkMode(d => !d)}
+                title={darkMode ? (locale === "ar" ? "تفعيل الوضع الفاتح" : "Switch to Light Mode") : (locale === "ar" ? "تفعيل الوضع الداكن" : "Switch to Dark Mode")}
+                className="bg-[#0b1222] hover:bg-emerald-950/30 border border-emerald-900/40 text-xs text-emerald-400 font-mono px-2.5 py-1.5 rounded-md transition-all active:scale-95 flex items-center gap-1.5"
+              >
+                {darkMode ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+                <span className="hidden sm:inline">{darkMode ? (locale === "ar" ? "ليلي" : "Dark") : (locale === "ar" ? "نهاري" : "Light")}</span>
+              </button>
+
+              {/* Language toggle button */}
+              <button
+                id="lang_toggle"
+                onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
+                className="bg-[#0b1222] hover:bg-emerald-950/30 border border-emerald-900/40 text-xs text-emerald-400 font-mono px-3 py-1.5 rounded-md transition-all active:scale-95 whitespace-nowrap"
+              >
+                {locale === "ar" ? "English Context" : "الواجهة العربية"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* PIPELINE LANDSCAPE STEP TRACKER */}
+      {currentStep > 0 && (
+        <section className="bg-[#080d1a] border-b border-emerald-950/20 py-4 px-4 overflow-x-auto scrollbar-none" id="pipeline_tracker">
+          <div className="max-w-7xl mx-auto flex items-center justify-between min-w-[700px] text-xs font-mono gap-4">
+            {[
+              { idx: 1, titleAr: "تحليل النوايا", titleEn: "Intent Extract" },
+              { idx: 2, titleAr: "الاستجواب العميق", titleEn: "Dynamic Inquiry" },
+              { idx: 3, titleAr: "مجلس القرارات", titleEn: "Decision Grid" },
+              { idx: 4, titleAr: "دستور القوانين", titleEn: "Constitution Drafting" },
+              { idx: 5, titleAr: "التنفيذ الفني والوقاية", titleEn: "Blueprint & Risk Tracing" }
+            ].map((step, sIdx) => {
+              const isActive = currentStep === sIdx;
+              const isPast = currentStep > sIdx;
+              return (
+                <div key={sIdx} className="flex items-center gap-2 flex-1 last:flex-initial">
+                  <div className={`h-7 w-7 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-300 ${
+                    isActive ? 'bg-emerald-500 text-black shadow-[0_0_12px_rgba(16,185,129,0.4)]' :
+                    isPast ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-500/40' : 'bg-gray-900 text-gray-600 border border-gray-800'
+                  }`}>
+                    {step.idx}
+                  </div>
+                  <div className="text-start">
+                    <div className={`font-semibold text-[11px] leading-tight ${isActive ? 'text-white' : 'text-gray-500'}`}>
+                      {locale === "ar" ? step.titleAr : step.titleEn}
+                    </div>
+                    <div className="text-[9px] text-gray-600 leading-none mt-0.5">
+                      {isPast ? (locale === "ar" ? "مكتمل" : "Verified") : isActive ? (locale === "ar" ? "جارٍ الفحص" : "Active Stage") : (locale === "ar" ? "مجدول" : "Pending")}
+                    </div>
+                  </div>
+                  {sIdx < 4 && <div className={`h-[1px] flex-1 bg-gradient-to-r mx-2 ${isPast ? 'from-emerald-500/40 to-emerald-500/20' : 'from-gray-800 to-gray-900'}`} />}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* CORE FRAME FOR CONTENT */}
+      <main className="max-w-7xl mx-auto px-4 py-8" id="core_main_section">
+        {/* RESILIENT BACKUP ENGAGED BANNER */}
+        {aiMode.isBackupActive && (
+          <div className="mb-6 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 rounded-lg p-4 flex gap-3 text-xs text-amber-300 font-mono relative overflow-hidden" id="backup_engine_notice">
+            <span className="absolute top-0 right-0 text-[9px] uppercase font-bold bg-amber-500 text-black px-2 py-0.5 rounded-bl select-none">Resilient Sandbox</span>
+            <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0" />
+            <div>
+              <p className="font-semibold text-amber-200">
+                {locale === "ar" ? "🛡️ تنبيه الحماية: تم تفعيل خط دفاع المعالج الاحتياطي الذاتي" : "🛡️ Cyber-Defense Notice: Resilient Standby Sandbox Engaged"}
+              </p>
+              <p className="text-gray-400 mt-1 leading-relaxed">
+                {locale === "ar" 
+                  ? "تم اكتشاف ضغط استهلاك عالٍ مؤقت أو قيود على خوادم الذكاء الاصطناعي الأساسية للإنتاج. قام النظام فوراً وبطريقة دفاعية ذاتية (Zero-Fail Autoshield) بتحويل مجرى الحوكمة للنماذج المحلية الموازية لضمان عمل كافة القوانين والمعماريات البصرية بدون أي مقاطعة وبسرعة فائقة."
+                  : "Detected temporary traffic load spikes or bottleneck limitations on public server queues. The system automatically routed the context block through our high-fidelity, constitution-backed sandbox processor to guarantee zero interruption."
+                }
+              </p>
+            </div>
+          </div>
+        )}
+        {/* LOADING BOX OVERLAY — with live AI streaming display (T001) */}
+        {loading && (
+          <div className="fixed inset-0 bg-[#060a12]/92 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center" id="loading_overlay">
+            <div className="max-w-xl w-full p-7 rounded-xl border border-emerald-500/20 bg-gradient-to-b from-[#09101f] to-[#04070d] shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-pulse" />
+              <div className="h-14 w-14 mx-auto rounded-full border border-emerald-500/20 flex items-center justify-center text-emerald-400 animate-spin mb-5">
+                <Cpu className="h-7 w-7 text-emerald-500" />
+              </div>
+              <h3 className="text-white font-mono text-xs uppercase tracking-widest font-bold mb-2">
+                {locale === "ar" ? "أمر الحوكمة التنفيذي نشط" : "Sovereign Governance Routine Active"}
+              </h3>
+              <p className="text-gray-400 text-xs text-center leading-relaxed max-w-sm mx-auto">
+                {loadingText}
+              </p>
+
+              {/* Live streaming panel — shows AI tokens as they arrive */}
+              {streamingText && (
+                <div className="mt-4 text-left bg-black/50 border border-emerald-900/40 rounded-lg p-3 max-h-36 overflow-hidden relative" dir="ltr">
+                  <div className="absolute top-0 left-0 right-0 h-5 bg-gradient-to-b from-black/50 to-transparent pointer-events-none z-10 rounded-t-lg" />
+                  <pre className="text-[9px] font-mono text-emerald-300/65 whitespace-pre-wrap break-all leading-relaxed overflow-hidden" style={{ maxHeight: "112px" }}>
+                    {streamingText.length > 900 ? "…" + streamingText.slice(-900) : streamingText}
+                  </pre>
+                  <span className="inline-block w-1.5 h-3 bg-emerald-400 animate-pulse ml-0.5 align-bottom rounded-sm" />
+                </div>
+              )}
+
+              <div className="mt-5 flex justify-center gap-1.5 animate-pulse">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80"></span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/40"></span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MASTER SERVICE TAB SWITCHER */}
+        <div className="flex items-center gap-2 border-b border-emerald-950/40 pb-4 mb-8 flex-wrap sm:flex-nowrap" id="master_tab_switcher">
+          <button
+            onClick={() => setActiveTab('compiler')}
+            className={`flex-1 sm:flex-initial py-3 px-5 rounded-lg font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
+              activeTab === 'compiler' 
+                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
+                : 'bg-black/30 hover:bg-[#0c1426]/50 border-transparent text-gray-500 hover:text-gray-300'
+            }`}
+          >
+            <Cpu className="h-4 w-4" />
+            <span>{locale === "ar" ? "مجمّع النظم السيادي" : "Sovereign Compiler"}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('api')}
+            className={`flex-1 sm:flex-initial py-3 px-5 rounded-lg font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
+              activeTab === 'api' 
+                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
+                : 'bg-black/30 hover:bg-[#0c1426]/50 border-transparent text-gray-500 hover:text-gray-300'
+            }`}
+            id="tab_api_gateway"
+          >
+            <Terminal className="h-4 w-4" />
+            <span>{locale === "ar" ? "بوابة المطورين (Developers API)" : "Developer Gateway"}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`flex-1 sm:flex-initial py-3 px-5 rounded-lg font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
+              activeTab === 'settings' 
+                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
+                : 'bg-black/30 hover:bg-[#0c1426]/50 border-transparent text-gray-500 hover:text-gray-300'
+            }`}
+            id="tab_control_settings"
+          >
+            <Sliders className="h-4 w-4" />
+            <span>{locale === "ar" ? "إعدادات النظام الشاملة" : "System Settings"}</span>
+          </button>
+        </div>
+
+        {/* SETTINGS WORKSPACE PANEL */}
+        {activeTab === 'settings' && (
+          <div className="space-y-6" id="settings_workspace_tab_content">
+            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-6">
+              <div className="flex items-center gap-2 pb-4 border-b border-emerald-950/30">
+                <Sliders className="h-5 w-5 text-emerald-400" />
+                <div className="text-start">
+                  <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
+                    {locale === "ar" ? "لوحة الإعدادات الشاملة لحوكمة النظام" : "Comprehensive Sovereign Arch Settings"}
+                  </h3>
+                  <span className="text-[10px] text-gray-500 font-mono block mt-0.5">
+                    Adjust security thresholds, authority signatures, voice engines, and environment variables.
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Authority Sign profile */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "توقيع المعماري المسؤول الراتب (Signature Profile)" : "Default Architect Signature Profile"}
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.architectSignature}
+                    onChange={(e) => updateSettings({ ...settings, architectSignature: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 placeholder-gray-700 focus:outline-none transition-all font-mono"
+                  />
+                  <p className="text-[9px] text-gray-500 leading-normal">
+                    {locale === "ar" ? "اللقب المعماري المعتمد الذي سيختم به الدستور والمشاريع تلقائياً في السجل." : "Sovereign validation tag used automatically for drafting certificate seals."}
+                  </p>
+                </div>
+
+                {/* Cloud target runtime */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "المنصة السحابية المستهدفة (Target Cloud Runtime)" : "Target Infrastructure Framework"}
+                  </label>
+                  <select
+                    value={settings.cloudProvider}
+                    onChange={(e) => updateSettings({ ...settings, cloudProvider: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 focus:outline-none transition-all font-mono"
+                  >
+                    <option value="Google Cloud (GCP)">Google Cloud Run & Cloud SQL</option>
+                    <option value="AWS Enterprise Sovereign">Amazon AWS (ECS / Fargate)</option>
+                    <option value="Sovereign Private Bare-Metal">Private Bare-Metal Server Node</option>
+                    <option value="Hybrid Kubernetes Cluster">Kubernetes Anthos Cluster Node</option>
+                  </select>
+                  <p className="text-[9px] text-gray-500 leading-normal">
+                    {locale === "ar" ? "منصة الاستضافة التي يعطى لها الأولوية في قوانين البنية والمقارنة الدستورية." : "Sovereign platform priority mapped directly to custom compliance score calculators."}
+                  </p>
+                </div>
+
+                {/* Multi-Agent Guard controls */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "وكيل الحماية وحظر تداخل الوكلاء (Multi-Agent Guard)" : "Multi-Agent Collision Guard Level"}
+                  </label>
+                  <select
+                    value={settings.multiAgentGuard}
+                    onChange={(e) => updateSettings({ ...settings, multiAgentGuard: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 focus:outline-none transition-all font-mono"
+                  >
+                    <option value="High Compliance (أمان جداري صارم)">High Compliance (أمان جداري صارم)</option>
+                    <option value="Serializable Isolation Level">Strong Multi-Agent Isolation</option>
+                    <option value="Permissive Review (تدقيق مرن)">Permissive Sandbox Mode</option>
+                  </select>
+                </div>
+
+                {/* Accuracy speech synthesizers */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "محاكي ومساعد الأداء الصوتي (Voice Pitch Dialect)" : "Voice Synthesis Engine Profile"}
+                  </label>
+                  <select
+                    value={settings.voiceEngine}
+                    onChange={(e) => updateSettings({ ...settings, voiceEngine: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 focus:outline-none transition-all font-mono"
+                  >
+                    <option value="Egypt Real-Life Space Pro">Egypt Software Architect Pro (اللهجة المصرية الدارجة - 95% طبيعي)</option>
+                    <option value="Cosmic Standard English">Sovereign Standard English (Spoken Companion)</option>
+                  </select>
+                </div>
+
+                {/* Speed selector */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "سرعة إلقاء الملخص الصوتي (Playback Rate)" : "Companion Pitch Speed"}
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="range"
+                      min="0.7"
+                      max="1.5"
+                      step="0.1"
+                      value={settings.narratorSpeed}
+                      onChange={(e) => updateSettings({ ...settings, narratorSpeed: parseFloat(e.target.value) })}
+                      className="flex-1 accent-emerald-500 bg-[#050810] border border-emerald-950 rounded-lg h-3 cursor-pointer"
+                    />
+                    <span className="text-xs font-mono text-emerald-400 font-bold bg-black/40 px-2 py-1 rounded border border-emerald-950">{settings.narratorSpeed}x</span>
+                  </div>
+                </div>
+
+                {/* ISO transaction levels */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "مستوى العزل لقاعدة البيانات المعمدة (Isolation Mode)" : "Database Transaction Isolation"}
+                  </label>
+                  <select
+                    value={settings.isolationMode}
+                    onChange={(e) => updateSettings({ ...settings, isolationMode: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 focus:outline-none transition-all font-mono"
+                  >
+                    <option value="Serializable Isolation">Serializable Isolation (ACID Standard)</option>
+                    <option value="Repeatable Reads">Repeatable Reads (Medium Risk)</option>
+                    <option value="Read Committed">Read Committed (Standard Web)</option>
+                  </select>
+                </div>
+
+                {/* ADVANCED MULTI-ENGINE PREMIUM TEXT-TO-SPEECH (TTS) WORKSPACE */}
+                <div className="space-y-4 text-start col-span-1 md:col-span-2 bg-[#040812] border border-emerald-500/20 rounded-xl p-5" id="advanced_tts_setup_section">
+                  <div className="flex items-center justify-between border-b border-emerald-950/60 pb-3 flex-wrap gap-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-emerald-400 font-mono uppercase tracking-wider">
+                        {locale === "ar" ? "🎙️ نظام تحويل النص إلى صوت متعدد المحركات الأكثر فخامة وعمقاً للغة العربية" : "🎙️ Premium Advanced Multi-Engine Arabic TTS Settings"}
+                      </h4>
+                      <p className="text-[10px] text-gray-400 mt-0.5 leading-normal">
+                        {locale === "ar" 
+                          ? "اختر من بين 3 أنظمة متميزة فخمة واستمتع بنبرات صوت سينمائية للتعليق الصوتي والتقارير بمقاييس عالية." 
+                          : "Choose from 3 state-of-the-art TTS cloud provider backends with top-performing local speech fallbacks."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Active Provider selector */}
+                    <div className="space-y-2 col-span-1 md:col-span-2">
+                      <label className="text-xs font-mono font-bold text-gray-300 block tracking-wider uppercase">
+                        {locale === "ar" ? "اختر مزود الخدمة النشط للتعليق الصوتي:" : "Select Active System Narrator Engine:"}
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                        {[
+                          { id: "browser", labelAr: "المتصفح المدمج المفتوح (مجاني)", labelEn: "Local Browser (Free)" },
+                          { id: "google", labelAr: "Google Neural2 الأصوات الذكية", labelEn: "Google Cloud Neural2" },
+                          { id: "elevenlabs", labelAr: "ElevenLabs AI الممتاز جداً", labelEn: "ElevenLabs AI Premium" },
+                          { id: "dashscope", labelAr: "Alibaba DashScope (CosyVoice)", labelEn: "Alibaba CosyVoice" }
+                        ].map(prov => (
+                          <button
+                            key={prov.id}
+                            type="button"
+                            onClick={() => updateSettings({ ...settings, ttsProvider: prov.id })}
+                            className={`p-2.5 rounded-lg border text-center transition-all cursor-pointer text-xs font-bold font-mono ${
+                              settings.ttsProvider === prov.id
+                                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500 text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.1)] font-extrabold'
+                                : 'bg-[#050810] border-emerald-950/60 hover:bg-[#070e1b] text-gray-400 hover:text-gray-200'
+                            }`}
+                          >
+                            {locale === "ar" ? prov.labelAr : prov.labelEn}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Google Cloud TTS — Primary #1 */}
+                    <div className="bg-[#050810]/40 border border-emerald-950/60 rounded-lg p-3 space-y-3">
+                      <div className="flex items-center justify-between border-b border-emerald-950/40 pb-1.5">
+                        <span className="text-[11px] font-mono font-bold text-emerald-400 tracking-widest">
+                          Google Cloud Neural2
+                        </span>
+                        <span className="text-[8px] text-emerald-500 font-mono bg-emerald-950/20 border border-emerald-900/40 px-1.5 py-0.5 rounded">
+                          {locale === "ar" ? "الأساسي الأول ✓" : "Primary #1 ✓"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 bg-emerald-950/10 border border-emerald-900/30 rounded-md px-2.5 py-1.5">
+                        <Lock className="h-3 w-3 text-emerald-500 shrink-0" />
+                        <span className="text-[10px] text-emerald-400 font-mono">
+                          {locale === "ar" ? "المفتاح محمي ومُدار من الخادم فقط — لا يُعرض للمتصفح" : "API key secured server-side — never exposed to browser"}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-gray-400 font-mono block">
+                          {locale === "ar" ? "صوت العربية المفضل (Neural2):" : "Preferred Arabic Voice (Neural2):"}
+                        </label>
+                        <select
+                          value={settings.googleVoice || "ar-XA-Neural2-B"}
+                          onChange={(e) => updateSettings({ ...settings, googleVoice: e.target.value })}
+                          className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                        >
+                          <option value="ar-XA-Neural2-B">ar-XA-Neural2-B (صوت رجالي رخيم جداً وقوي)</option>
+                          <option value="ar-XA-Neural2-A">ar-XA-Neural2-A (صوت نسائي حذق وسلس السرد)</option>
+                          <option value="ar-XA-Neural2-C">ar-XA-Neural2-C (صوت رجالي ناعم الأداء)</option>
+                          <option value="ar-XA-Wavenet-B">ar-XA-Wavenet-B (أصوات الكور الكلاسيكية الفصيحة)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* ElevenLabs — Primary #2 */}
+                    <div className="bg-[#050810]/40 border border-emerald-950/60 rounded-lg p-3 space-y-3">
+                      <div className="flex items-center justify-between border-b border-emerald-950/40 pb-1.5">
+                        <span className="text-[11px] font-mono font-bold text-emerald-400 tracking-widest">
+                          ElevenLabs Premium AI
+                        </span>
+                        <span className="text-[8px] text-emerald-500 font-mono bg-emerald-950/20 border border-emerald-900/40 px-1.5 py-0.5 rounded">
+                          {locale === "ar" ? "الأساسي الثاني ✓" : "Primary #2 ✓"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 bg-emerald-950/10 border border-emerald-900/30 rounded-md px-2.5 py-1.5">
+                        <Lock className="h-3 w-3 text-emerald-500 shrink-0" />
+                        <span className="text-[10px] text-emerald-400 font-mono">
+                          {locale === "ar" ? "المفتاح محمي ومُدار من الخادم فقط — لا يُعرض للمتصفح" : "API key secured server-side — never exposed to browser"}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-gray-400 font-mono block">
+                          {locale === "ar" ? "معرّف الصوت (Voice ID — Multilingual v2):" : "Voice ID (Multilingual v2):"}
+                        </label>
+                        <select
+                          value={settings.elevenLabsVoiceId || "onwK4e9ZLuTAKqWW03F9"}
+                          onChange={(e) => updateSettings({ ...settings, elevenLabsVoiceId: e.target.value })}
+                          className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                        >
+                          <option value="onwK4e9ZLuTAKqWW03F9">Daniel — صوت رجالي طبيعي متعدد اللغات (مُفعَّل)</option>
+                          <option value="21m00Tcm4TlvDq8ikWAM">Rachel — صوت نسائي تقني ثنائي اللغة</option>
+                          <option value="ErXwobaYiN019PkySvjV">Antoni — صوت رجالي عميق وقوي النبرة</option>
+                          <option value="AZnzlk1XvdvUeBnXmlld">Domi — نبرة جادة وعميقة للتقارير</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* DashScope CosyVoice — Fallback Only */}
+                    <div className="bg-[#050810]/40 border border-amber-950/40 rounded-lg p-3 space-y-3 col-span-1 md:col-span-2">
+                      <div className="flex items-center justify-between border-b border-amber-950/30 pb-1.5">
+                        <span className="text-[11px] font-mono font-bold text-amber-400 tracking-widest">
+                          DashScope CosyVoice — {locale === "ar" ? "الاحتياطي التلقائي" : "Auto Fallback"}
+                        </span>
+                        <span className="text-[8px] text-amber-500 font-mono bg-amber-950/20 border border-amber-900/30 px-1.5 py-0.5 rounded">
+                          {locale === "ar" ? "يُفعَّل عند نفاد رصيد الأساسيين" : "Activates on primary quota exhaustion"}
+                        </span>
+                      </div>
+                      <div className="flex items-start gap-2 bg-amber-950/10 border border-amber-900/20 rounded-md px-2.5 py-2">
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span className="text-[10px] text-amber-400/80 font-mono leading-relaxed">
+                          {locale === "ar"
+                            ? "هذا المحرك يعمل تلقائياً فقط كاحتياطي عندما تنفد رصيد Google TTS وElevenLabs معاً. لا حاجة لأي إعداد يدوي."
+                            : "This engine activates automatically only as a fallback when both Google TTS and ElevenLabs exhaust their quotas. No manual configuration needed."}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[10px] text-gray-400 font-mono block">
+                            {locale === "ar" ? "الصوت الاحتياطي (Voice Actor):" : "Fallback Voice Actor:"}
+                          </label>
+                          <input
+                            type="text"
+                            value={settings.dashscopeVoice || "alloy"}
+                            onChange={(e) => updateSettings({ ...settings, dashscopeVoice: e.target.value })}
+                            className="w-full bg-[#03050a] border border-amber-950/50 focus:border-amber-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2 bg-emerald-950/10 border border-emerald-900/30 rounded-md px-2.5 py-1.5 self-end">
+                          <Lock className="h-3 w-3 text-emerald-500 shrink-0" />
+                          <span className="text-[10px] text-emerald-400 font-mono">
+                            {locale === "ar" ? "المفتاح مُدار server-side" : "Key managed server-side"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dynamic AI Bypass / Resilient Standby Sandbox Switch */}
+                <div className="space-y-2 text-start col-span-1 md:col-span-2 bg-[#0d172b]/50 border border-amber-500/20 rounded-xl p-4 mt-2" id="ai_bypass_sandbox_section">
+                  <div className="flex items-center justify-between flex-wrap gap-4">
+                    <div>
+                      <label className="text-xs font-mono font-bold text-amber-300 block tracking-wider uppercase">
+                        {locale === "ar" ? "🔑 قناة معالجة الذكاء الاصطناعي السيادي (Sovereign Process Routing)" : "🔑 Sovereign AI Process Routing"}
+                      </label>
+                      <p className="text-[10px] text-gray-400 mt-1 leading-normal max-w-xl">
+                        {locale === "ar" 
+                          ? "قم بتبديل مجرى الحوكمة بين الاتصال المباشر بخوادم الذكاء الاصطناعي الجارية أو تفعيل خط الدفاع المحاكي (Sandbox) لتلافي حدود الاستهلاك (429 Quota Exceeded) والحفاظ على الاستقرار الكامل." 
+                          : "Toggle processing context between live Gemini API servers or our localized resilient sandbox backup to bypass quota limitations (429) & maintain zero-latency operation."
+                        }
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleBackupMode(false)}
+                        className={`px-3 py-1.5 rounded font-mono text-xs font-bold transition-all cursor-pointer ${
+                          !aiMode.isBackupActive
+                            ? "bg-emerald-500 text-black shadow-[0_0_10px_rgba(16,185,129,0.3)] font-black"
+                            : "bg-black/40 text-gray-500 hover:text-gray-300 border border-emerald-950/40"
+                        }`}
+                      >
+                        {locale === "ar" ? "اتصال ذكي (Live AI)" : "Live AI Core"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleBackupMode(true)}
+                        className={`px-3 py-1.5 rounded font-mono text-xs font-bold transition-all cursor-pointer ${
+                          aiMode.isBackupActive
+                            ? "bg-amber-500 text-black shadow-[0_0_10px_rgba(245,158,11,0.3)] font-black"
+                            : "bg-black/40 text-gray-500 hover:text-gray-300 border border-emerald-950/40"
+                        }`}
+                      >
+                        {locale === "ar" ? "محاكي آمن (Sandbox)" : "Sandbox Bypass"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Reset memory button block */}
+              <div className="pt-6 border-t border-emerald-950/30 flex justify-between items-center flex-wrap gap-4">
+                <div className="text-[11px] text-gray-500 font-sans leading-normal text-start max-w-md">
+                  {locale === "ar" 
+                    ? "⚠️ تنبيه: تصفير السجل سيؤدي لجميع عمليات المحو في ملفات تعريف البنية المخزنة بمخزن المتصفح (localStorage) نهائياً ولا يمكن الاسترجاع." 
+                    : "⚠️ Warning: Purging records will clear browser storage memory cache completely. Proceed with care."}
+                </div>
+                <button
+                  onClick={() => {
+                    if (confirm(locale === "ar" ? "هل تريد تصفير كامل البنيات وسجلات الحوكمة؟" : "Confirm total database reset?")) {
+                      setPreviousProjects([]);
+                      localStorage.removeItem("caeos_projects_registry");
+                      localStorage.setItem("caeos_settings", JSON.stringify(DEFAULT_SETTINGS));
+                      setSettings(DEFAULT_SETTINGS);
+                      setRatifierName(DEFAULT_SETTINGS.architectSignature);
+                      alert(locale === "ar" ? "تمت عملية التصفير الكاملة بنجاح." : "System configuration state purged successfully.");
+                    }
+                  }}
+                  className="px-6 py-3 rounded-lg bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-black font-semibold text-xs font-mono border border-red-500/30 transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>{locale === "ar" ? "تصفير ومحو سجل المشاريع كلياً" : "Purge & Core System Reset"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* API WORKSPACE TAB CONTROLLER */}
+        {activeTab === 'api' && (
+          <div className="space-y-6" id="api_workspace_tab_content">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Collapsible details column */}
+              <div className="lg:col-span-6 space-y-4">
+                <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-5 space-y-4">
+                  <div className="flex items-center gap-2 pb-3 border-b border-emerald-950/30">
+                    <Terminal className="h-5 w-5 text-emerald-400" />
+                    <div className="text-start">
+                      <h3 className="text-xs font-bold text-white font-mono uppercase tracking-widest">
+                        Documentation & Endpoints Index
+                      </h3>
+                      <p className="text-[10px] text-gray-500 font-mono mt-0.5">
+                        Interactive REST calls compiled securely inside current container server.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Route docs map */}
+                  <div className="space-y-3 font-mono text-[11px] leading-relaxed">
+                    {[
+                      {
+                        method: "POST",
+                        p: "/api/ai/analyze",
+                        descAr: "يقوم بقبول هدف المشروع واستخلاص النوايا المهيكلة، الأدوار، الحساسيات، والمخاطر المعمارية عبر الاستنتاج الطبيعي.",
+                        descEn: "Receives project prompt intent string and returns structured risk variables and strict architecture sensitivity logs.",
+                        payload: { intent: "E-commerce platform..." }
+                      },
+                      {
+                        method: "POST",
+                        p: "/api/ai/interrogate",
+                        descAr: "يستقبل النوايا والمخرجات السابقة ويولد شجرة أسئلة مصيرية متأقلمة مع الإجابات لحل الديون والخيارات الفنية.",
+                        descEn: "Generates custom responsive interrogation question arrays to explore trade-off architectures dynamically.",
+                        payload: { intent: "Home booking SaaS...", analysis: {} }
+                      },
+                      {
+                        method: "POST",
+                        p: "/api/ai/constitution",
+                        descAr: "يقوم بصياغة 4 قوانين دستورية فولاذية غير قابلة للخرق تشمل الهيكل، الأمان، الجودة، والحوكمة التقنية.",
+                        descEn: "Formulates exactly 4 unbreakable, highly specific secure governance laws tailored to specified technology choices.",
+                        payload: { intent: "Cryptocurrency ledger...", decisions: [] }
+                      },
+                      {
+                        method: "POST",
+                        p: "/api/ai/blueprint",
+                        descAr: "يقوم بإصدار معمارية الملفات بالكامل، والبرومبت الهندسي الشامل لبدء البناء التلقائي لشركاء البناء الآلي.",
+                        descEn: "Outputs full folder layouts, sequence diagrams, database structures, templates, and master prompts for agents.",
+                        payload: { intent: "Enterprise system...", decisions: [], constitution: {} }
+                      }
+                    ].map((route, rIdx) => (
+                      <div key={rIdx} className="p-3 bg-[#050810] border border-emerald-950 rounded-lg space-y-2 text-start">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[9px] font-bold bg-emerald-500 text-black px-1.5 py-0.5 rounded">
+                              {route.method}
+                            </span>
+                            <span className="text-gray-300 font-bold">{route.p}</span>
+                          </div>
+                          <span className="text-[9px] text-emerald-600 font-medium">HTTP/1.1</span>
+                        </div>
+                        <p className="text-gray-400 text-[10px] sm:text-[10.5px] leading-relaxed font-sans">
+                          {locale === "ar" ? route.descAr : route.descEn}
+                        </p>
+                        
+                        {/* copy curl */}
+                        <div className="bg-black/50 p-2 rounded border border-emerald-950/40 text-[9px] text-[#22c55e] flex items-center justify-between font-mono max-w-full overflow-x-auto whitespace-nowrap scrollbar-thin select-all">
+                          <code>
+                            curl -X POST http://localhost:3000{route.p} \<br />
+                            &nbsp;&nbsp;-H "Content-Type: application/json" \<br />
+                            &nbsp;&nbsp;-d '{JSON.stringify(route.payload)}'
+                          </code>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Interactive runnable sandbox playhouse */}
+              <div className="lg:col-span-6 bg-[#09101f] border border-emerald-950/40 rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-emerald-950/30">
+                  <div className="flex items-center gap-2 text-start">
+                    <Key className="h-5 w-5 text-emerald-400" />
+                    <div>
+                      <h3 className="text-xs font-bold text-white font-mono uppercase tracking-widest">
+                        Sovereign Live Playground Sandbox
+                      </h3>
+                      <p className="text-[10px] text-gray-500 font-mono mt-0.5">
+                        Mutate the parameters and invoke the server controller route instantly.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                </div>
+
+                <div className="space-y-4 text-start font-mono text-xs">
+                  {/* Select Endpoint dropdown */}
+                  <div className="space-y-1.5">
+                    <label className="text-gray-400 text-[10px] uppercase font-bold tracking-wider">
+                      Select Endpoint Routing Node
+                    </label>
+                    <select
+                      value={sandboxPath}
+                      onChange={(e) => {
+                        const path = e.target.value;
+                        setSandboxPath(path);
+                        // pre-fill correct sample JSON config
+                        if (path === "/api/ai/analyze") {
+                          setSandboxPayload(JSON.stringify({ intent: "A secure split payments ecosystem with real-time audit triggers." }, null, 2));
+                        } else if (path === "/api/ai/interrogate") {
+                          setSandboxPayload(JSON.stringify({ intent: "Enterprise dashboard for inventory tracking", analysis: { goal: "Automated logistics tracking" } }, null, 2));
+                        } else if (path === "/api/ai/constitution") {
+                          setSandboxPayload(JSON.stringify({ intent: "High volume stock feed portal", decisions: [{ nodeName: "Database", nodeNameAr: "قاعدة بيانات", options: [{ name: "Redis Cache", recommended: true }] }] }, null, 2));
+                        } else if (path === "/api/ai/blueprint") {
+                          setSandboxPayload(JSON.stringify({ intent: "Secure API proxy with rate limiting rules", decisions: [], constitution: { laws: [{ id: "SEC_1", titleEn: "API SSL enforced rules" }] } }, null, 2));
+                        }
+                      }}
+                      className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-2.5 text-xs text-gray-200 focus:outline-none transition-all cursor-pointer font-mono"
+                    >
+                      <option value="/api/ai/analyze">POST /api/ai/analyze</option>
+                      <option value="/api/ai/interrogate">POST /api/ai/interrogate</option>
+                      <option value="/api/ai/constitution">POST /api/ai/constitution</option>
+                      <option value="/api/ai/blueprint">POST /api/ai/blueprint</option>
+                    </select>
+                  </div>
+
+                  {/* Config payload editor */}
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between items-center">
+                      <label className="text-gray-400 text-[10px] uppercase font-bold tracking-wider">
+                        Configure HTTP JSON Payload
+                      </label>
+                      <span className="text-[9px] text-gray-600 font-sans">INPUT DATA BODY</span>
+                    </div>
+                    <textarea
+                      value={sandboxPayload}
+                      onChange={(e) => setSandboxPayload(e.target.value)}
+                      rows={6}
+                      className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 text-emerald-300 rounded-lg p-3 text-xs focus:outline-none transition-all resize-none font-mono"
+                    />
+                  </div>
+
+                  {/* Send call request button */}
+                  <button
+                    onClick={runSandboxInvoke}
+                    disabled={sandboxLoading}
+                    className="w-full py-2.5 rounded bg-emerald-500 text-black hover:bg-emerald-400 font-bold transition-all shadow-[0_0_12px_rgba(16,185,129,0.25)] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                  >
+                    {sandboxLoading ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                        <span>{locale === "ar" ? "جاري الاستدعاء..." : "Executing Call..."}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>{locale === "ar" ? "إرسال واستدعاء سيادي مفعّل" : "Invoke Safe REST Agent Route"}</span>
+                      </>
+                    )}
+                  </button>
+
+                  {/* Response black terminal window */}
+                  <div className="space-y-1.5 pt-2">
+                    <div className="flex justify-between items-center text-[10px]">
+                      <span className="text-gray-400 font-bold uppercase">Response Standard Output (JSON)</span>
+                      <span className={`px-1.5 rounded font-mono ${sandboxResponse.includes("error") ? "bg-red-950 text-red-400" : "bg-emerald-950 text-emerald-400"}`}>
+                        {sandboxLoading ? "PENDING..." : sandboxResponse ? "200 OK" : "IDLE"}
+                      </span>
+                    </div>
+
+                    <div className="bg-[#030509] border border-emerald-950/60 rounded-lg p-3 max-h-[180px] overflow-y-auto font-mono text-[9.5px] leading-relaxed text-emerald-400 shadow-inner select-all scrollbar-thin">
+                      {sandboxLoading ? (
+                        <div className="flex items-center gap-2 text-gray-500 py-4 justify-center">
+                          <RefreshCw className="h-4 w-4 animate-spin text-emerald-500" />
+                          <span>Streaming node content buffer...</span>
+                        </div>
+                      ) : sandboxResponse ? (
+                        <pre className="whitespace-pre">{sandboxResponse}</pre>
+                      ) : (
+                        <span className="text-gray-600 italic">// Invoke the REST action to print server-rendered data buffer keys.</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {/* STAGE 0: PROMPT INTERACTION / INPUT INTENT */}
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {activeTab === 'compiler' && currentStep === 0 && (
+          <div className="space-y-8" id="stage_zero_container">
+            {/* Hero Brand Section */}
+            <div className="text-center max-w-3xl mx-auto space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/5 border border-emerald-500/10 text-emerald-400 font-mono text-[11px] mb-2">
+                <Sparkles className="h-3 w-3" />
+                <span>{locale === "ar" ? "دستور حوكمة الذكاء الاصطناعي السيادي" : "Autonomous Engineering Constitution AI"}</span>
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-bold text-white tracking-tight">
+                {locale === "ar" ? "صن الأكواد المليونية من" : "Protect Your Systems from"}
+                <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-500 bg-clip-text text-transparent block mt-1">
+                  {locale === "ar" ? "الانهيار المعماري والتخبط العشوائي" : "Architectural Drift & Silent AI Collapse"}
+                </span>
+              </h2>
+              <p className="text-gray-400 text-sm md:text-base leading-relaxed">
+                {locale === "ar" ? 
+                  "نظام متكامل يفرض الدساتير الهندسية الصارمة على الـAgents والمطورين قبل كتابة أي سطر كود. يحول رغبتك الخام إلى قرارات مقارنة مدروسة، ملفات حقيقية، توقع دقيق للمخاطر وتدقيق دستوري للمقترحات اللاحقة." : 
+                  "Transform raw product descriptions into bulletproof comparative tech choices, strict engineering laws, and immutable architectures. Standardize multi-agent deployments securely."}
+              </p>
+            </div>
+
+            {/* Main input card and presets panel */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Core design builder input */}
+              <div className="lg:col-span-7 bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5 shadow-lg relative" id="intent_input_card">
+                <div className="absolute top-4 right-4 flex items-center gap-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                  <span className="text-[10px] text-emerald-400 font-mono uppercase tracking-widest leading-none">Awaiting Intent</span>
+                </div>
+
+                {/* 1. Project Name */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                    {locale === "ar" ? "اسم المشروع *" : "Project Name *"}
+                  </label>
+                  <input
+                    type="text"
+                    value={projectName}
+                    onChange={(e) => setProjectName(e.target.value)}
+                    placeholder={locale === "ar" ? "مثال: منصة إدارة الخدمات المنزلية" : "e.g., Home Services Platform"}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg px-4 py-3 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all font-mono"
+                  />
+                </div>
+
+                {/* 2. System Type cards */}
+                <div className="space-y-2">
+                  <label className="text-xs font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                    {locale === "ar" ? "نوع النظام" : "System Type"}
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {SYSTEM_TYPES.map((type) => {
+                      const isSelected = systemType === type.value;
+                      return (
+                        <button
+                          key={type.value}
+                          type="button"
+                          onClick={() => setSystemType(type.value)}
+                          className={`p-2.5 rounded-lg border text-start transition-all duration-200 cursor-pointer ${
+                            isSelected
+                              ? "bg-emerald-500/10 border-emerald-500 text-emerald-400 font-bold shadow-[0_0_12px_rgba(16,185,129,0.1)]"
+                              : "bg-[#050810] border-emerald-950/60 text-gray-400 hover:border-emerald-500/20 hover:text-gray-200"
+                          }`}
+                        >
+                          <div className="text-[11px] font-mono leading-tight truncate">
+                            {locale === "ar" ? type.labelAr : type.labelEn}
+                          </div>
+                          <div className="text-[8px] text-gray-600 uppercase tracking-widest mt-0.5 font-mono">
+                            {type.value}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Project Description */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                    {locale === "ar" ? "وصف المشروع *" : "Project Description *"}
+                  </label>
+                  <p className="text-[10px] text-gray-500 leading-normal -mt-0.5 mb-1">
+                    {locale === "ar" 
+                      ? "اشرح هدف المشروع، المستخدمين المستهدفين، المشكلة التي يحلها، والمتطلبات الأساسية... كلما كان الوصف أدق، كان الدستور أشمل وأكثر دقة."
+                      : "Explain the project's goal, target users, problem it solves, and core requirements... The more accurate the description, the more comprehensive and precise the constitution is."}
+                  </p>
+                  <textarea
+                    id="intent_textarea"
+                    value={rawIntent}
+                    onChange={(e) => setRawIntent(e.target.value)}
+                    rows={4}
+                    placeholder={locale === "ar" ? "مثال: أريد إنشاء نظام لتنظيم وجدولة الخدمات المنزلية يدعم حجز العمال، دفع آلي آمن، متابعة حية لموقع الفني عبر الخريطة وصلاحيات صارمة لمنع التلاعب بالتقييم..." : "Describe e.g., On-demand cleaning marketplace, automated order dispatch routes, stripe integration, security logging, and role base access barriers for mechanics..."}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg p-4 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all resize-none font-mono leading-relaxed"
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+                  <div className="text-[11px] text-gray-500 font-mono max-w-sm">
+                    {locale === "ar" ? "💡 يُفضّل إدخال الأطراف، البيانات، وطرق التحميل لتوليد دستور دقيق." : "💡 Mention roles, transactional safety, and data flow to help optimize logic guidelines."}
+                  </div>
+                  <button
+                    id="btn_analyze_intent"
+                    onClick={() => {
+                      if (!projectName.trim()) {
+                        alert(locale === "ar" ? "يرجى كتابة اسم المشروع أولاً." : "Please type your project name first.");
+                        return;
+                      }
+                      if (!rawIntent.trim()) {
+                        alert(locale === "ar" ? "يرجى كتابة وصف فكرة مشروعك أولاً." : "Please type your project description first.");
+                        return;
+                      }
+                      executeIntentAnalysis(getCompiledIntent());
+                    }}
+                    className="w-full sm:w-auto px-6 py-3 rounded-lg bg-emerald-500 text-black hover:bg-emerald-400 font-mono text-xs font-bold transition-all shadow-[0_0_20px_rgba(16,185,129,0.25)] flex items-center justify-center gap-2 active:scale-95 group cursor-pointer"
+                  >
+                    <span>{locale === "ar" ? "بدء استخراج الحوكمة" : "Initiate System Governance"}</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Dynamic Presets (Right side bento grid) */}
+              <div className="lg:col-span-5 space-y-4" id="presets_container">
+                <div className="flex items-center gap-2">
+                  <Cpu className="h-4 w-4 text-emerald-500" />
+                  <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
+                    {locale === "ar" ? "مخططات جاهزة للاستيراد السريع" : "Pre-engineered Model Frameworks"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4">
+                  {PRESETS.map((p, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => handlePresetSelect(p)}
+                      className="p-4 rounded-xl border border-emerald-950/20 bg-[#080d1a]/50 hover:bg-[#0b1324] hover:border-emerald-500/30 transition-all cursor-pointer group space-y-2 relative overflow-hidden"
+                    >
+                      <div className="absolute top-0 right-0 h-1 text-emerald-500 w-0 group-hover:w-full bg-emerald-500/30 transition-all duration-500" />
+                      <div className="flex justify-between items-start gap-3">
+                        <h4 className="text-xs font-bold text-emerald-400 uppercase font-mono tracking-tight group-hover:text-white transition-colors">
+                          {locale === "ar" ? p.titleAr : p.titleEn}
+                        </h4>
+                        <span className="text-[10px] font-mono text-gray-600 bg-gray-950 px-2 py-0.5 rounded border border-gray-900">
+                          Preset #{idx + 1}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-gray-400 leading-relaxed line-clamp-2">
+                        {locale === "ar" ? p.descAr : p.descEn}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* HISTORICAL BLUEPRINTS REGISTRY */}
+                {previousProjects.length > 0 && (
+                  <div className="space-y-4 pt-4 border-t border-emerald-950/40" id="historical_projects_registry">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <FileCode className="h-4 w-4 text-emerald-400" />
+                        <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
+                          {locale === "ar" ? "آخر المشاريع المعمارية المعمدة" : "Latest Conformed Systems Registry"}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => {
+                          if (confirm(locale === "ar" ? "هل أنت متأكد من تصفير وحذف جميع سجلات المشاريع؟" : "Are you sure you want to clear all history blueprints?")) {
+                            setPreviousProjects([]);
+                            localStorage.removeItem("caeos_projects_registry");
+                          }
+                        }}
+                        className="text-[9px] font-mono text-red-400 hover:text-red-300 flex items-center gap-1 cursor-pointer bg-transparent border-0"
+                        title={locale === "ar" ? "مسح السجل كلياً" : "Purge history"}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>{locale === "ar" ? "تصفير" : "Purge"}</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 max-h-[380px] overflow-y-auto scrollbar-thin pr-1">
+                      {previousProjects.map((proj, pIdx) => {
+                        return (
+                          <div
+                            key={proj.id || pIdx}
+                            onClick={() => loadProjectIntoState(proj)}
+                            className="p-3.5 rounded-lg border border-emerald-950/45 bg-[#050810]/80 hover:bg-[#0c1426]/75 hover:border-emerald-500/25 transition-all cursor-pointer group space-y-2 relative text-start"
+                          >
+                            <div className="flex justify-between items-center">
+                              <span className="text-[10px] font-mono text-emerald-400 font-bold tracking-tight">
+                                {proj.id || "CAEOS-9FA04B2"}
+                              </span>
+                              <span className="text-[9px] text-gray-600 font-mono">
+                                {proj.timestamp}
+                              </span>
+                            </div>
+
+                            <div>
+                              <h4 className="text-[11px] font-bold text-white leading-tight">
+                                {proj.name}
+                              </h4>
+                              <div className="flex items-center gap-2 mt-1">
+                                <span className="text-[9px] bg-emerald-500/10 text-emerald-300 px-1.5 py-0.5 rounded font-mono uppercase">
+                                  {proj.type}
+                                </span>
+                                <span className="text-[9px] text-gray-500 font-mono">
+                                  {locale === "ar" ? "✓ نظام معمد وموثق" : "✓ Sealed and Validated"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <p className="text-[9.5px] text-gray-500 line-clamp-2 leading-normal font-sans">
+                              {proj.intent}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {/* STAGE 1: INTENT EXTRACTION & CONSTRAINTS VIEW */}
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {activeTab === 'compiler' && currentStep === 1 && analysis && (
+          <div className="space-y-6" id="stage_one_container">
+            <SovereignVoiceNarrator 
+              textAr={analysis.voiceSummaryAr || ""} 
+              textEn={analysis.voiceSummaryEn || ""} 
+              stageTitle={locale === "ar" ? "تحليل الأهداف والكيانات البرمجية" : "Intent Extraction & Object Boundaries"}
+              locale={locale} 
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+
+            {/* Stage Title */}
+            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <span className="text-xs text-emerald-400 font-mono tracking-widest uppercase">Stage 01: Layered Extraction</span>
+                  <h3 className="text-xl font-bold text-white">
+                    {locale === "ar" ? "تحليل النوايا ورصد حساسية الثغرات" : "Intent Extraction & Vulnerability Mapping"}
+                  </h3>
+                </div>
+                <div className="text-end font-mono text-xs text-gray-500">
+                  {locale === "ar" ? "المدخل المكتوب:" : "Captured Intent:"}
+                  <span className="block text-gray-300 font-sans mt-1 line-clamp-1 max-w-xs">{rawIntent}</span>
+                </div>
+              </div>
+
+              {/* Grid block displaying extracted cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+                {/* Core Objective Card */}
+                <div className="p-4 rounded-xl border border-emerald-950/40 bg-[#050810] space-y-2">
+                  <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs">
+                    <Activity className="h-4 w-4" />
+                    <span>{locale === "ar" ? "الهدف النموذجي" : "Core Objective"}</span>
+                  </div>
+                  <p className="text-[11px] text-gray-400 leading-relaxed">
+                    {locale === "ar" ? analysis.goalAr : analysis.goal}
+                  </p>
+                  <div className="pt-2 border-t border-emerald-950/20">
+                    <span className="text-[9px] text-gray-600 font-mono uppercase tracking-widest">SYSTEM TYPE</span>
+                    <span className="block text-xs text-gray-300 font-bold mt-0.5">{locale === "ar" ? analysis.systemTypeAr : analysis.systemType}</span>
+                  </div>
+                </div>
+
+                {/* Extracted Entities */}
+                <div className="p-4 rounded-xl border border-emerald-950/40 bg-[#050810] space-y-2">
+                  <div className="flex items-center gap-2 text-emerald-400 font-mono text-xs">
+                    <Cpu className="h-4 w-4" />
+                    <span>{locale === "ar" ? "الكيانات الهندسية" : "Relational Entities"}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {(locale === "ar" ? analysis.entitiesAr : analysis.entities).map((entity, i) => (
+                      <span key={i} className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/40 text-emerald-400 border border-emerald-900/30">
+                        {entity}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-gray-500 mt-2">
+                    {locale === "ar" ? "المكونات الأساسية لبناء قاعدة البيانات وحفظ السجلات." : "Architectural system boundaries required for building state indexes."}
+                  </p>
+                </div>
+
+                {/* Red Flag Security Vulnerabilities */}
+                <div className="p-4 rounded-xl border border-red-950/30 bg-[#0f0709] space-y-2">
+                  <div className="flex items-center gap-2 text-red-400 font-mono text-xs">
+                    <AlertTriangle className="h-4 w-4" />
+                    <span>{locale === "ar" ? "حساسية الأمن والتهديدات" : "Security Risks & Threat Models"}</span>
+                  </div>
+                  <div className="space-y-1 pt-1">
+                    {(locale === "ar" ? analysis.risksAr : analysis.risks).map((risk, i) => (
+                      <div key={i} className="text-[11px] text-gray-400 flex items-start gap-1">
+                        <span className="text-red-500 font-mono mt-0.5">•</span>
+                        <span>{risk}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Strict system constraints checklist */}
+              <div className="mt-6 p-4 rounded-xl border border-yellow-950/20 bg-yellow-500/5 space-y-3">
+                <div className="flex items-center gap-2 text-yellow-400 text-xs font-mono">
+                  <Shield className="h-4 w-4" />
+                  <span>{locale === "ar" ? "القيود المادية المعمارية والضوابط الصارمة" : "Monitored Technical and Compliance Boundaries"}</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {(locale === "ar" ? analysis.constraintsAr : analysis.constraints).map((constraint, i) => (
+                    <div key={i} className="flex items-center gap-2 bg-gray-950/50 p-2.5 rounded border border-yellow-950/10 text-xs text-gray-300">
+                      <div className="h-2 w-2 rounded-full bg-yellow-400 shrink-0" />
+                      <span>{constraint}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Questions to configure details (The Interrogation form) */}
+            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-6" id="questions_card">
+              <div className="flex items-center justify-between border-b border-emerald-950/30 pb-4">
+                <div className="flex items-center gap-2">
+                  <Terminal className="h-5 w-5 text-emerald-400 animate-pulse" />
+                  <h4 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
+                    {locale === "ar" ? "محرك الاستجواب واستنتاج براهين القرار" : "Decision Intel - Blueprint Questionnaire"}
+                  </h4>
+                </div>
+                <span className="text-xs text-emerald-400 font-mono">
+                  {questions.length} {locale === "ar" ? "قرارات معلقة" : "Pending Decisions"}
+                </span>
+              </div>
+
+              <SovereignVoiceNarrator 
+                textAr={questionsVoiceSummaryAr || ""} 
+                textEn={questionsVoiceSummaryEn || ""} 
+                stageTitle={locale === "ar" ? "قناة الاستجواب والقرارات التقنية" : "Strategic Architectural Interrogation"}
+                locale={locale} 
+                settings={settings}
+                updateSettings={updateSettings}
+              />
+
+              <div className="space-y-6">
+                {questions.map((q) => (
+                  <div key={q.id} className="space-y-3 bg-[#050810]/50 p-4 rounded-lg border border-emerald-950/20">
+                    <div className="flex items-start gap-3 justify-between">
+                      <div className="space-y-1">
+                        <span className="text-[9px] uppercase font-mono bg-emerald-950 px-2 py-0.5 rounded border border-emerald-900/40 text-emerald-400">
+                          {q.type}
+                        </span>
+                        <h5 className="text-xs font-bold text-white mt-1">
+                          {locale === "ar" ? q.titleAr : q.titleEn}
+                        </h5>
+                      </div>
+                    </div>
+
+                    {/* Presets choice */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                      {(Array.isArray(q.options) ? q.options : []).map((opt) => {
+                        const isSelected = answers[q.id] === opt.value;
+                        return (
+                          <div
+                            key={opt.value}
+                            onClick={() => setAnswers(prev => ({ ...prev, [q.id]: opt.value }))}
+                            className={`p-3 rounded-lg border transition-all cursor-pointer text-start space-y-1.5 ${
+                              isSelected
+                                ? 'bg-emerald-500/5 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.05)]'
+                                : 'bg-[#04060c] border-emerald-950/40 hover:border-emerald-500/20'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className={`text-xs font-bold font-mono ${isSelected ? 'text-emerald-400' : 'text-gray-300'}`}>
+                                {locale === "ar" ? opt.textAr : opt.textEn}
+                              </span>
+                              <div className={`h-4 w-4 rounded-full border flex items-center justify-center ${
+                                isSelected ? 'border-emerald-500 text-emerald-400' : 'border-gray-700'
+                              }`}>
+                                {isSelected && <span className="h-2 w-2 rounded-full bg-emerald-500" />}
+                              </div>
+                            </div>
+                            <p className="text-[10px] text-gray-500 leading-relaxed pl-1">
+                              {locale === "ar" ? opt.rationaleAr : opt.rationaleEn}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-between pt-4 border-t border-emerald-950/40">
+                <button
+                  id="btn_back_to_0"
+                  onClick={clearAllGoBack}
+                  className="px-5 py-2.5 rounded bg-gray-950 text-gray-400 hover:text-white border border-gray-900 text-xs font-mono hover:bg-gray-900 cursor-pointer"
+                >
+                  {locale === "ar" ? "← إعادة تهيئة" : "← Reset Intent"}
+                </button>
+                <button
+                  id="btn_execute_matrix"
+                  onClick={executeDecisionMatrix}
+                  className="px-6 py-2.5 rounded bg-emerald-500 text-black hover:bg-emerald-400 text-xs font-mono font-bold transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] cursor-pointer"
+                >
+                  {locale === "ar" ? "تأكيد واستخلاص القرارات مصفوفة التقنيات" : "Compile Option Weights →"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {/* STAGE 2: DECISION SYSTEM COMPARATIVE MATRIX */}
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {activeTab === 'compiler' && currentStep === 2 && (
+          <div className="space-y-6" id="stage_two_container">
+            <SovereignVoiceNarrator 
+              textAr={decisionsVoiceSummaryAr || ""} 
+              textEn={decisionsVoiceSummaryEn || ""} 
+              stageTitle={locale === "ar" ? "مجلس القرارات والمقارنات المعمارية" : "Technology Architecture & Tradeoffs Matrix"}
+              locale={locale} 
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+
+            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-6">
+              <div className="space-y-1">
+                <span className="text-xs text-emerald-400 font-mono uppercase tracking-widest block">Stage 02: Decision Intelligence</span>
+                <h3 className="text-xl font-bold text-white">
+                  {locale === "ar" ? "مجلس القرارات ومقارنة المعماريات التقنية" : "Sovereign Decoupled Technology Matrix"}
+                </h3>
+                <p className="text-xs text-gray-400 leading-relaxed">
+                  {locale === "ar" ? "تفصيل المفاضلة التقنية لكل خيار مصيري استناداً على دقة الأداء والأحمال والسرعة." : "Sovereign calculation of structural trade-offs based on questionnaire criteria responses."}
+                </p>
+              </div>
+
+              {/* Decision Grid Cards Comparison */}
+              <div className="space-y-6 mt-4">
+                {decisions.map((decision, dIdx) => (
+                  <div key={dIdx} className="border border-emerald-950/40 rounded-xl p-4 bg-[#050810] space-y-4">
+                    <div className="flex items-center justify-between border-b border-emerald-950/20 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Database className="h-4 w-4 text-emerald-400 animate-pulse" />
+                        <h4 className="text-xs font-bold text-white uppercase font-mono tracking-wider">
+                          Node {dIdx + 1}: {locale === "ar" ? decision.nodeNameAr : decision.nodeName}
+                        </h4>
+                      </div>
+                      <span className="text-xs font-mono text-gray-500">Influence: {decision.questionRef}</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {(Array.isArray(decision.options) ? decision.options : []).map((opt, oIdx) => (
+                        <div
+                          key={oIdx}
+                          className={`p-4 rounded-lg border relative overflow-hidden ${
+                            opt.recommended
+                              ? 'bg-emerald-950/10 border-emerald-500/30'
+                              : 'bg-gray-950/40 border-gray-900'
+                          }`}
+                        >
+                          {opt.recommended && (
+                            <div className="absolute top-0 right-0 bg-emerald-500 text-black font-semibold text-[9px] uppercase tracking-widest px-2 py-0.5 rounded-bl font-mono">
+                              Recommended
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between gap-2">
+                            <h5 className="text-xs font-bold text-emerald-400 font-mono">{opt.name}</h5>
+                            <span className="text-xs font-mono font-semibold text-emerald-400">Score: {opt.score}/100</span>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-3 border-t border-emerald-950/20 text-[11px] leading-relaxed">
+                            <div className="space-y-1">
+                              <span className="text-[9px] uppercase font-mono text-emerald-500/80 block">✔ Advantages</span>
+                              <p className="text-gray-400">{locale === "ar" ? opt.advantagesAr : opt.advantagesEn}</p>
+                            </div>
+                            <div className="space-y-1">
+                              <span className="text-[9px] uppercase font-mono text-red-500/80 block">✘ Limitations</span>
+                              <p className="text-gray-400">{locale === "ar" ? opt.disadvantagesAr : opt.disadvantagesEn}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Rationale explanation banner */}
+                    <div className="bg-[#091020]/70 p-3 rounded-lg border border-emerald-950/40 text-xs flex gap-3 leading-relaxed">
+                      <Cpu className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-gray-300 block mb-0.5">Sovereign Recommendation Rationale</span>
+                        <p className="text-gray-400">{locale === "ar" ? decision.rationaleAr : decision.rationaleEn}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex items-center justify-between pt-4 border-t border-emerald-950/40">
+                <button
+                  id="btn_back_to_1"
+                  onClick={() => setCurrentStep(1)}
+                  className="px-5 py-2.5 rounded bg-gray-950 text-gray-400 hover:text-white border border-gray-900 text-xs font-mono hover:bg-gray-900 cursor-pointer"
+                >
+                  {locale === "ar" ? "← عودة للأسئلة" : "← Adjust Answers"}
+                </button>
+                <button
+                  id="btn_constitution"
+                  onClick={generateConstitution}
+                  className="px-6 py-2.5 rounded bg-emerald-500 text-black hover:bg-emerald-400 text-xs font-mono font-bold transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] cursor-pointer"
+                >
+                  {locale === "ar" ? "المتابعة لصياغة مواد الدستور" : "Compile Project Constitution →"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {/* STAGE 3: CONSTITUTION BUILDING */}
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {activeTab === 'compiler' && currentStep === 3 && constitution && (
+          <div className="space-y-6" id="stage_three_container">
+            <SovereignVoiceNarrator 
+              textAr={constitution.voiceSummaryAr || ""} 
+              textEn={constitution.voiceSummaryEn || ""} 
+              stageTitle={locale === "ar" ? "صياغة مذكرات الدستور البرمجي" : "Rigid System Laws & Architecture Constitution"}
+              locale={locale} 
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+
+            {/* Laws display (Antique Futuristic Scrolls layout) */}
+            <div className="space-y-6 bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 relative overflow-hidden w-full" id="constitution_scrolling_list">
+              <div className="absolute top-0 right-0 h-2 bg-gradient-to-r from-emerald-500 via-transparent to-transparent w-full" />
+              
+              <div className="flex items-start justify-between border-b border-emerald-950/30 pb-4">
+                <div className="space-y-1">
+                  <span className="text-xs text-emerald-400 font-mono tracking-widest uppercase">Stage 03: Constitution Formulation</span>
+                  <h3 className="text-xl font-bold text-white">
+                    {locale === "ar" ? "مسودة وثيقة الدستور البرمجي للحرص الفني" : "Tailored Project Coding Guidelines & Laws"}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => { setShowVersionHistory(true); fetchConstitutionVersions(); }}
+                    className="flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1.5 rounded-lg border border-emerald-950/50 bg-emerald-500/5 text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-700/50 transition-all"
+                    title={locale === "ar" ? "سجل إصدارات الدستور" : "Constitution Version History"}
+                  >
+                    <History className="h-3 w-3" />
+                    <span>{locale === "ar" ? "الإصدارات" : "History"}</span>
+                  </button>
+                  <div className="text-end">
+                    <span className="text-[10px] uppercase font-mono text-gray-500 leading-none">CONSTITUTION SIG</span>
+                    <span className="block text-xs font-bold text-emerald-400 mt-1 font-mono">{constitution.hash}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-6 pt-4">
+                {constitution.laws.map((law, idx) => (
+                  <div key={law.id} className="relative p-5 rounded-lg border border-emerald-950/60 bg-[#050810]/70 space-y-3 shadow-inner">
+                    <div className="absolute top-4 right-4 text-[10px] font-mono text-gray-500 uppercase">
+                      Article {idx + 1}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="h-6 w-6 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-xs font-mono">
+                        {idx + 1}
+                      </div>
+                      <h4 className="text-xs font-bold text-emerald-300">
+                        {locale === "ar" ? law.titleAr : law.titleEn}
+                      </h4>
+                    </div>
+
+                    <p className="text-[11px] text-gray-300 leading-relaxed font-mono bg-gray-950/60 p-3 rounded border border-emerald-950/20 italic">
+                      {locale === "ar" ? law.descriptionAr : law.descriptionEn}
+                    </p>
+
+                    <div className="text-[11px] leading-relaxed flex gap-2 pt-2 border-t border-emerald-950/10">
+                      <Cpu className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-xs text-gray-400 block">{locale === "ar" ? "الأثر والأهمية للمشروع:" : "Relevance Vector:"}</span>
+                        <span className="text-gray-400">{locale === "ar" ? law.relevanceAr : law.relevanceEn}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Real-time Side-by-Side AI Constitution Comparison Sandbox */}
+            <div className="pt-4" id="ai_constitution_comparison_row">
+              {loadingCompare ? (
+                <div className="bg-[#050812]/50 border border-emerald-950/30 rounded-xl p-12 flex flex-col items-center justify-center text-center space-y-4">
+                  <RefreshCw className="h-7 w-7 text-emerald-400 animate-spin" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-white font-mono">
+                      {locale === "ar" ? "جاري استشارة الذكاء الاصطناعي للمقارنة الدستورية..." : "Consulting Comparative AI Auditor Matrix..."}
+                    </p>
+                    <p className="text-xs text-gray-500 max-w-md font-sans">
+                      {locale === "ar" 
+                        ? "يقوم الغربال الرقمي بموازنة أبعاد مشروعك مع البنى التقليدية والسحابية وحساب مستويات التحصين ومكامن الفشل."
+                        : "Mapping architectural benchmarks against monolithic and unproxied cloud topologies to assess relative risk dimensions."}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                comparison && (
+                  <ErrorBoundary locale={locale} componentName="SovereignComparison">
+                    <SovereignComparison comparison={comparison} locale={locale} />
+                  </ErrorBoundary>
+                )
+              )}
+            </div>
+
+            {/* Grandose System Compilation Sealing Panel */}
+            <div className="bg-[#09101f] border border-emerald-900/50 rounded-xl p-6 sm:p-8 space-y-6 shadow-xl relative max-w-4xl mx-auto w-full mt-8" id="ratification_side_panel">
+              <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-emerald-500/10 via-emerald-400 to-transparent animate-pulse" />
+              
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-4 border-b border-emerald-950/40">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-lg bg-emerald-500/5 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.1)]">
+                    <Shield className="h-5 w-5 animate-pulse" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-mono uppercase font-bold text-emerald-400 tracking-wider block">
+                      Autonomous Seal Contract
+                    </span>
+                    <h3 className="text-white text-sm font-bold">
+                      {locale === "ar" ? "ختم وتعميد البنية الحاكم للنظام السيادي" : "Authorize Sovereign Architectural Conformance Seal"}
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 bg-[#050810] px-3.5 py-1.5 rounded-lg border border-emerald-950 text-xs font-mono">
+                  <Lock className="h-3 w-3 text-emerald-400" />
+                  <span className="text-gray-400 uppercase tracking-wide">SECURE SHA-2 GUID:</span>
+                  <span className="text-emerald-400 font-bold">{constitution.hash}</span>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-yellow-950/40 bg-yellow-500/5 space-y-2 text-xs leading-relaxed text-yellow-300">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span className="font-bold uppercase tracking-wider text-[11px]">Sovereign Law & Security Execution Directive</span>
+                </div>
+                <p className="text-[11px] text-gray-400">
+                  {locale === "ar" ? "بتعميد الدستور الحالي، تفوض الحارس البرمجي (CAEOS Sentinel) لمنع أي تغيير في بنية الملفات ومجلدات الاستضافة أو البوابات الأمنية تحت طائلة التنبيه الفوري وإبطال تجميع المقترح المحدث." : "By sealing this constitution, you authorize strict automated restrictions preventing multi-agent conflicts, direct database overrides, and unmonitored script injections."}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                {/* 1. Ratifier Signee Form */}
+                <div className="space-y-2 text-start">
+                  <label className="text-[10px] font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                    {locale === "ar" ? "لقب أو توقيع المعماري المسؤول" : "Chief Architect Authorization Signature"}
+                  </label>
+                  <input
+                    id="ratifier_input"
+                    type="text"
+                    value={ratifierName}
+                    onChange={(e) => setRatifierName(e.target.value)}
+                    placeholder={locale === "ar" ? "مثال: م. سليمان بن صقر (رئيس الحوكمة)" : "e.g. Chief Architect David M."}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg p-3 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all font-mono"
+                  />
+                  <span className="text-[9px] text-gray-500 block">
+                    {locale === "ar" ? "💡 يتم ملء خانة التوقيع تلقائياً من خيارات الإعدادات النشطة." : "💡 Syncs of authorization presets are managed inside the system Settings panel."}
+                  </span>
+                </div>
+
+                {/* 2. Glow Action Trigger */}
+                <div>
+                  <button
+                    id="btn_ratify"
+                    onClick={ratifyAndBuildBlueprint}
+                    className="w-full py-3.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-black hover:from-emerald-400 hover:to-teal-400 font-mono text-xs font-bold transition-all shadow-[0_0_25px_rgba(16,185,129,0.35)] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                  >
+                    <Shield className="h-4 w-4" />
+                    <span>{locale === "ar" ? "اعتماد، تعميد الختم وتوليد البنية" : "Seal & Build Conforming System"}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-center pt-2">
+                <button
+                  id="btn_back_to_2"
+                  onClick={() => setCurrentStep(2)}
+                  className="text-gray-500 hover:text-white text-[11px] font-mono underline"
+                >
+                  {locale === "ar" ? "مراجعة مصفوفة القرارات" : "Go Back to Decisions"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {/* STAGE 4: CONVERTED SYSTEM IMMUTABLE BLUEPRINT, STABILITY FORECAST, AND RED TEAM AUDIT */}
+        {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
+        {activeTab === 'compiler' && currentStep === 4 && blueprint && forecast && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" id="stage_four_container">
+            {/* Sovereign Dynamic System Conformance Master Report */}
+            <div className="lg:col-span-12 space-y-6">
+              <SovereignVoiceNarrator 
+                textAr={blueprint.voiceSummaryAr || ""} 
+                textEn={blueprint.voiceSummaryEn || ""} 
+                stageTitle={locale === "ar" ? "تعميد الهيكل المعماري والبرومبت الهندسي" : "Conformed Implementation Blueprint & Compliance Summary"}
+                locale={locale} 
+                settings={settings}
+                updateSettings={updateSettings}
+              />
+              <ErrorBoundary locale={locale} componentName="SovereignFinalReport">
+                <SovereignFinalReport
+                  intent={getCompiledIntent()}
+                  systemType={systemType}
+                  locale={locale}
+                  answers={answers}
+                  questions={questions}
+                  decisions={decisions}
+                  constitution={constitution}
+                  blueprint={blueprint}
+                  forecast={forecast}
+                  comparison={comparison}
+                  ratifierName={ratifierName}
+                />
+              </ErrorBoundary>
+            </div>
+
+            {/* Left Blueprint Area */}
+            <div className="lg:col-span-8 space-y-6">
+              {/* Conformance Metrics Dash */}
+              <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5 relative">
+                <div className="absolute top-4 right-4 bg-emerald-500/15 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] text-emerald-400 font-mono flex items-center gap-1">
+                  <CheckCircle className="h-3 w-3" />
+                  <span>{locale === "ar" ? "معمّد ومصدّق" : "Sealed & Authorized"}</span>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-xs text-emerald-400 font-mono uppercase tracking-widest block">Layer 07: Security Forecast Dashboard</span>
+                  <p className="text-[11px] text-gray-400 font-mono">
+                    SIGNED BY: {ratifierName.toUpperCase()} • CONSTITUTION ID: {constitution?.hash}
+                  </p>
+                </div>
+
+                {/* Circular Metrics Score Blocks */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-3 text-center">
+                  {[
+                    { titleAr: "معدل الحصانة", titleEn: "Health Score", metric: forecast.healthScore, color: "text-emerald-400", bg: "bg-emerald-500/5" },
+                    { titleAr: "مخاطر الثغرات", titleEn: "Security Safety", metric: forecast.securityRisk, color: "text-emerald-400", bg: "bg-emerald-500/5 text-emerald-400" },
+                    { titleAr: "الديون التقنية", titleEn: "Technical Debt", metric: forecast.technicalDebt, color: "text-emerald-400", bg: "bg-emerald-500/5 text-emerald-400" },
+                    { titleAr: "استقرار الكود", titleEn: "Agent Stability", metric: forecast.agentStability, color: "text-emerald-400", bg: "bg-emerald-500/5 text-emerald-400" },
+                    { titleAr: "مؤشر الصيانة", titleEn: "Maintainability", metric: forecast.maintainabilityIndex, color: "text-emerald-400", bg: "bg-emerald-500/5 text-emerald-400" }
+                  ].map((block, bIdx) => {
+                    const pct = block.metric.score;
+                    return (
+                      <div key={bIdx} className={`p-3 rounded-lg border border-emerald-950/40 ${block.bg} space-y-1 fill-none relative group cursor-help`}>
+                        {/* Interactive Tooltip on Hover */}
+                        <div className="absolute bottom-full left-1/2 min-w-[200px] -translate-x-1/2 mb-2 bg-[#050810] border border-emerald-950 p-2.5 rounded text-[10px] text-gray-400 leading-normal hidden group-hover:block z-50 text-start shadow-2xl">
+                          <span className="font-bold text-white block mb-0.5">{locale === "ar" ? block.metric.labelAr : block.metric.labelEn}</span>
+                          {locale === "ar" ? block.metric.detailsAr : block.metric.detailsEn}
+                        </div>
+
+                        <div className="text-[10px] text-gray-500 font-mono uppercase tracking-widest leading-none">
+                          {locale === "ar" ? block.titleAr : block.titleEn}
+                        </div>
+                        <div className={`text-xl font-bold font-mono tracking-tight ${block.color} pt-1`}>
+                          {pct}%
+                        </div>
+                        <span className="text-[9px] text-gray-500 font-mono block">
+                          {locale === "ar" ? block.metric.labelAr : block.metric.labelEn}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Architecture Cost Estimator Widget */}
+                {(loadingCost || costEstimate) && (
+                  <div className="pt-4 border-t border-emerald-950/20">
+                    <div className="flex items-center gap-2 mb-3">
+                      <DollarSign className="h-4 w-4 text-amber-400" />
+                      <span className="text-xs font-mono uppercase font-bold text-amber-400 tracking-widest">
+                        {locale === "ar" ? "تقدير التكلفة الشهرية للبنية التحتية" : "Infrastructure Cost Estimator"}
+                      </span>
+                      {loadingCost && <RefreshCw className="h-3.5 w-3.5 text-amber-400 animate-spin" />}
+                    </div>
+
+                    {loadingCost && (
+                      <div className="grid grid-cols-3 gap-3">
+                        {[1, 2, 3].map(i => (
+                          <div key={i} className="h-28 rounded-lg bg-amber-500/5 border border-amber-950/30 animate-pulse" />
+                        ))}
+                      </div>
+                    )}
+
+                    {!loadingCost && costEstimate?.providers && (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+                          {costEstimate.providers.map((prov: any, pIdx: number) => {
+                            const isRecommended = costEstimate.recommendedMVP?.name === prov.name;
+                            return (
+                              <div key={pIdx} className={`p-4 rounded-lg border space-y-3 relative overflow-hidden ${isRecommended ? "border-amber-500/40 bg-amber-500/5" : "border-emerald-950/40 bg-[#050810]"}`}>
+                                {isRecommended && (
+                                  <span className="absolute top-0 right-0 text-[9px] bg-amber-500 text-black font-bold px-1.5 py-0.5 rounded-bl uppercase tracking-wider">
+                                    {locale === "ar" ? "مُوصى" : "Recommended"}
+                                  </span>
+                                )}
+                                <div className="flex items-center gap-2">
+                                  <Server className={`h-4 w-4 ${isRecommended ? "text-amber-400" : "text-emerald-400"}`} />
+                                  <span className="text-xs font-bold font-mono text-white">{prov.name}</span>
+                                </div>
+                                <div className={`text-2xl font-bold font-mono ${isRecommended ? "text-amber-400" : "text-emerald-300"}`}>
+                                  {prov.monthlyTotal === 0 ? locale === "ar" ? "مجاناً" : "Free" : `$${prov.monthlyTotal}`}
+                                  {prov.monthlyTotal > 0 && <span className="text-[11px] text-gray-500 font-normal">/شهر</span>}
+                                </div>
+                                <div className="space-y-1">
+                                  {(prov.breakdown || []).map((item: any, iIdx: number) => (
+                                    <div key={iIdx} className="flex justify-between text-[10px] font-mono">
+                                      <span className="text-gray-400 truncate">{item.service}</span>
+                                      <span className="text-gray-300 shrink-0 ml-2">{item.cost === 0 ? locale === "ar" ? "مجاني" : "Free" : `$${item.cost}`}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                                {(prov.pros || []).slice(0, 1).map((pro: string, proIdx: number) => (
+                                  <div key={proIdx} className="text-[10px] text-emerald-400/70 font-mono">✓ {pro}</div>
+                                ))}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {costEstimate.recommendedMVP && (
+                          <div className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20 text-[11px] text-amber-300 font-mono">
+                            <span className="font-bold">💡 {locale === "ar" ? "التوصية:" : "Recommendation:"}</span>{" "}
+                            {locale === "ar" ? costEstimate.recommendedMVP.reasonAr : costEstimate.recommendedMVP.reasonEn}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Warnings warnings alert box */}
+                <div className="p-4 rounded-xl border border-yellow-950/40 bg-yellow-500/5 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 text-yellow-400 font-bold uppercase tracking-wider text-[11px]">
+                    <AlertTriangle className="h-4 w-4" />
+                    <span>Sovereign Blueprint Constraints Indicators</span>
+                  </div>
+                  <div className="space-y-1 pl-1 text-[11px] text-gray-400 leading-relaxed font-mono">
+                    {(locale === "ar" ? forecast.warningAr : forecast.warningEn).map((warn, wIdx) => (
+                      <div key={wIdx} className="flex items-start gap-1">
+                        <span className="text-yellow-400">•</span>
+                        <span>{warn}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Dynamic Sovereign Conformance Auditor Dashboard */}
+              <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6">
+                <ErrorBoundary locale={locale} componentName="SovereignAuditor">
+                  <SovereignAuditor 
+                    constitution={constitution} 
+                    blueprint={blueprint} 
+                    locale={locale} 
+                  />
+                </ErrorBoundary>
+              </div>
+
+              {/* Conformed system architectures file structure */}
+              <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <span className="text-xs text-emerald-400 font-mono uppercase tracking-widest block">Layer 06: Technical Assembly Blueprint</span>
+                    <h3 className="text-xl font-bold text-white">
+                      {locale === "ar" ? "هندسية الملفات وتدفق المكونات المصادقة" : "Strict Folder Architecture & Conformed Source Code"}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    {/* ZIP Export */}
+                    <button
+                      onClick={exportProjectZip}
+                      disabled={exportingZip || !blueprint || !constitution}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-400/50 text-emerald-400 hover:text-emerald-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {exportingZip ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <PackageOpen className="h-3.5 w-3.5" />}
+                      <span>{locale === "ar" ? "تصدير ZIP" : "Export ZIP"}</span>
+                    </button>
+                    {/* PDF Export */}
+                    <button
+                      onClick={exportProjectPdf}
+                      disabled={exportingPdf || !blueprint || !constitution}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 hover:border-red-400/50 text-red-400 hover:text-red-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {exportingPdf ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
+                      <span>{locale === "ar" ? "تصدير PDF" : "Export PDF"}</span>
+                    </button>
+                    {/* GitHub Export */}
+                    <button
+                      onClick={() => { setShowGithubModal(true); setGithubStatus(null); setGithubRepoUrl(""); }}
+                      disabled={!blueprint || !constitution}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 hover:border-purple-400/50 text-purple-400 hover:text-purple-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>GitHub</span>
+                    </button>
+
+                    {/* Code Generator Button */}
+                    <button
+                      id="btn_generate_code"
+                      onClick={generateCode}
+                      disabled={loadingCodegen || !blueprint || !constitution}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 hover:border-cyan-400/50 text-cyan-400 hover:text-cyan-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {loadingCodegen ? (
+                        <><RefreshCw className="h-3.5 w-3.5 animate-spin" /><span>{locale === "ar" ? "جارٍ التوليد..." : "Generating..."}</span></>
+                      ) : (
+                        <><Zap className="h-3.5 w-3.5" /><span>{locale === "ar" ? "⚡ توليد الكود" : "⚡ Generate Code"}</span></>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* ── Code Generator Modal ── */}
+                {showCodegenModal && codegenResult && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+                    <div className="bg-[#070d1c] border border-cyan-500/30 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl">
+                      <div className="flex items-center justify-between p-5 border-b border-cyan-950/40">
+                        <div className="flex items-center gap-2">
+                          <Zap className="h-4 w-4 text-cyan-400" />
+                          <span className="text-sm font-bold text-white font-mono">
+                            {locale === "ar" ? "مولّد الكود الدستوري — نتائج التوليد" : "Constitutional Code Generator — Results"}
+                          </span>
+                          {codegenResult.isBackupMode && (
+                            <span className="text-[9px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-mono uppercase">Fallback</span>
+                          )}
+                        </div>
+                        <button onClick={() => setShowCodegenModal(false)} className="text-gray-500 hover:text-white cursor-pointer">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                        {(codegenResult.summaryAr || codegenResult.summaryEn) && (
+                          <div className="p-3 rounded-lg bg-cyan-500/5 border border-cyan-500/20 text-[11px] text-cyan-300 font-mono">
+                            {locale === "ar" ? codegenResult.summaryAr : codegenResult.summaryEn}
+                          </div>
+                        )}
+
+                        {(codegenResult.files || []).map((file: any, fIdx: number) => (
+                          <div key={fIdx} className="border border-cyan-950/40 rounded-lg overflow-hidden bg-gray-900/40">
+                            <div className="flex items-center justify-between px-4 py-2.5 bg-[#050810] border-b border-cyan-950/30">
+                              <div className="flex items-center gap-2">
+                                <Code className="h-3.5 w-3.5 text-cyan-400" />
+                                <span className="text-xs font-bold font-mono text-cyan-400">{file.path}</span>
+                                <span className="text-[9px] bg-cyan-500/10 text-cyan-500 px-1.5 py-0.5 rounded font-mono uppercase">{file.language || "ts"}</span>
+                                {file.constitutionalCompliance && (
+                                  <span className="text-[9px] bg-emerald-500/10 text-emerald-400 px-1.5 py-0.5 rounded font-mono">
+                                    {file.constitutionalCompliance}% compliant
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(file.code || "");
+                                  setCopiedCodegenIndex(fIdx);
+                                  setTimeout(() => setCopiedCodegenIndex(null), 2000);
+                                }}
+                                className="text-[10px] font-mono text-black bg-cyan-400 hover:bg-cyan-300 px-2 py-0.5 rounded transition-all font-bold cursor-pointer"
+                              >
+                                {copiedCodegenIndex === fIdx ? "✓ Copied!" : "Copy"}
+                              </button>
+                            </div>
+                            <p className="px-4 py-2 text-[10px] text-gray-400 font-sans border-b border-cyan-950/20">
+                              {locale === "ar" ? file.descriptionAr : file.descriptionEn}
+                            </p>
+                            <pre className="p-4 text-[10px] font-mono text-cyan-300 overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
+                              <code>{file.code}</code>
+                            </pre>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="p-4 border-t border-cyan-950/40 flex justify-end gap-2">
+                        <button
+                          onClick={generateCode}
+                          disabled={loadingCodegen}
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-mono font-bold hover:bg-cyan-500/20 transition-all cursor-pointer disabled:opacity-40"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${loadingCodegen ? "animate-spin" : ""}`} />
+                          {locale === "ar" ? "إعادة التوليد" : "Regenerate"}
+                        </button>
+                        <button onClick={() => setShowCodegenModal(false)} className="px-4 py-2 rounded-lg text-xs font-mono text-gray-400 hover:text-white transition-all cursor-pointer">
+                          {locale === "ar" ? "إغلاق" : "Close"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── GitHub Modal ── */}
+                {showGithubModal && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+                    <div className="bg-[#070d1c] border border-purple-500/30 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2">
+                          <Share2 className="h-4 w-4 text-purple-400" />
+                          <span className="text-sm font-bold text-white font-mono">
+                            {locale === "ar" ? "رفع المشروع على GitHub" : "Push Project to GitHub"}
+                          </span>
+                        </div>
+                        <button onClick={() => setShowGithubModal(false)} className="text-gray-500 hover:text-white cursor-pointer">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      {githubStatus !== "success" ? (
+                        <div className="space-y-3">
+                          <div>
+                            <label className="text-[10px] text-gray-400 font-mono block mb-1">
+                              {locale === "ar" ? "GitHub Personal Access Token (PAT)" : "GitHub Personal Access Token (PAT)"}
+                            </label>
+                            <input
+                              type="password"
+                              value={githubToken}
+                              onChange={e => setGithubToken(e.target.value)}
+                              placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                              className="w-full bg-[#0b1225] border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-gray-300 focus:outline-none focus:border-purple-500/50"
+                            />
+                            <p className="text-[9px] text-gray-600 mt-1">
+                              {locale === "ar" ? "مطلوب صلاحية repo. يُحفظ محلياً فقط." : "Requires repo scope. Saved locally only."}
+                            </p>
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-gray-400 font-mono block mb-1">
+                              {locale === "ar" ? "اسم الـ Repository" : "Repository Name"}
+                            </label>
+                            <input
+                              type="text"
+                              value={githubRepoName}
+                              onChange={e => setGithubRepoName(e.target.value)}
+                              placeholder={`${(projectName || "caeos-project").replace(/\s+/g, "-").toLowerCase()}`}
+                              className="w-full bg-[#0b1225] border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-gray-300 focus:outline-none focus:border-purple-500/50"
+                            />
+                          </div>
+                          {githubStatus === "error" && (
+                            <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-2">
+                              {locale === "ar" ? "فشل الإنشاء — تحقق من الـ Token والاتصال" : "Failed — check your token and internet connection"}
+                            </div>
+                          )}
+                          <button
+                            onClick={createGithubRepo}
+                            disabled={!githubToken.trim() || !githubRepoName.trim() || githubStatus === "loading"}
+                            className="w-full py-2.5 rounded-lg bg-purple-500 hover:bg-purple-400 text-black font-bold text-xs font-mono transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
+                          >
+                            {githubStatus === "loading" ? (
+                              <><RefreshCw className="h-3.5 w-3.5 animate-spin" /><span>{locale === "ar" ? "جاري الرفع..." : "Pushing..."}</span></>
+                            ) : (
+                              <><Share2 className="h-3.5 w-3.5" /><span>{locale === "ar" ? "إنشاء Repository وإضافة الملفات" : "Create Repo & Push Files"}</span></>
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-3 text-center">
+                          <div className="text-4xl">✅</div>
+                          <p className="text-sm font-bold text-white">
+                            {locale === "ar" ? "تم الرفع بنجاح!" : "Successfully pushed!"}
+                          </p>
+                          <a
+                            href={githubRepoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-center gap-1.5 w-full py-2 rounded-lg bg-purple-500/15 border border-purple-500/40 text-purple-300 text-xs font-mono hover:bg-purple-500/25 transition-all"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span>{githubRepoUrl}</span>
+                          </a>
+                          <button onClick={() => setShowGithubModal(false)} className="text-xs text-gray-500 hover:text-gray-300 cursor-pointer">
+                            {locale === "ar" ? "إغلاق" : "Close"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Sub bento grids */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                  {/* Folders and files directories index */}
+                  <div className="md:col-span-4 p-4 rounded-xl border border-emerald-950/40 bg-[#050810] space-y-3 font-mono text-xs">
+                    <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest block">Strict Directories Structure</span>
+                    <div className="space-y-2 pt-1">
+                      {blueprint.folders.map((folder, fIdx) => (
+                        <div key={fIdx} className="flex items-center gap-2 text-gray-300">
+                          <span className="text-emerald-500 animate-pulse">📁</span>
+                          <span>{folder}</span>
+                        </div>
+                      ))}
+                    </div>
+                    
+                    <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest block pt-3 border-t border-emerald-950/20">Bootstrapped Core Files</span>
+                    <div className="space-y-2">
+                      {blueprint.files.map((file, fileIdx) => (
+                        <div key={fileIdx} className="flex items-center gap-2 text-gray-300 text-[11px]">
+                          <span className="text-emerald-400">📄</span>
+                          <span className="font-semibold text-emerald-400 truncate">{file.path}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Flow chart diagram ASCII drawing representation */}
+                  <div className="md:col-span-8 p-4 rounded-xl border border-emerald-950/40 bg-[#050810] space-y-2 font-mono">
+                    <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-widest block">ASCII Flow Interface Diagram</span>
+                    <pre className="text-[9px] bg-black/90 p-3 rounded-lg border border-emerald-950 border-dashed overflow-x-auto text-emerald-400 leading-normal leading-relaxed">
+                      {blueprint.architectureDiagramAscii}
+                    </pre>
+                    <p className="text-[11px] text-gray-400 leading-relaxed pt-1 font-sans">
+                      {locale === "ar" ? blueprint.architectureExplanationAr : blueprint.architectureExplanationEn}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Interactive Topology Graph Visualizer */}
+                <div className="pt-6 border-t border-emerald-950/20">
+                  <ErrorBoundary locale={locale} componentName="ArchitectureGraph">
+                    <ArchitectureGraph blueprint={blueprint} locale={locale} />
+                  </ErrorBoundary>
+                </div>
+
+                {/* Sovereign Agent Guide for Physical Realization */}
+                <div className="pt-6 border-t border-emerald-950/20">
+                  <SovereignAgentGuide locale={locale} />
+                </div>
+
+                {/* Core source code templates displaying */}
+                <div className="space-y-4 pt-3 border-t border-emerald-950/20">
+                  <span className="text-xs font-mono uppercase text-emerald-400 font-bold block">
+                    {locale === "ar" ? "مخطط البناء الشامل والبرومبت الهندسي الفائق" : "Sovereign Structural Blueprint & Comprehensive Prompt Engine"}
+                  </span>
+                  {blueprint.files.map((file, fileIdx) => (
+                    <div key={fileIdx} className="space-y-3 border border-emerald-950/40 rounded-lg overflow-hidden bg-gray-900/40 p-4">
+                      <div className="flex items-center justify-between border-b border-emerald-950/20 pb-2">
+                        <span className="text-xs font-mono text-emerald-400 tracking-tight font-bold ml-1">{file.path}</span>
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(file.snippet);
+                              setCopiedFileIndex(fileIdx);
+                              setTimeout(() => setCopiedFileIndex(null), 2000);
+                            }}
+                            className="text-[10px] font-mono text-black bg-emerald-400 hover:bg-emerald-300 px-2 py-0.5 rounded transition-all font-bold cursor-pointer"
+                          >
+                            {copiedFileIndex === fileIdx 
+                              ? (locale === "ar" ? "✓ تم النسخ!" : "✓ Copied!") 
+                              : (locale === "ar" ? "🗐 نسخ المخطط" : "🗐 Copy Document")
+                            }
+                          </button>
+                          <span className="text-[10px] font-mono text-gray-500">CONSTITUTION INTEGRITY PASSED</span>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-gray-400 font-sans ml-1">
+                        {locale === "ar" ? file.purposeAr : file.purposeEn}
+                      </p>
+                      <pre className="text-[10px] font-mono bg-[#03050a] p-4 rounded-lg overflow-x-auto text-emerald-300 leading-relaxed border border-emerald-950 whitespace-pre-wrap">
+                        <code>{file.snippet}</code>
+                      </pre>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Audit / Red Team Interactive Chat Panel */}
+            <div className="lg:col-span-4 bg-[#09101f] border border-emerald-950/40 rounded-xl p-5 space-y-5 shadow-lg relative" id="red_team_audit_panel">
+              <div className="absolute top-4 right-4 flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-red-500 animate-ping"></span>
+                <span className="text-[10px] text-red-400 font-mono uppercase tracking-widest leading-none">Audit active</span>
+              </div>
+
+              <div className="flex items-center gap-2 pb-2 border-b border-emerald-950/30">
+                <Terminal className="h-4 w-4 text-emerald-400" />
+                <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
+                  {locale === "ar" ? "وحدة الرقابة ودرء التخريب" : "Red Team Audit Authority"}
+                </span>
+              </div>
+
+              <div className="p-3 bg-red-950/15 border border-red-950/30 rounded-lg text-[10px] text-gray-400 leading-relaxed space-y-1 font-sans">
+                <span className="font-bold text-red-400 block tracking-wide">CAEOS Security Sandbox Controls</span>
+                <p>
+                  {locale === "ar" ? "اختبر معايير الأمان! اسأل عن عزل المفاتيح، الاتصال المباشر بقاعدة البيانات، تفادي البوابات أو حقن الأكواد وافحص الامتثال لدستور المعمارية الموقّع." : "Simulate security exploits or layout drifts. Ask about direct queries in view, bypass rate control or custom logic placements to verify dynamic compliance scores."}
+                </p>
+              </div>
+
+              {/* Chat log wrapper */}
+              <div className="h-[280px] overflow-y-auto border border-emerald-950/60 bg-[#050810]/95 rounded-lg p-3 space-y-3 font-mono text-[10px] leading-relaxed scrollbar-thin">
+                {chatLog.map((chat, cIdx) => (
+                  <div
+                    key={cIdx}
+                    className={`p-2.5 rounded-lg space-y-1 ${
+                      chat.sender === 'authority'
+                        ? 'bg-emerald-950/10 border border-emerald-500/20 text-emerald-300'
+                        : 'bg-gray-900 border border-gray-850 text-gray-300 text-end'
+                    }`}
+                  >
+                    <div className="flex justify-between text-[8px] text-gray-500 pb-1 border-b border-emerald-950/10">
+                      <span className="font-bold">{chat.sender === 'authority' ? "🚨 AUDIT PROTOCOL" : "👨‍💻 PROPOSAL"}</span>
+                      <span>{chat.time}</span>
+                    </div>
+                    <p className="whitespace-pre-line text-[11px] leading-relaxed">{chat.text}</p>
+                  </div>
+                ))}
+                {auditing && (
+                  <div className="text-emerald-400 animate-pulse text-xs pl-2">
+                    {locale === "ar" ? "⚿ جاري مراجعة المقترح وتتبع بنود الدستور..." : "⚿ Analyzing conformance and logic boundaries..."}
+                  </div>
+                )}
+              </div>
+
+              {/* Chat Input form */}
+              <div className="flex gap-2">
+                <input
+                  id="chat_input_text"
+                  type="text"
+                  value={chatMessage}
+                  onChange={(e) => setChatMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') sendAuditMessage();
+                  }}
+                  placeholder={locale === "ar" ? "مثال: أريد إلغاء SafetyGuard لتسريع عملية الاستدعاء الفوري..." : "e.g. Can we bypass boundary checks for custom route updates?"}
+                  className="flex-1 bg-[#050810] border border-emerald-950/80 focus:border-red-900/50 rounded-lg p-2.5 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none font-mono"
+                />
+                <button
+                  id="btn_send_audit"
+                  onClick={sendAuditMessage}
+                  disabled={auditing}
+                  className="px-4 rounded bg-emerald-500 text-black font-semibold text-xs font-mono hover:bg-emerald-400 transition-all cursor-pointer active:scale-95 text-center shrink-0 flex items-center justify-center"
+                >
+                  {locale === "ar" ? "فحص" : "Test"}
+                </button>
+              </div>
+
+              {/* Back button to re-generate from step 0 */}
+              <div className="pt-3 border-t border-emerald-900/20 text-center">
+                <button
+                  id="btn_restart_system"
+                  onClick={clearAllGoBack}
+                  className="px-4 py-2 rounded border border-emerald-950 hover:bg-emerald-950/20 text-emerald-400 hover:text-white transition-all font-mono text-xs cursor-pointer"
+                >
+                  {locale === "ar" ? "💡 إدارة مشروع معماري جديد" : "💡 Start New Arch Pipeline"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* ─── CONSTITUTION VERSION HISTORY MODAL ─── */}
+      {showVersionHistory && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(2,4,10,0.92)" }}>
+          <div className="w-full max-w-4xl bg-[#07101f] border border-emerald-900/50 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-emerald-950/40 bg-[#04080f]">
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                  <History className="h-4 w-4 text-emerald-400" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono uppercase text-emerald-400 tracking-widest block">Constitution Versioning System</span>
+                  <h2 className="text-sm font-bold text-white">
+                    {locale === "ar" ? "سجل إصدارات الدستور الهندسي" : "Constitutional Version History"}
+                  </h2>
+                </div>
+              </div>
+              <button onClick={() => { setShowVersionHistory(false); setCompareVersionA(null); setCompareVersionB(null); }} className="text-gray-500 hover:text-white p-1 rounded transition-colors">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 p-6 space-y-6">
+              {loadingVersions ? (
+                <div className="flex flex-col items-center justify-center py-16 space-y-3">
+                  <RefreshCw className="h-6 w-6 text-emerald-400 animate-spin" />
+                  <p className="text-xs text-gray-400 font-mono">{locale === "ar" ? "جاري تحميل السجل..." : "Loading version history..."}</p>
+                </div>
+              ) : constitutionVersions.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 space-y-3 text-center">
+                  <GitBranch className="h-8 w-8 text-gray-600" />
+                  <p className="text-sm font-bold text-gray-400 font-mono">{locale === "ar" ? "لا توجد إصدارات محفوظة بعد" : "No versions saved yet"}</p>
+                  <p className="text-xs text-gray-600 max-w-sm">{locale === "ar" ? "سيتم حفظ إصدار تلقائياً عند اعتماد الدستور في المرحلة الثالثة." : "A version is saved automatically when you ratify the constitution."}</p>
+                </div>
+              ) : (
+                <>
+                  {/* Version List */}
+                  <div>
+                    <h3 className="text-[10px] font-mono uppercase text-emerald-400 tracking-widest mb-3">
+                      {locale === "ar" ? `${constitutionVersions.length} إصدار محفوظ` : `${constitutionVersions.length} saved version(s)`}
+                    </h3>
+                    <div className="space-y-2">
+                      {constitutionVersions.map((v) => {
+                        const isA = compareVersionA?.id === v.id;
+                        const isB = compareVersionB?.id === v.id;
+                        return (
+                          <div key={v.id} className={`flex items-center justify-between p-3 rounded-lg border transition-all ${isA ? "border-emerald-500/50 bg-emerald-500/5" : isB ? "border-blue-500/50 bg-blue-500/5" : "border-emerald-950/40 bg-[#050810]"}`}>
+                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                              <div className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold font-mono shrink-0 ${isA ? "bg-emerald-500 text-black" : isB ? "bg-blue-500 text-black" : "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"}`}>
+                                v{v.version_number}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-mono text-emerald-400 font-bold">
+                                    {v.hash?.slice(0, 16)}…
+                                  </span>
+                                  {v.ratifier && <span className="text-[9px] text-gray-500 font-mono">· {v.ratifier}</span>}
+                                </div>
+                                <div className="text-[9px] text-gray-500 font-mono">
+                                  {new Date(v.created_at).toLocaleString(locale === "ar" ? "ar-EG" : "en-US")}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                onClick={() => setCompareVersionA(isA ? null : v)}
+                                className={`text-[9px] font-mono px-2 py-1 rounded border transition-all ${isA ? "bg-emerald-500 border-emerald-500 text-black" : "border-emerald-950/40 text-gray-400 hover:border-emerald-700/50 hover:text-emerald-400"}`}
+                              >
+                                {locale === "ar" ? (isA ? "✓ أ" : "اختر أ") : (isA ? "✓ A" : "Select A")}
+                              </button>
+                              <button
+                                onClick={() => setCompareVersionB(isB ? null : v)}
+                                className={`text-[9px] font-mono px-2 py-1 rounded border transition-all ${isB ? "bg-blue-500 border-blue-500 text-black" : "border-emerald-950/40 text-gray-400 hover:border-blue-700/50 hover:text-blue-400"}`}
+                              >
+                                {locale === "ar" ? (isB ? "✓ ب" : "اختر ب") : (isB ? "✓ B" : "Select B")}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  if (v.laws) setConstitution({ ...constitution!, laws: typeof v.laws === "string" ? JSON.parse(v.laws) : v.laws, hash: v.hash });
+                                  setShowVersionHistory(false);
+                                }}
+                                className="text-[9px] font-mono px-2 py-1 rounded border border-emerald-950/40 text-gray-400 hover:border-emerald-700/50 hover:text-white transition-all"
+                                title={locale === "ar" ? "استعادة هذا الإصدار" : "Restore this version"}
+                              >
+                                {locale === "ar" ? "استعادة" : "Restore"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Diff View */}
+                  {compareVersionA && compareVersionB && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-4">
+                        <GitBranch className="h-4 w-4 text-emerald-400" />
+                        <h3 className="text-xs font-mono uppercase text-emerald-400 tracking-widest">
+                          {locale === "ar" ? "مقارنة القوانين — التغييرات بين الإصدارين" : "Law Diff — Changes Between Versions"}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-4 mb-3 text-[9px] font-mono">
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> {locale === "ar" ? "إصدار أ" : "Version A"} (v{compareVersionA.version_number})</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500 inline-block" /> {locale === "ar" ? "إصدار ب" : "Version B"} (v{compareVersionB.version_number})</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500 inline-block" /> {locale === "ar" ? "متغيّر" : "Changed"}</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> {locale === "ar" ? "محذوف" : "Removed"}</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> {locale === "ar" ? "جديد" : "Added"}</span>
+                      </div>
+                      <div className="space-y-3">
+                        {computeLawDiff(
+                          typeof compareVersionA.laws === "string" ? JSON.parse(compareVersionA.laws) : (compareVersionA.laws || []),
+                          typeof compareVersionB.laws === "string" ? JSON.parse(compareVersionB.laws) : (compareVersionB.laws || [])
+                        ).map(({ la, lb, changed, added, removed, idx }) => (
+                          <div key={idx} className={`rounded-lg border p-3 space-y-2 ${changed ? "border-yellow-900/50 bg-yellow-500/5" : added ? "border-green-900/50 bg-green-500/5" : removed ? "border-red-900/50 bg-red-500/5" : "border-emerald-950/30 bg-[#050810]"}`}>
+                            <div className="flex items-center gap-2">
+                              <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${changed ? "bg-yellow-500/20 text-yellow-400" : added ? "bg-green-500/20 text-green-400" : removed ? "bg-red-500/20 text-red-400" : "bg-emerald-500/10 text-emerald-400"}`}>
+                                {changed ? (locale === "ar" ? "متغيّر" : "CHANGED") : added ? (locale === "ar" ? "جديد" : "ADDED") : removed ? (locale === "ar" ? "محذوف" : "REMOVED") : (locale === "ar" ? "مطابق" : "SAME")}
+                              </span>
+                              <span className="text-[10px] font-mono text-gray-300">
+                                {locale === "ar" ? (la?.titleAr || lb?.titleAr) : (la?.titleEn || lb?.titleEn)}
+                              </span>
+                            </div>
+                            {changed && (
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="text-[9px] font-mono text-red-300 bg-red-950/20 p-2 rounded border border-red-900/20">
+                                  <div className="text-[8px] text-red-500 mb-1">v{compareVersionA.version_number}</div>
+                                  {locale === "ar" ? la?.descriptionAr : la?.descriptionEn}
+                                </div>
+                                <div className="text-[9px] font-mono text-green-300 bg-green-950/20 p-2 rounded border border-green-900/20">
+                                  <div className="text-[8px] text-green-500 mb-1">v{compareVersionB.version_number}</div>
+                                  {locale === "ar" ? lb?.descriptionAr : lb?.descriptionEn}
+                                </div>
+                              </div>
+                            )}
+                            {!changed && (la || lb) && (
+                              <p className="text-[9px] font-mono text-gray-500 px-1">
+                                {locale === "ar" ? (la?.descriptionAr || lb?.descriptionAr) : (la?.descriptionEn || lb?.descriptionEn)}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {compareVersionA && !compareVersionB && (
+                    <div className="text-center py-6 border border-dashed border-emerald-950/30 rounded-lg">
+                      <p className="text-xs text-gray-500 font-mono">{locale === "ar" ? "اختر إصدار ب للمقارنة" : "Select Version B to compare"}</p>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FOOTER METADATA BAR */}
+      <footer className="border-t border-emerald-950/40 py-6 text-center text-xs text-gray-500 font-mono mt-12 bg-[#04060b]">
+        <div className="max-w-7xl mx-auto px-4 space-y-2">
+          <p>© 2026 Sovereign Architect (CAEOS v1.0). All Rights Sealed & Immutable.</p>
+          <p className="text-[10px] text-emerald-600/60 font-medium">Empowered by Constitutional Engineering Intelligence Pipeline.</p>
+        </div>
+      </footer>
+    </div>
+  );
 }
