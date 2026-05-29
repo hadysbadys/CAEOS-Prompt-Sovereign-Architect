@@ -33,7 +33,12 @@ import {
   Share2,
   Github,
   ExternalLink,
-  X
+  X,
+  Sun,
+  Moon,
+  DollarSign,
+  Zap,
+  Server
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -134,6 +139,19 @@ export default function App() {
   const [githubStatus, setGithubStatus] = useState<null | "loading" | "success" | "error">(null);
   const [githubRepoUrl, setGithubRepoUrl] = useState<string>("");
 
+  // Dark/Light Mode
+  const [darkMode, setDarkMode] = useState<boolean>(() => localStorage.getItem("caeos_dark_mode") !== "false");
+
+  // Code Generator
+  const [codegenResult, setCodegenResult] = useState<any>(null);
+  const [showCodegenModal, setShowCodegenModal] = useState<boolean>(false);
+  const [loadingCodegen, setLoadingCodegen] = useState<boolean>(false);
+  const [copiedCodegenIndex, setCopiedCodegenIndex] = useState<number | null>(null);
+
+  // Cost Estimator
+  const [costEstimate, setCostEstimate] = useState<any>(null);
+  const [loadingCost, setLoadingCost] = useState<boolean>(false);
+
   // Red Team audit chat states
   const [chatMessage, setChatMessage] = useState<string>("");
   const [chatLog, setChatLog] = useState<Array<{ sender: 'user' | 'authority'; text: string; time: string }>>([
@@ -144,6 +162,11 @@ export default function App() {
     }
   ]);
   const [auditing, setAuditing] = useState<boolean>(false);
+
+  // Dark mode persistence effect
+  useEffect(() => {
+    localStorage.setItem("caeos_dark_mode", String(darkMode));
+  }, [darkMode]);
 
   // Helper to dynamically sense backup activation in the engine
   const checkBackupStatus = (data: any) => {
@@ -433,37 +456,50 @@ export default function App() {
   const streamAICall = async (
     endpoint: string,
     body: any,
-    onToken: (accumulated: string) => void
+    onToken: (accumulated: string) => void,
+    maxRetries: number = 3
   ): Promise<any> => {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
-      body: JSON.stringify(body)
-    });
-    if (!res.body) return res.json();
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let fullText = "";
-    let buf = "";
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() || "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          const d = line.slice(6).trim();
-          if (d === "[DONE]") return clientJsonParse(fullText);
-          try {
-            const { token } = JSON.parse(d);
-            if (token) { fullText += token; onToken(fullText); }
-          } catch {}
+    let lastError: any;
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+          body: JSON.stringify(body)
+        });
+        if (!res.body) return res.json();
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let fullText = "";
+        let buf = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const d = line.slice(6).trim();
+            if (d === "[DONE]") return clientJsonParse(fullText);
+            try {
+              const { token } = JSON.parse(d);
+              if (token) { fullText += token; onToken(fullText); }
+            } catch {}
+          }
+        }
+        return clientJsonParse(fullText);
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxRetries - 1) {
+          const delay = 1000 * Math.pow(2, attempt);
+          console.warn(`[CAEOS] streamAICall attempt ${attempt + 1} failed — retrying in ${delay}ms`, err);
+          await new Promise(r => setTimeout(r, delay));
         }
       }
-    } catch {}
-    return clientJsonParse(fullText);
+    }
+    console.error(`[CAEOS] streamAICall exhausted ${maxRetries} retries:`, lastError);
+    throw lastError;
   };
 
   // Pipeline execution triggers
@@ -605,6 +641,9 @@ export default function App() {
       checkBackupStatus(fData);
       setForecast(fData);
 
+      // Auto-trigger cost estimator (non-blocking, fire-and-forget)
+      fetchCostEstimate(bData).catch(() => {});
+
       // Save conformed system into local projects history registry + PostgreSQL
       const projName = projectName || (locale === "ar" ? "نظام مجمع سيادي" : "Sovereign Conformed System");
       const newProj: any = {
@@ -660,6 +699,55 @@ export default function App() {
     } finally {
       setStreamingText("");
       setLoading(false);
+    }
+  };
+
+  const generateCode = async () => {
+    if (!blueprint || !constitution) return;
+    setLoadingCodegen(true);
+    setCodegenResult(null);
+    try {
+      const res = await fetch("/api/ai/codegen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          blueprint,
+          constitution,
+          decisions,
+          intent: getCompiledIntent()
+        })
+      });
+      const data = await res.json();
+      checkBackupStatus(data);
+      setCodegenResult(data);
+      setShowCodegenModal(true);
+    } catch (e) {
+      console.error("Code gen error:", e);
+    } finally {
+      setLoadingCodegen(false);
+    }
+  };
+
+  const fetchCostEstimate = async (bData?: any) => {
+    setLoadingCost(true);
+    try {
+      const res = await fetch("/api/ai/cost-estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          blueprint: bData || blueprint,
+          decisions,
+          systemType,
+          intent: getCompiledIntent()
+        })
+      });
+      const data = await res.json();
+      checkBackupStatus(data);
+      setCostEstimate(data);
+    } catch (e) {
+      console.error("Cost estimate error:", e);
+    } finally {
+      setLoadingCost(false);
     }
   };
 
@@ -721,7 +809,12 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070b13] text-gray-200 antialiased font-sans relative selection:bg-emerald-500/30 selection:text-white" id="main_root_container" dir={locale === "ar" ? "rtl" : "ltr"}>
+    <div
+      className="min-h-screen bg-[#070b13] text-gray-200 antialiased font-sans relative selection:bg-emerald-500/30 selection:text-white"
+      id="main_root_container"
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      style={!darkMode ? { filter: "invert(0.92) hue-rotate(180deg) saturate(0.85) brightness(1.08)" } : {}}
+    >
       {/* Dynamic Background subtle grid / elements */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.05),transparent_40%)] pointer-events-none" />
       <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.005)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.005)_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
@@ -764,6 +857,17 @@ export default function App() {
                   </>
                 )}
               </div>
+
+              {/* Dark/Light Mode Toggle */}
+              <button
+                id="btn_dark_mode_toggle"
+                onClick={() => setDarkMode(d => !d)}
+                title={darkMode ? (locale === "ar" ? "تفعيل الوضع الفاتح" : "Switch to Light Mode") : (locale === "ar" ? "تفعيل الوضع الداكن" : "Switch to Dark Mode")}
+                className="bg-[#0b1222] hover:bg-emerald-950/30 border border-emerald-900/40 text-xs text-emerald-400 font-mono px-2.5 py-1.5 rounded-md transition-all active:scale-95 flex items-center gap-1.5"
+              >
+                {darkMode ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+                <span className="hidden sm:inline">{darkMode ? (locale === "ar" ? "ليلي" : "Dark") : (locale === "ar" ? "نهاري" : "Light")}</span>
+              </button>
 
               {/* Language toggle button */}
               <button
@@ -2217,6 +2321,71 @@ export default function App() {
                   })}
                 </div>
 
+                {/* Architecture Cost Estimator Widget */}
+                {(loadingCost || costEstimate) && (
+                  <div className="pt-4 border-t border-emerald-950/20">
+                    <div className="flex items-center gap-2 mb-3">
+                      <DollarSign className="h-4 w-4 text-amber-400" />
+                      <span className="text-xs font-mono uppercase font-bold text-amber-400 tracking-widest">
+                        {locale === "ar" ? "تقدير التكلفة الشهرية للبنية التحتية" : "Infrastructure Cost Estimator"}
+                      </span>
+                      {loadingCost && <RefreshCw className="h-3.5 w-3.5 text-amber-400 animate-spin" />}
+                    </div>
+
+                    {loadingCost && (
+                      <div className="grid grid-cols-3 gap-3">
+                        {[1, 2, 3].map(i => (
+                          <div key={i} className="h-28 rounded-lg bg-amber-500/5 border border-amber-950/30 animate-pulse" />
+                        ))}
+                      </div>
+                    )}
+
+                    {!loadingCost && costEstimate?.providers && (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+                          {costEstimate.providers.map((prov: any, pIdx: number) => {
+                            const isRecommended = costEstimate.recommendedMVP?.name === prov.name;
+                            return (
+                              <div key={pIdx} className={`p-4 rounded-lg border space-y-3 relative overflow-hidden ${isRecommended ? "border-amber-500/40 bg-amber-500/5" : "border-emerald-950/40 bg-[#050810]"}`}>
+                                {isRecommended && (
+                                  <span className="absolute top-0 right-0 text-[9px] bg-amber-500 text-black font-bold px-1.5 py-0.5 rounded-bl uppercase tracking-wider">
+                                    {locale === "ar" ? "مُوصى" : "Recommended"}
+                                  </span>
+                                )}
+                                <div className="flex items-center gap-2">
+                                  <Server className={`h-4 w-4 ${isRecommended ? "text-amber-400" : "text-emerald-400"}`} />
+                                  <span className="text-xs font-bold font-mono text-white">{prov.name}</span>
+                                </div>
+                                <div className={`text-2xl font-bold font-mono ${isRecommended ? "text-amber-400" : "text-emerald-300"}`}>
+                                  {prov.monthlyTotal === 0 ? locale === "ar" ? "مجاناً" : "Free" : `$${prov.monthlyTotal}`}
+                                  {prov.monthlyTotal > 0 && <span className="text-[11px] text-gray-500 font-normal">/شهر</span>}
+                                </div>
+                                <div className="space-y-1">
+                                  {(prov.breakdown || []).map((item: any, iIdx: number) => (
+                                    <div key={iIdx} className="flex justify-between text-[10px] font-mono">
+                                      <span className="text-gray-400 truncate">{item.service}</span>
+                                      <span className="text-gray-300 shrink-0 ml-2">{item.cost === 0 ? locale === "ar" ? "مجاني" : "Free" : `$${item.cost}`}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                                {(prov.pros || []).slice(0, 1).map((pro: string, proIdx: number) => (
+                                  <div key={proIdx} className="text-[10px] text-emerald-400/70 font-mono">✓ {pro}</div>
+                                ))}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {costEstimate.recommendedMVP && (
+                          <div className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20 text-[11px] text-amber-300 font-mono">
+                            <span className="font-bold">💡 {locale === "ar" ? "التوصية:" : "Recommendation:"}</span>{" "}
+                            {locale === "ar" ? costEstimate.recommendedMVP.reasonAr : costEstimate.recommendedMVP.reasonEn}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
                 {/* Warnings warnings alert box */}
                 <div className="p-4 rounded-xl border border-yellow-950/40 bg-yellow-500/5 space-y-2 text-xs">
                   <div className="flex items-center gap-2 text-yellow-400 font-bold uppercase tracking-wider text-[11px]">
@@ -2282,8 +2451,99 @@ export default function App() {
                       <Share2 className="h-3.5 w-3.5" />
                       <span>GitHub</span>
                     </button>
+
+                    {/* Code Generator Button */}
+                    <button
+                      id="btn_generate_code"
+                      onClick={generateCode}
+                      disabled={loadingCodegen || !blueprint || !constitution}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 hover:border-cyan-400/50 text-cyan-400 hover:text-cyan-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {loadingCodegen ? (
+                        <><RefreshCw className="h-3.5 w-3.5 animate-spin" /><span>{locale === "ar" ? "جارٍ التوليد..." : "Generating..."}</span></>
+                      ) : (
+                        <><Zap className="h-3.5 w-3.5" /><span>{locale === "ar" ? "⚡ توليد الكود" : "⚡ Generate Code"}</span></>
+                      )}
+                    </button>
                   </div>
                 </div>
+
+                {/* ── Code Generator Modal ── */}
+                {showCodegenModal && codegenResult && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+                    <div className="bg-[#070d1c] border border-cyan-500/30 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl">
+                      <div className="flex items-center justify-between p-5 border-b border-cyan-950/40">
+                        <div className="flex items-center gap-2">
+                          <Zap className="h-4 w-4 text-cyan-400" />
+                          <span className="text-sm font-bold text-white font-mono">
+                            {locale === "ar" ? "مولّد الكود الدستوري — نتائج التوليد" : "Constitutional Code Generator — Results"}
+                          </span>
+                          {codegenResult.isBackupMode && (
+                            <span className="text-[9px] bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-mono uppercase">Fallback</span>
+                          )}
+                        </div>
+                        <button onClick={() => setShowCodegenModal(false)} className="text-gray-500 hover:text-white cursor-pointer">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                        {(codegenResult.summaryAr || codegenResult.summaryEn) && (
+                          <div className="p-3 rounded-lg bg-cyan-500/5 border border-cyan-500/20 text-[11px] text-cyan-300 font-mono">
+                            {locale === "ar" ? codegenResult.summaryAr : codegenResult.summaryEn}
+                          </div>
+                        )}
+
+                        {(codegenResult.files || []).map((file: any, fIdx: number) => (
+                          <div key={fIdx} className="border border-cyan-950/40 rounded-lg overflow-hidden bg-gray-900/40">
+                            <div className="flex items-center justify-between px-4 py-2.5 bg-[#050810] border-b border-cyan-950/30">
+                              <div className="flex items-center gap-2">
+                                <Code className="h-3.5 w-3.5 text-cyan-400" />
+                                <span className="text-xs font-bold font-mono text-cyan-400">{file.path}</span>
+                                <span className="text-[9px] bg-cyan-500/10 text-cyan-500 px-1.5 py-0.5 rounded font-mono uppercase">{file.language || "ts"}</span>
+                                {file.constitutionalCompliance && (
+                                  <span className="text-[9px] bg-emerald-500/10 text-emerald-400 px-1.5 py-0.5 rounded font-mono">
+                                    {file.constitutionalCompliance}% compliant
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(file.code || "");
+                                  setCopiedCodegenIndex(fIdx);
+                                  setTimeout(() => setCopiedCodegenIndex(null), 2000);
+                                }}
+                                className="text-[10px] font-mono text-black bg-cyan-400 hover:bg-cyan-300 px-2 py-0.5 rounded transition-all font-bold cursor-pointer"
+                              >
+                                {copiedCodegenIndex === fIdx ? "✓ Copied!" : "Copy"}
+                              </button>
+                            </div>
+                            <p className="px-4 py-2 text-[10px] text-gray-400 font-sans border-b border-cyan-950/20">
+                              {locale === "ar" ? file.descriptionAr : file.descriptionEn}
+                            </p>
+                            <pre className="p-4 text-[10px] font-mono text-cyan-300 overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
+                              <code>{file.code}</code>
+                            </pre>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="p-4 border-t border-cyan-950/40 flex justify-end gap-2">
+                        <button
+                          onClick={generateCode}
+                          disabled={loadingCodegen}
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-mono font-bold hover:bg-cyan-500/20 transition-all cursor-pointer disabled:opacity-40"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${loadingCodegen ? "animate-spin" : ""}`} />
+                          {locale === "ar" ? "إعادة التوليد" : "Regenerate"}
+                        </button>
+                        <button onClick={() => setShowCodegenModal(false)} className="px-4 py-2 rounded-lg text-xs font-mono text-gray-400 hover:text-white transition-all cursor-pointer">
+                          {locale === "ar" ? "إغلاق" : "Close"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* ── GitHub Modal ── */}
                 {showGithubModal && (

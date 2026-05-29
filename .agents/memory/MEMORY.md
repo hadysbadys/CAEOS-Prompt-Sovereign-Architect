@@ -1,0 +1,3 @@
+- [CAEOS Dark Mode](dark-mode.md) — يُطبَّق عبر CSS filter على root div، لا Tailwind dark: variants (آمن وغير مُخرِّب)
+- [CAEOS Phase 4 Complete](phase4-complete.md) — جميع Phase 0-4 مكتملة؛ الخطة الموحدة في MASTER_PLAN.md
+- [Rate Limiter Trust Proxy](trust-proxy.md) — Replit proxy يُرسل X-Forwarded-For؛ يجب `app.set("trust proxy", 1)` قبل أي rate-limiter
