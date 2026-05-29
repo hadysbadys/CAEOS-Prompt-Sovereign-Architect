@@ -4,7 +4,9 @@ import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
 import rateLimit from "express-rate-limit";
 import pkg from "pg";
-import archiver from "archiver";
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
+const archiver = require("archiver");
 const { Pool } = pkg;
 
 dotenv.config();
@@ -14,26 +16,17 @@ app.use(express.json());
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 5000;
 
-// ─── HELPER: Load env var with warning (never crash on missing) ───────────────
-function loadEnvKey(name: string, fallback: string): string {
-  const val = process.env[name];
-  if (!val || val.trim() === "") {
-    console.warn(`⚠️  [CAEOS] Env var '${name}' not set — using built-in fallback. Move to Replit Secrets for security.`);
-    return fallback;
-  }
-  return val.trim();
-}
 
 // ─── AI ENGINE: DashScope / Qwen-Max (Alibaba Cloud) ─────────────────────────
-const DASHSCOPE_API_KEY = loadEnvKey("DASHSCOPE_API_KEY", "sk-5197fd58bb1e45158b739f3166169310");
+const DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY || "";
 const DASHSCOPE_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 const QWEN_MODEL = "qwen-max";
 
 // ─── TTS ENGINE KEYS (Server-Side Only — never sent to client) ────────────────
 // Primary 1: Google Cloud TTS (Neural2 Arabic)
-const TTS_GOOGLE_KEY = loadEnvKey("GOOGLE_TTS_KEY", "AIzaSyCSapHS1N7Dw5eN86xAVWtd02taWu8Ia40");
+const TTS_GOOGLE_KEY = process.env.GOOGLE_TTS_KEY || "";
 // Primary 2: ElevenLabs Premium TTS (Daniel voice — verified multilingual)
-const TTS_ELEVENLABS_KEY = loadEnvKey("ELEVENLABS_KEY", "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea");
+const TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "";
 const TTS_ELEVENLABS_DEFAULT_VOICE = "onwK4e9ZLuTAKqWW03F9"; // Daniel
 // Fallback: DashScope CosyVoice (activates only when both primaries exhaust quota)
 const TTS_DASHSCOPE_BASE = "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
