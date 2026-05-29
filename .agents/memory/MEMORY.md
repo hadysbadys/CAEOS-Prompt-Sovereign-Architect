@@ -1,7 +1,6 @@
 - [CAEOS Dark Mode](dark-mode.md) — يُطبَّق عبر CSS filter على root div، لا Tailwind dark: variants (آمن وغير مُخرِّب)
-- [CAEOS Phase 6A Complete](phase6a-complete.md) — Tajawal font كل المشروع، Header محترف، Browser TTS محذوف نهائياً، زر فيديو، تقارير Phase 7
 - [Rate Limiter Trust Proxy](trust-proxy.md) — Replit proxy يُرسل X-Forwarded-For؛ يجب `app.set("trust proxy", 1)` قبل أي rate-limiter
 - [CAEOS TTS Cascade](caeos-tts-cascade.md) — DashScope يحتاج native API لا OpenAI-compatible؛ ElevenLabs: Adam voice (pNInz6obpgDQGcFmaJgB) بدل Daniel المحذوف
 - [CAEOS Build Fix](caeos-build-fix.md) — createRequire(import.meta.url) يُفشل esbuild CJS build؛ استبدل بـ import مباشر لـ archiver
 - [CAEOS Zod Defaults](caeos-zod-defaults.md) — .default({}) في Zod يحتاج كائناً كامل الحقول بالقيم الافتراضية لا كائناً فارغاً
-- [CAEOS Browser TTS Removed](browser-tts-removed.md) — handlePlayBrowser + utteranceRef حُذفا نهائياً؛ SovereignVoiceNarrator يستخدم playPremiumTTS فقط + ttsError state للإخطار
+- [CAEOS Phase 8A Complete](phase8a-complete.md) — Phase 8A منجزة؛ OnboardingGuide 8 شرائح؛ VideoModal + TutorialModal؛ bg-network.mp4 hero background؛ TypeScript 0 errors
