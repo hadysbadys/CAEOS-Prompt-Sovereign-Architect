@@ -40,7 +40,8 @@ import {
   Zap,
   Server,
   History,
-  GitBranch
+  GitBranch,
+  BookOpen
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -59,6 +60,9 @@ import { SovereignComparison } from "./components/SovereignComparison";
 import { SovereignFinalReport } from "./components/SovereignFinalReport";
 import { SovereignVoiceNarrator } from "./components/SovereignVoiceNarrator";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { OnboardingGuide } from "./components/OnboardingGuide";
+import { VideoModal } from "./components/VideoModal";
+import { TutorialModal } from "./components/TutorialModal";
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -75,7 +79,7 @@ const DEFAULT_SETTINGS = {
   logRetentionDays: 30,
   ttsProvider: "auto",
   googleVoice: "ar-XA-Neural2-B",
-  elevenLabsVoiceId: "onwK4e9ZLuTAKqWW03F9",
+  elevenLabsVoiceId: "pNInz6obpgDQGcFmaJgB",
   dashscopeVoice: "alloy",
   dashscopeApiKeyOverride: "",
   googleTtsKeyOverride: "",
@@ -168,6 +172,15 @@ export default function App() {
   const [costEstimate, setCostEstimate] = useState<any>(null);
   const [loadingCost, setLoadingCost] = useState<boolean>(false);
 
+  // Onboarding Guide — shows on first visit
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(
+    () => !localStorage.getItem("caeos_onboarding_done")
+  );
+
+  // Video & Tutorial modals
+  const [showVideoModal, setShowVideoModal] = useState<boolean>(false);
+  const [showTutorialModal, setShowTutorialModal] = useState<boolean>(false);
+
   // Constitution Versioning
   const [constitutionVersions, setConstitutionVersions] = useState<any[]>([]);
   const [showVersionHistory, setShowVersionHistory] = useState<boolean>(false);
@@ -206,6 +219,12 @@ export default function App() {
         setShowVersionHistory(false);
         setShowGithubModal(false);
         setShowCodegenModal(false);
+        setShowOnboarding(false);
+        setShowVideoModal(false);
+        setShowTutorialModal(false);
+      }
+      if (e.key === "?" && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+        setShowOnboarding(true);
       }
     };
     window.addEventListener("keydown", handler);
@@ -1026,6 +1045,15 @@ export default function App() {
               {locale === "ar" ? "EN" : "ع"}
             </button>
 
+            {/* Guide (?) */}
+            <button
+              onClick={() => setShowOnboarding(true)}
+              title={locale === "ar" ? "دليل الاستخدام (اضغط ?)" : "User Guide (press ?)"}
+              className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-emerald-950/40 border border-emerald-900/30 text-emerald-400/70 hover:text-emerald-300 flex items-center justify-center transition-all active:scale-95 font-mono text-[12px] font-bold"
+            >
+              ?
+            </button>
+
             {/* Settings */}
             <button
               id="btn_settings_open"
@@ -1360,7 +1388,18 @@ export default function App() {
         {activeTab === 'compiler' && currentStep === 0 && (
           <div className="space-y-8" id="stage_zero_container">
             {/* Hero Brand Section */}
-            <div className="text-center max-w-3xl mx-auto space-y-4">
+            <div className="relative text-center max-w-3xl mx-auto space-y-4">
+
+              {/* ── Background Network Video ── */}
+              <div className="absolute inset-x-[-60px] inset-y-[-40px] overflow-hidden rounded-3xl pointer-events-none select-none -z-10">
+                <video
+                  src="/videos/bg-network.mp4"
+                  autoPlay muted loop playsInline
+                  className="absolute inset-0 w-full h-full object-cover opacity-[0.07] scale-110"
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-[#04060b]/60 via-transparent to-[#04060b]/80" />
+              </div>
+
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/5 border border-emerald-500/10 text-emerald-400 font-mono text-[11px] mb-2">
                 <Sparkles className="h-3 w-3" />
                 <span>{locale === "ar" ? "دستور حوكمة الذكاء الاصطناعي السيادي" : "Autonomous Engineering Constitution AI"}</span>
@@ -1377,22 +1416,35 @@ export default function App() {
                   "Transform raw product descriptions into bulletproof comparative tech choices, strict engineering laws, and immutable architectures. Standardize multi-agent deployments securely."}
               </p>
 
-              {/* Video Demo Button */}
-              <div className="flex items-center justify-center gap-3 pt-2">
-                <a
-                  href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-                  target="_blank"
-                  rel="noopener noreferrer"
+              {/* ── Video Buttons Row ── */}
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+
+                {/* Promo Video */}
+                <button
+                  onClick={() => setShowVideoModal(true)}
                   className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 hover:border-emerald-500/30 text-sm text-gray-300 hover:text-white transition-all group"
                 >
                   <span className="h-7 w-7 rounded-full bg-emerald-500 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(16,185,129,0.4)] group-hover:scale-110 transition-transform">
                     <Play className="h-3 w-3 text-black fill-black translate-x-0.5" />
                   </span>
                   <span className="font-medium">
-                    {locale === "ar" ? "شاهد الفيديو التوضيحي" : "Watch Demo Video"}
+                    {locale === "ar" ? "شاهد فيديو CAEOS" : "Watch CAEOS Video"}
                   </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-gray-500 group-hover:text-emerald-400 transition-colors" />
-                </a>
+                </button>
+
+                {/* Tutorial Video */}
+                <button
+                  onClick={() => setShowTutorialModal(true)}
+                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-emerald-500/8 hover:bg-emerald-500/15 border border-emerald-500/20 hover:border-emerald-500/40 text-sm text-emerald-300 hover:text-emerald-200 transition-all group"
+                >
+                  <span className="h-7 w-7 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0 group-hover:bg-emerald-500/30 transition-all">
+                    <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
+                  </span>
+                  <span className="font-medium">
+                    {locale === "ar" ? "كيف تستخدم CAEOS؟" : "How to Use CAEOS?"}
+                  </span>
+                </button>
+
               </div>
             </div>
 
@@ -3062,10 +3114,41 @@ export default function App() {
       {/* FOOTER METADATA BAR */}
       <footer className="border-t border-emerald-950/40 py-6 text-center text-xs text-gray-500 font-mono mt-12 bg-[#04060b]">
         <div className="max-w-7xl mx-auto px-4 space-y-2">
-          <p>© 2026 Sovereign Architect (CAEOS v1.0). All Rights Sealed & Immutable.</p>
+          <p>© 2026 Sovereign Architect (CAEOS v1.0). All Rights Sealed &amp; Immutable.</p>
           <p className="text-[10px] text-emerald-600/60 font-medium">Empowered by Constitutional Engineering Intelligence Pipeline.</p>
+          <button
+            onClick={() => setShowOnboarding(true)}
+            className="text-[10px] text-emerald-700/50 hover:text-emerald-500 font-mono transition-colors underline underline-offset-2"
+          >
+            {locale === "ar" ? "دليل الاستخدام والمساعدة" : "Usage Guide & Help"}
+          </button>
         </div>
       </footer>
+
+      {/* ── Onboarding Guide Modal ── */}
+      {showOnboarding && (
+        <OnboardingGuide
+          locale={locale}
+          onClose={() => setShowOnboarding(false)}
+        />
+      )}
+
+      {/* ── CAEOS Promo Video Modal ── */}
+      {showVideoModal && (
+        <VideoModal
+          locale={locale}
+          onClose={() => setShowVideoModal(false)}
+          onOpenTutorial={() => { setShowVideoModal(false); setShowTutorialModal(true); }}
+        />
+      )}
+
+      {/* ── Tutorial How-to-Use Modal ── */}
+      {showTutorialModal && (
+        <TutorialModal
+          locale={locale}
+          onClose={() => setShowTutorialModal(false)}
+        />
+      )}
     </div>
   );
 }

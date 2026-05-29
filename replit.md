@@ -1,8 +1,8 @@
 # CAEOS — Constitutional AI Engineering Governance Operating System
 ## v1.2 — Replit Project Memory & State Documentation
 
-**آخر تحديث:** 29 مايو 2026 — Phase 6A مكتمل  
-**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع Phase 0-6A مُنجزة ✅
+**آخر تحديث:** 29 مايو 2026 — Phase 8A مكتمل  
+**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع Phase 0-8A مُنجزة ✅
 
 ---
 
@@ -256,10 +256,18 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 - [x] **CAEOS_STATUS_REPORT_2026.md** — تقرير شامل: تقييم 69/100 + نقاط الضعف + 8 مقترحات ثورية
 - [x] **CAEOS_PLAN_PHASE7.md** — خطة تنفيذية: 6 مراحل (7A-7F) مع تفاصيل تقنية + جدول زمني
 
-### المتبقي (Phase 7 — جاهز للتنفيذ):
-**7A (الأساس):** تقسيم App.tsx → feature modules، React.memo، Vitest tests  
-**7B (ثوري):** Full Code Generation Engine (Blueprint → كود TypeScript قابل للتشغيل)  
-**7C (صوت):** Streaming TTS (< 500ms latency) + TTS Cache Layer  
-**7D (مجتمع):** Constitution Marketplace (مشاركة الدساتير بين المطورين)  
-**7E (تكامل):** GitHub App Integration (PR compliance checks تلقائية)  
-**7F (مستخدمين):** Authentication + Multi-User Projects (Replit Auth)
+### المرحلة الثامنة A — مُنجزة ✅ (29 مايو 2026)
+- [x] **TypeScript Fix Complete** — تثبيت `@types/react + @types/react-dom` المفقودَين → 0 أخطاء TypeScript
+- [x] **elevenLabsVoiceId Bug Fix** — `onwK4e9ZLuTAKqWW03F9` (Daniel محذوف) → `pNInz6obpgDQGcFmaJgB` (Adam)
+- [x] **OnboardingGuide.tsx** — 8 شرائح + feature cards + Arabic/English + "لا تعرض مجدداً" + keyboard nav
+- [x] **Header Guide Button** — زر "?" في الهيدر يفتح الدليل
+- [x] **Keyboard Shortcut "?"** — يفتح الدليل من أي مكان + "دليل الاستخدام" في الفوتر
+- [x] **CAEOS_TEST_REPORT.md** — تقرير اختبار شامل: endpoints، TypeScript، أمان، UX
+- [x] **CAEOS_PHASE8_PLAN.md** — خطة تطوير مفصلة: 8A-8F + توصيات ثورية Phase 9
+
+### المتبقي (Phase 8B-F — جاهز للتنفيذ):
+**8B (خدمات):** Pipeline Checkpoints، Smart Error Messages، Connection Health Monitor  
+**8C (ثوري):** Full Code Generation Engine + Stack Selection UI + Code Explorer  
+**8D (مجتمع):** Constitution Marketplace (سوق دساتير مجتمعية)  
+**8E (أداء):** Code Splitting، React.memo، App.tsx Feature Modules  
+**8F (ميزات):** Project Templates، Keyboard Shortcuts Reference، API Key Dashboard
