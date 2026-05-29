@@ -247,3 +247,35 @@ Compliance Score: 98.3%
 
 *تقرير CAEOS Autonomous Architect — الإصدار الثوري v3.0*  
 *"من أداة AI إلى معيار صناعي لحوكمة الكود"*
+
+
+CAEOS Phase 4-7 Full Execution Plan
+Objective: Complete the full development plan and execute immediately
+Tasks
+T001: Input Sanitization + Streaming Error Recovery
+Blocked By: []
+Files: server.ts, src/App.tsx
+Details: sanitizeInput() helper in server.ts + retry logic (3x backoff) in streamAICall + per-stage error toast
+T002: GitHub Actions + Docker + CI Files in ZIP
+Blocked By: []
+Files: server.ts ZIP endpoint
+Details: Add .github/workflows/caeos-guard.yml + Dockerfile + docker-compose.yml + .env.example
+T003: Blueprint Code Generator
+Blocked By: []
+Files: server.ts, src/App.tsx
+Details: /api/ai/codegen endpoint + "توليد الكود" button + result modal
+T004: Architecture Cost Estimator
+Blocked By: []
+Files: server.ts, src/App.tsx
+Details: /api/ai/cost-estimate endpoint + cost breakdown widget after forecast
+T005: Dark/Light Mode Toggle
+Blocked By: []
+Files: src/App.tsx
+Details: darkMode state + Sun/Moon button in header + CSS class on root div
+T006: Constitutional Amendment History Timeline
+Blocked By: []
+Files: src/App.tsx
+Details: Load amendments from DB on startup + visual timeline component
+T007: Update DEVELOPMENT_PLAN_V3.md + replit.md
+Blocked By: [T001-T006]
+Details: Comprehensive assessment + status + new plan
