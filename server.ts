@@ -1093,42 +1093,51 @@ app.post("/api/gemini/interrogate", async (req, res) => {
 
     Provide these questions with high-contrast, pre-defined strategic options (including precise technical and business rationales) so that selections actively shape the resulting architecture.
 
-    Return your response strictly as a JSON object matching this schema:
+    IMPORTANT: Your response MUST be a valid JSON object. The "options" field of each question MUST be a JSON array (not a string). Follow this exact structure:
+
     {
       "questions": [
         {
           "id": "q_custom_1",
-          "titleAr": "العنوان بالعربية (سؤال مصيري حول البنية التقنية الدقيقة لهذه الفكرة)",
-          "titleEn": "Title in English (strategic choice tailored specifically to this project's entities)",
+          "titleAr": "سؤال مخصص للمشروع بالعربية",
+          "titleEn": "Custom question tailored to this specific project in English",
           "type": "technical",
           "options": [
             {
-              "value": "option_value_1",
-              "textAr": "الخيار الأول بالعربية المخصصة",
-              "textEn": "Option 1 in English",
-              "rationaleAr": "التحليل الهندسي الدقيق لهذا الخيار بالعربية لمشروع المستخدم",
-              "rationaleEn": "Engineering rationale for choosing this option in English"
+              "value": "option_a",
+              "textAr": "نص الخيار الأول بالعربية",
+              "textEn": "First option text in English",
+              "rationaleAr": "التحليل الهندسي لهذا الخيار بالعربية",
+              "rationaleEn": "Engineering rationale for this option in English"
             },
             {
-              "value": "option_value_2",
-              "textAr": "الخيار الثاني بالعربية المخصصة",
-              "textEn": "Option 2 in English",
-              "rationaleAr": "التحليل الهندسي المخصص للبديل الثاني بالعربية",
-              "rationaleEn": "Engineering rationale for alternative in English"
+              "value": "option_b",
+              "textAr": "نص الخيار الثاني بالعربية",
+              "textEn": "Second option text in English",
+              "rationaleAr": "التحليل الهندسي للبديل بالعربية",
+              "rationaleEn": "Engineering rationale for the alternative in English"
             }
           ]
         }
       ],
-      "voiceSummaryAr": "ملخل غني جداً وحقيقي باللهجة العامية المصرية الدارجة السلسة لمهندس برمجيات محترف يعلق على أهمية الأسئلة وبدء الاستجواب، يتبع نفس النمط ونبرة صوتية واضحة ومسار شرح مثل: [نبرة واثقة وحماسية] ودلوقتي بعد ما رسمنا الأهداف بوضوح، دخلنا على المرحلة التانية: الاستجواب العميق للأسئلة المصيرية يا هندسة!...",
-      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration explaining Stage 2 interrogation."
+      "voiceSummaryAr": "ملخص غني باللهجة المصرية الدارجة لمهندس يعلق على الاستجواب",
+      "voiceSummaryEn": "Sovereign English voice narration explaining Stage 2 interrogation."
     }
 
     Requirements:
-    - Exactly 4 questions.
-    - Provide 2 distinct strategic, premium choices for each question.`;
+    - Exactly 4 questions total in the "questions" array.
+    - Each question MUST have exactly 2 items in its "options" array.
+    - "options" MUST always be a JSON array, never a string or object.`;
 
     const raw = await callQwen(prompt, true);
     const parsed = resilientJsonParse(raw);
+    // Safety: ensure each question always has an options array
+    if (Array.isArray(parsed.questions)) {
+      parsed.questions = parsed.questions.map((q: any) => ({
+        ...q,
+        options: Array.isArray(q.options) ? q.options : []
+      }));
+    }
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Qwen Interrogate error (triggering sovereign backup process):", error.message || error);
@@ -1192,6 +1201,13 @@ app.post("/api/gemini/decision", async (req, res) => {
 
     const raw = await callQwen(prompt, true);
     const parsed = resilientJsonParse(raw);
+    // Safety: ensure each recommendation always has an options array
+    if (Array.isArray(parsed.recommendations)) {
+      parsed.recommendations = parsed.recommendations.map((r: any) => ({
+        ...r,
+        options: Array.isArray(r.options) ? r.options : []
+      }));
+    }
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Qwen Decision Matrix error (activating resilient simulation layer):", error.message || error);

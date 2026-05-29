@@ -1647,7 +1647,7 @@ export default function App() {
 
                     {/* Presets choice */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                      {q.options.map((opt) => {
+                      {(Array.isArray(q.options) ? q.options : []).map((opt) => {
                         const isSelected = answers[q.id] === opt.value;
                         return (
                           <div
@@ -1741,7 +1741,7 @@ export default function App() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {decision.options.map((opt, oIdx) => (
+                      {(Array.isArray(decision.options) ? decision.options : []).map((opt, oIdx) => (
                         <div
                           key={oIdx}
                           className={`p-4 rounded-lg border relative overflow-hidden ${
