@@ -1,0 +1,81 @@
+{
+  "system_identifier": "CAEOS_SOVEREIGN_ARCHITECT",
+  "version": "1.1.0",
+  "last_synchronized": "2026-05-28T23:56:00Z",
+  "architectural_style": "Decoupled Multi-Tier Sovereign Compiler (React Client + Express + Gemini 3.5)",
+  "components_map": {
+    "entry_points": {
+      "client": "/src/main.tsx",
+      "server": "/server.ts",
+      "template": "/index.html"
+    },
+    "core_client": {
+      "app": "/src/App.tsx",
+      "types": "/src/types.ts",
+      "global_styles": "/src/index.css"
+    },
+    "modular_components": {
+      "graph": "/src/components/ArchitectureGraph.tsx",
+      "audio": "/src/components/ZenAudioEngine.tsx",
+      "agent_guide": "/src/components/SovereignAgentGuide.tsx",
+      "auditor": "/src/components/SovereignAuditor.tsx",
+      "comparison": "/src/components/SovereignComparison.tsx",
+      "final_report": "/src/components/SovereignFinalReport.tsx"
+    }
+  },
+  "endpoints": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "System health and Gemini API connectivity and backup mode diagnostic status."
+    },
+    {
+      "path": "/api/gemini/analyze",
+      "method": "POST",
+      "input": "intent: string",
+      "description": "Stage 1: Intent Extraction and vulnerability target mapping."
+    },
+    {
+      "path": "/api/gemini/interrogate",
+      "method": "POST",
+      "input": "intent: string, analysis: object",
+      "description": "Stage 2: Critical technical interrogation questions generation."
+    },
+    {
+      "path": "/api/gemini/decision",
+      "method": "POST",
+      "input": "{ intent, answers, analysis, questions }",
+      "description": "Stage 3: Decision matrix synthesizing comparative trade-offs and recommending technologies for Database, Backend, and Styling nodes."
+    },
+    {
+      "path": "/api/gemini/constitution",
+      "method": "POST",
+      "input": "{ intent, decisions, answers, analysis, questions }",
+      "description": "Stage 4: Rigid, unbreakable architectural laws generation."
+    },
+    {
+      "path": "/api/gemini/blueprint",
+      "method": "POST",
+      "input": "{ intent, decisions, constitution, answers, analysis, questions }",
+      "description": "Stage 5: High-fidelity technical implementation folder structures, files code, and PRD specifications."
+    },
+    {
+      "path": "/api/gemini/forecast",
+      "method": "POST",
+      "input": "{ intent, decisions, blueprint }",
+      "description": "Stage 5: Foreseeing tech debt, agent stability, and security scoring arrays."
+    },
+    {
+      "path": "/api/gemini/chat",
+      "method": "POST",
+      "input": "{ chatMessage, chatLog, decisions, constitution, blueprint }",
+      "description": "Stage 5: Interactive red-team security compliance chat & code modifier."
+    }
+  ],
+  "upcoming_modifications": {
+    "comprehensive_settings_board": "An adjustable interface parameters console (signature, cloud provider, security level, voice settings) saved to localStorage.",
+    "colloquial_egyptian_narrator_engine": "Extending backend prompts and fallbacks to output high-fidelity spoken Egyptian dialect voiceSummaries in brackets for the five stages, and rendering an audio console showing CSS wave loops and Text-to-Speech playback.",
+    "latest_projects_registry": "Deleting the old stage 3 validation panel and replacing it with a fully functional history explorer of previous conformed blueprints loaded directly into state.",
+    "developers_api_playground": "An API sandbox allowing developers to check layouts, generate tokens, and make real POST payloads to server.ts."
+  }
+}

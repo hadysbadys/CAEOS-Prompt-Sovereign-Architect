@@ -13,6 +13,11 @@ import {
   Lock,
   Database,
   Code,
+  Sliders,
+  Key,
+  Trash2,
+  Settings,
+  Play,
   Sparkles,
   Globe,
   RefreshCw,
@@ -38,6 +43,7 @@ import { SovereignAgentGuide } from "./components/SovereignAgentGuide";
 import { SovereignAuditor } from "./components/SovereignAuditor";
 import { SovereignComparison } from "./components/SovereignComparison";
 import { SovereignFinalReport } from "./components/SovereignFinalReport";
+import { SovereignVoiceNarrator } from "./components/SovereignVoiceNarrator";
 
 export default function App() {
   // Navigation & Pipeline State
@@ -50,6 +56,46 @@ export default function App() {
     isBackupActive: false
   });
 
+  // Current global view tab: 'compiler' | 'api' | 'settings'
+  const [activeTab, setActiveTab] = useState<'compiler' | 'api' | 'settings'>('compiler');
+
+  // Default configuration variables
+  const DEFAULT_SETTINGS = {
+    architectSignature: "م. سليمان بن صقر (رئيس الحوكمة السيادية)",
+    cloudProvider: "Google Cloud (GCP)",
+    multiAgentGuard: "High Compliance (أمان جداري صارم)",
+    strictLevel: "95% Egyptian Dialect",
+    latencyToleranceMs: 150,
+    voiceEngine: "Egypt Real-Life Space Pro",
+    narratorSpeed: 1.0,
+    autoPlaySummary: false,
+    theme: "Sovereign Deep",
+    isolationMode: "Serializable Isolation",
+    logRetentionDays: 30,
+
+    // NEW PREMIUM MULTI-ENGINE TTS SETTINGS AND USER PROVIDED KEYS
+    ttsProvider: "google", // "browser" | "google" | "elevenlabs" | "dashscope"
+    googleApiKey: "AIzaSyCSapHS1N7Dw5eN86xAVWtd02taWu8Ia40",
+    googleVoice: "ar-XA-Neural2-B",
+    elevenLabsApiKey: "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea",
+    elevenLabsVoiceId: "pNInz6obpg75OIhxWeS8", // Adam
+    dashscopeApiKey: "sk-5197fd58bb1e45158b739f3166169310",
+    dashscopeBaseUrl: "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+    dashscopeModel: "cosyvoice-v1",
+    dashscopeVoice: "alloy"
+  };
+
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [previousProjects, setPreviousProjects] = useState<any[]>([]);
+
+  // Live API Sandbox Playground States
+  const [sandboxPath, setSandboxPath] = useState<string>("/api/gemini/analyze");
+  const [sandboxPayload, setSandboxPayload] = useState<string>(
+    JSON.stringify({ intent: "A secure split payments ecosystem with real-time audit triggers." }, null, 2)
+  );
+  const [sandboxResponse, setSandboxResponse] = useState<string>("");
+  const [sandboxLoading, setSandboxLoading] = useState<boolean>(false);
+
   // Multilingual toggle - Bilingual UI
   const [locale, setLocale] = useState<"ar" | "en">("ar");
 
@@ -61,8 +107,12 @@ export default function App() {
   // Pipeline output states
   const [analysis, setAnalysis] = useState<IntentAnalysis | null>(null);
   const [questions, setQuestions] = useState<InterrogationQuestion[]>([]);
+  const [questionsVoiceSummaryAr, setQuestionsVoiceSummaryAr] = useState<string>("");
+  const [questionsVoiceSummaryEn, setQuestionsVoiceSummaryEn] = useState<string>("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<RecommendationNode[]>([]);
+  const [decisionsVoiceSummaryAr, setDecisionsVoiceSummaryAr] = useState<string>("");
+  const [decisionsVoiceSummaryEn, setDecisionsVoiceSummaryEn] = useState<string>("");
   const [constitution, setConstitution] = useState<ProjectConstitution | null>(null);
   const [comparison, setComparison] = useState<ConstitutionComparison | null>(null);
   const [loadingCompare, setLoadingCompare] = useState<boolean>(false);
@@ -90,8 +140,104 @@ export default function App() {
     }
   };
 
-  // Initial Check for API connection
+  const toggleBackupMode = async (forceBackup: boolean) => {
+    try {
+      const res = await fetch("/api/settings/backup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isBackupActive: forceBackup }),
+      });
+      const data = await res.json();
+      if (data.status === "success") {
+        setAiMode(prev => ({
+          ...prev,
+          isBackupActive: data.isBackupActive,
+          mode: (prev.connected && !data.isBackupActive) ? "Sovereign AI Engine" : "Sovereign Simulator Engine (Bypass Active)"
+        }));
+      }
+    } catch (err) {
+      console.error("Failed to toggle backup mode in server:", err);
+    }
+  };
+
+  const updateSettings = (newSettings: typeof DEFAULT_SETTINGS) => {
+    setSettings(newSettings);
+    localStorage.setItem("caeos_settings", JSON.stringify(newSettings));
+    if (newSettings.architectSignature) {
+      setRatifierName(newSettings.architectSignature);
+    }
+  };
+
+  const loadProjectIntoState = (proj: any) => {
+    setProjectName(proj.name);
+    setSystemType(proj.type);
+    setRawIntent(proj.intent);
+    setAnalysis(proj.analysis);
+    setQuestions(proj.questions);
+    setAnswers(proj.answers);
+    setDecisions(proj.decisions);
+    setConstitution(proj.constitution);
+    setBlueprint(proj.blueprint);
+    setForecast(proj.forecast);
+    setRatified(true);
+    setCurrentStep(4);
+    setActiveTab('compiler');
+  };
+
+  const runSandboxInvoke = async () => {
+    setSandboxLoading(true);
+    setSandboxResponse("");
+    try {
+      let parsed;
+      try {
+        parsed = JSON.parse(sandboxPayload);
+      } catch (jsonErr) {
+        setSandboxResponse(JSON.stringify({ error: "Invalid JSON format inside payload. Please verify braces and variables." }, null, 2));
+        setSandboxLoading(false);
+        return;
+      }
+
+      const response = await fetch(sandboxPath, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed)
+      });
+      const data = await response.json();
+      setSandboxResponse(JSON.stringify(data, null, 2));
+    } catch (e: any) {
+      setSandboxResponse(JSON.stringify({ error: e.message || "Failed to contact secure local sandbox routing core." }, null, 2));
+    } finally {
+      setSandboxLoading(false);
+    }
+  };
+
+  // Initial Check for API connection & Settings load
   useEffect(() => {
+    const storedSet = localStorage.getItem("caeos_settings");
+    if (storedSet) {
+      try {
+        const parsed = JSON.parse(storedSet);
+        setSettings(parsed);
+        if (parsed.architectSignature) {
+          setRatifierName(parsed.architectSignature);
+        }
+      } catch (e) {
+        console.warn("Recovering defaults for settings.");
+      }
+    } else {
+      localStorage.setItem("caeos_settings", JSON.stringify(DEFAULT_SETTINGS));
+      setRatifierName(DEFAULT_SETTINGS.architectSignature);
+    }
+
+    const storedProjs = localStorage.getItem("caeos_projects_registry");
+    if (storedProjs) {
+      try {
+        setPreviousProjects(JSON.parse(storedProjs));
+      } catch (e) {
+        console.warn("Recovering project list parsing.");
+      }
+    }
+
     fetch("/api/health")
       .then(res => res.json())
       .then(data => {
@@ -176,6 +322,8 @@ export default function App() {
       const qData = await qRes.json();
       checkBackupStatus(qData);
       setQuestions(qData.questions || []);
+      setQuestionsVoiceSummaryAr(qData.voiceSummaryAr || "");
+      setQuestionsVoiceSummaryEn(qData.voiceSummaryEn || "");
       
       // Auto-set default answers
       const defaults: Record<string, string> = {};
@@ -211,6 +359,8 @@ export default function App() {
       const data = await res.json();
       checkBackupStatus(data);
       setDecisions(data.recommendations || []);
+      setDecisionsVoiceSummaryAr(data.voiceSummaryAr || "");
+      setDecisionsVoiceSummaryEn(data.voiceSummaryEn || "");
       setCurrentStep(2);
     } catch (e) {
       console.error(e);
@@ -275,10 +425,7 @@ export default function App() {
   };
 
   const ratifyAndBuildBlueprint = async () => {
-    if (!ratifierName.trim()) {
-      alert(locale === "ar" ? "يرجى كتابة اسم المعماري للتصديق والتوقيع الدستوري الرسمي." : "Please write the ratifier title or name to authorize digital sign seal.");
-      return;
-    }
+    const authorSign = ratifierName.trim() || settings.architectSignature || "م. سليمان بن صقر (رئيس الحوكمة)";
     setLoading(true);
     setLoadingText(locale === "ar" ? "جاري ختم وتعميد القوانين، وتوليد معمارية الملفات والتعليمات البرمجية الحية..." : "Stamping constitutional seal and generating immutable safety file structures...");
     try {
@@ -303,6 +450,26 @@ export default function App() {
       const fData = await fRes.json();
       checkBackupStatus(fData);
       setForecast(fData);
+
+      // Save conformed system into local projects history registry
+      const newProj = {
+        id: "CAEOS-" + Math.floor(Math.random() * 900000 + 100000),
+        name: projectName || (locale === "ar" ? "نظام مجمع سيادي" : "Sovereign Conformed System"),
+        type: systemType,
+        timestamp: new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US") + " " + new Date().toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-US"),
+        intent: getCompiledIntent(),
+        analysis: analysis || bData,
+        questions,
+        answers,
+        decisions,
+        constitution: constitution || { laws: [], hash: "CAEOS-9FA04B2" },
+        blueprint: bData,
+        forecast: fData
+      };
+
+      const updatedList = [newProj, ...previousProjects];
+      setPreviousProjects(updatedList);
+      localStorage.setItem("caeos_projects_registry", JSON.stringify(updatedList));
 
       setCurrentStep(4);
     } catch (e) {
@@ -507,10 +674,621 @@ export default function App() {
           </div>
         )}
 
+        {/* MASTER SERVICE TAB SWITCHER */}
+        <div className="flex items-center gap-2 border-b border-emerald-950/40 pb-4 mb-8 flex-wrap sm:flex-nowrap" id="master_tab_switcher">
+          <button
+            onClick={() => setActiveTab('compiler')}
+            className={`flex-1 sm:flex-initial py-3 px-5 rounded-lg font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
+              activeTab === 'compiler' 
+                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
+                : 'bg-black/30 hover:bg-[#0c1426]/50 border-transparent text-gray-500 hover:text-gray-300'
+            }`}
+          >
+            <Cpu className="h-4 w-4" />
+            <span>{locale === "ar" ? "مجمّع النظم السيادي" : "Sovereign Compiler"}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('api')}
+            className={`flex-1 sm:flex-initial py-3 px-5 rounded-lg font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
+              activeTab === 'api' 
+                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
+                : 'bg-black/30 hover:bg-[#0c1426]/50 border-transparent text-gray-500 hover:text-gray-300'
+            }`}
+            id="tab_api_gateway"
+          >
+            <Terminal className="h-4 w-4" />
+            <span>{locale === "ar" ? "بوابة المطورين (Developers API)" : "Developer Gateway"}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`flex-1 sm:flex-initial py-3 px-5 rounded-lg font-mono text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
+              activeTab === 'settings' 
+                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
+                : 'bg-black/30 hover:bg-[#0c1426]/50 border-transparent text-gray-500 hover:text-gray-300'
+            }`}
+            id="tab_control_settings"
+          >
+            <Sliders className="h-4 w-4" />
+            <span>{locale === "ar" ? "إعدادات النظام الشاملة" : "System Settings"}</span>
+          </button>
+        </div>
+
+        {/* SETTINGS WORKSPACE PANEL */}
+        {activeTab === 'settings' && (
+          <div className="space-y-6" id="settings_workspace_tab_content">
+            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-6">
+              <div className="flex items-center gap-2 pb-4 border-b border-emerald-950/30">
+                <Sliders className="h-5 w-5 text-emerald-400" />
+                <div className="text-start">
+                  <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
+                    {locale === "ar" ? "لوحة الإعدادات الشاملة لحوكمة النظام" : "Comprehensive Sovereign Arch Settings"}
+                  </h3>
+                  <span className="text-[10px] text-gray-500 font-mono block mt-0.5">
+                    Adjust security thresholds, authority signatures, voice engines, and environment variables.
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Authority Sign profile */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "توقيع المعماري المسؤول الراتب (Signature Profile)" : "Default Architect Signature Profile"}
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.architectSignature}
+                    onChange={(e) => updateSettings({ ...settings, architectSignature: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 placeholder-gray-700 focus:outline-none transition-all font-mono"
+                  />
+                  <p className="text-[9px] text-gray-500 leading-normal">
+                    {locale === "ar" ? "اللقب المعماري المعتمد الذي سيختم به الدستور والمشاريع تلقائياً في السجل." : "Sovereign validation tag used automatically for drafting certificate seals."}
+                  </p>
+                </div>
+
+                {/* Cloud target runtime */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "المنصة السحابية المستهدفة (Target Cloud Runtime)" : "Target Infrastructure Framework"}
+                  </label>
+                  <select
+                    value={settings.cloudProvider}
+                    onChange={(e) => updateSettings({ ...settings, cloudProvider: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 focus:outline-none transition-all font-mono"
+                  >
+                    <option value="Google Cloud (GCP)">Google Cloud Run & Cloud SQL</option>
+                    <option value="AWS Enterprise Sovereign">Amazon AWS (ECS / Fargate)</option>
+                    <option value="Sovereign Private Bare-Metal">Private Bare-Metal Server Node</option>
+                    <option value="Hybrid Kubernetes Cluster">Kubernetes Anthos Cluster Node</option>
+                  </select>
+                  <p className="text-[9px] text-gray-500 leading-normal">
+                    {locale === "ar" ? "منصة الاستضافة التي يعطى لها الأولوية في قوانين البنية والمقارنة الدستورية." : "Sovereign platform priority mapped directly to custom compliance score calculators."}
+                  </p>
+                </div>
+
+                {/* Multi-Agent Guard controls */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "وكيل الحماية وحظر تداخل الوكلاء (Multi-Agent Guard)" : "Multi-Agent Collision Guard Level"}
+                  </label>
+                  <select
+                    value={settings.multiAgentGuard}
+                    onChange={(e) => updateSettings({ ...settings, multiAgentGuard: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 focus:outline-none transition-all font-mono"
+                  >
+                    <option value="High Compliance (أمان جداري صارم)">High Compliance (أمان جداري صارم)</option>
+                    <option value="Serializable Isolation Level">Strong Multi-Agent Isolation</option>
+                    <option value="Permissive Review (تدقيق مرن)">Permissive Sandbox Mode</option>
+                  </select>
+                </div>
+
+                {/* Accuracy speech synthesizers */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "محاكي ومساعد الأداء الصوتي (Voice Pitch Dialect)" : "Voice Synthesis Engine Profile"}
+                  </label>
+                  <select
+                    value={settings.voiceEngine}
+                    onChange={(e) => updateSettings({ ...settings, voiceEngine: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 focus:outline-none transition-all font-mono"
+                  >
+                    <option value="Egypt Real-Life Space Pro">Egypt Software Architect Pro (اللهجة المصرية الدارجة - 95% طبيعي)</option>
+                    <option value="Cosmic Standard English">Sovereign Standard English (Spoken Companion)</option>
+                  </select>
+                </div>
+
+                {/* Speed selector */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "سرعة إلقاء الملخص الصوتي (Playback Rate)" : "Companion Pitch Speed"}
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="range"
+                      min="0.7"
+                      max="1.5"
+                      step="0.1"
+                      value={settings.narratorSpeed}
+                      onChange={(e) => updateSettings({ ...settings, narratorSpeed: parseFloat(e.target.value) })}
+                      className="flex-1 accent-emerald-500 bg-[#050810] border border-emerald-950 rounded-lg h-3 cursor-pointer"
+                    />
+                    <span className="text-xs font-mono text-emerald-400 font-bold bg-black/40 px-2 py-1 rounded border border-emerald-950">{settings.narratorSpeed}x</span>
+                  </div>
+                </div>
+
+                {/* ISO transaction levels */}
+                <div className="space-y-2 text-start">
+                  <label className="text-xs font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                    {locale === "ar" ? "مستوى العزل لقاعدة البيانات المعمدة (Isolation Mode)" : "Database Transaction Isolation"}
+                  </label>
+                  <select
+                    value={settings.isolationMode}
+                    onChange={(e) => updateSettings({ ...settings, isolationMode: e.target.value })}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-3 text-xs text-gray-100 focus:outline-none transition-all font-mono"
+                  >
+                    <option value="Serializable Isolation">Serializable Isolation (ACID Standard)</option>
+                    <option value="Repeatable Reads">Repeatable Reads (Medium Risk)</option>
+                    <option value="Read Committed">Read Committed (Standard Web)</option>
+                  </select>
+                </div>
+
+                {/* ADVANCED MULTI-ENGINE PREMIUM TEXT-TO-SPEECH (TTS) WORKSPACE */}
+                <div className="space-y-4 text-start col-span-1 md:col-span-2 bg-[#040812] border border-emerald-500/20 rounded-xl p-5" id="advanced_tts_setup_section">
+                  <div className="flex items-center justify-between border-b border-emerald-950/60 pb-3 flex-wrap gap-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-emerald-400 font-mono uppercase tracking-wider">
+                        {locale === "ar" ? "🎙️ نظام تحويل النص إلى صوت متعدد المحركات الأكثر فخامة وعمقاً للغة العربية" : "🎙️ Premium Advanced Multi-Engine Arabic TTS Settings"}
+                      </h4>
+                      <p className="text-[10px] text-gray-400 mt-0.5 leading-normal">
+                        {locale === "ar" 
+                          ? "اختر من بين 3 أنظمة متميزة فخمة واستمتع بنبرات صوت سينمائية للتعليق الصوتي والتقارير بمقاييس عالية." 
+                          : "Choose from 3 state-of-the-art TTS cloud provider backends with top-performing local speech fallbacks."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Active Provider selector */}
+                    <div className="space-y-2 col-span-1 md:col-span-2">
+                      <label className="text-xs font-mono font-bold text-gray-300 block tracking-wider uppercase">
+                        {locale === "ar" ? "اختر مزود الخدمة النشط للتعليق الصوتي:" : "Select Active System Narrator Engine:"}
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                        {[
+                          { id: "browser", labelAr: "المتصفح المدمج المفتوح (مجاني)", labelEn: "Local Browser (Free)" },
+                          { id: "google", labelAr: "Google Neural2 الأصوات الذكية", labelEn: "Google Cloud Neural2" },
+                          { id: "elevenlabs", labelAr: "ElevenLabs AI الممتاز جداً", labelEn: "ElevenLabs AI Premium" },
+                          { id: "dashscope", labelAr: "Alibaba DashScope (CosyVoice)", labelEn: "Alibaba CosyVoice" }
+                        ].map(prov => (
+                          <button
+                            key={prov.id}
+                            type="button"
+                            onClick={() => updateSettings({ ...settings, ttsProvider: prov.id })}
+                            className={`p-2.5 rounded-lg border text-center transition-all cursor-pointer text-xs font-bold font-mono ${
+                              settings.ttsProvider === prov.id
+                                ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500 text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.1)] font-extrabold'
+                                : 'bg-[#050810] border-emerald-950/60 hover:bg-[#070e1b] text-gray-400 hover:text-gray-200'
+                            }`}
+                          >
+                            {locale === "ar" ? prov.labelAr : prov.labelEn}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Google Cloud Speech Options */}
+                    <div className="bg-[#050810]/40 border border-emerald-950/60 rounded-lg p-3 space-y-3">
+                      <div className="flex items-center justify-between border-b border-emerald-950/40 pb-1.5">
+                        <span className="text-[11px] font-mono font-bold text-emerald-400 tracking-widest">
+                          Google Cloud Neural2
+                        </span>
+                        <span className="text-[8px] text-amber-500 font-mono bg-amber-950/20 border border-amber-900/30 px-1 py-0.5 rounded">
+                          {locale === "ar" ? "طبيعية ممتازة" : "Excellent Prosby"}
+                        </span>
+                      </div>
+                      
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-gray-400 font-mono block">
+                          {locale === "ar" ? "مفتاح واجهة Google Cloud API Key:" : "Google Cloud API Key:"}
+                        </label>
+                        <input
+                          type="password"
+                          value={settings.googleApiKey || ""}
+                          onChange={(e) => updateSettings({ ...settings, googleApiKey: e.target.value })}
+                          className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                          placeholder="AIzaSy..."
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-gray-400 font-mono block">
+                          {locale === "ar" ? "اسم المعلق وصوت اللغة العربية:" : "Preferred Arabic Voice Model:"}
+                        </label>
+                        <select
+                          value={settings.googleVoice || "ar-XA-Neural2-B"}
+                          onChange={(e) => updateSettings({ ...settings, googleVoice: e.target.value })}
+                          className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                        >
+                          <option value="ar-XA-Neural2-B">ar-XA-Neural2-B (صوت رجالي رخيم جداً وقوي - ممتع للأذن)</option>
+                          <option value="ar-XA-Neural2-A">ar-XA-Neural2-A (صوت نسائي حذق وسلس السرد)</option>
+                          <option value="ar-XA-Neural2-C">ar-XA-Neural2-C (صوت رجالي إضافي ناعم الأداء)</option>
+                          <option value="ar-XA-Wavenet-B">ar-XA-Wavenet-B (أصوات الكور الكلاسيكية الفصيحة)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* ElevenLabs Options */}
+                    <div className="bg-[#050810]/40 border border-emerald-950/60 rounded-lg p-3 space-y-3">
+                      <div className="flex items-center justify-between border-b border-emerald-950/40 pb-1.5">
+                        <span className="text-[11px] font-mono font-bold text-emerald-400 tracking-widest">
+                          ElevenLabs Premium AI
+                        </span>
+                        <span className="text-[8px] text-emerald-500 font-mono bg-emerald-950/20 border border-emerald-900/40 px-1 py-0.5 rounded">
+                          {locale === "ar" ? "الأعلى فخامة والأنقى" : "SOTA Natural"}
+                        </span>
+                      </div>
+                      
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-gray-400 font-mono block">
+                          {locale === "ar" ? "مفتاح ElevenLabs API Key:" : "ElevenLabs API Key:"}
+                        </label>
+                        <input
+                          type="password"
+                          value={settings.elevenLabsApiKey || ""}
+                          onChange={(e) => updateSettings({ ...settings, elevenLabsApiKey: e.target.value })}
+                          className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                          placeholder="sk_..."
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-gray-400 font-mono block">
+                          {locale === "ar" ? "معرّف الصوت المختار (Voice ID):" : "Preferred Voice ID (Multilingual v2):"}
+                        </label>
+                        <select
+                          value={settings.elevenLabsVoiceId || "pNInz6obpg75OIhxWeS8"}
+                          onChange={(e) => updateSettings({ ...settings, elevenLabsVoiceId: e.target.value })}
+                          className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                        >
+                          <option value="pNInz6obpg75OIhxWeS8">Adam (صوت رجالي طبيعي وجذاب ورخيم سرد عالي الجودة)</option>
+                          <option value="21m00Tcm4TlvDq8ikWAM">Rachel (صوت نسائي تقني وودود ثنائي اللغة)</option>
+                          <option value="ErXwobaYiN019PkySvjV">Antoni (صوت رجالي عميق وقوي النبرة)</option>
+                          <option value="AZnzlk1XvdvUeBnXmlld">Domi (نبرة جادة وعميقة للتقارير المصيرية)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Aliyun DashScope (CosyVoice) Options */}
+                    <div className="bg-[#050810]/40 border border-emerald-950/60 rounded-lg p-3 space-y-3 col-span-1 md:col-span-2">
+                      <div className="flex items-center justify-between border-b border-emerald-950/40 pb-1.5">
+                        <span className="text-[11px] font-mono font-bold text-emerald-400 tracking-widest">
+                          Alibaba Aliyun DashScope (CosyVoice SOTA Speech Model)
+                        </span>
+                        <span className="text-[8px] text-teal-400 font-mono bg-teal-950/20 border border-teal-900/40 px-1 py-0.5 rounded">
+                          {locale === "ar" ? "قوة استثناية للهجات العربية" : "High-Performance CosyVoice"}
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[10px] text-gray-400 font-mono block">
+                            {locale === "ar" ? "مفتاح مكتبة DashScope API Key:" : "DashScope API Key:"}
+                          </label>
+                          <input
+                            type="password"
+                            value={settings.dashscopeApiKey || ""}
+                            onChange={(e) => updateSettings({ ...settings, dashscopeApiKey: e.target.value })}
+                            className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                            placeholder="sk-..."
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[10px] text-gray-400 font-mono block">
+                            {locale === "ar" ? "رابط نقطة الاتصال المتوافقة (Base URL):" : "OpenAI-Compatible Base URL:"}
+                          </label>
+                          <input
+                            type="text"
+                            value={settings.dashscopeBaseUrl || ""}
+                            onChange={(e) => updateSettings({ ...settings, dashscopeBaseUrl: e.target.value })}
+                            className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[10px] text-gray-400 font-mono block">
+                            {locale === "ar" ? "معرّف النموذج النشط (Model ID):" : "Model Identifier:"}
+                          </label>
+                          <input
+                            type="text"
+                            value={settings.dashscopeModel || ""}
+                            onChange={(e) => updateSettings({ ...settings, dashscopeModel: e.target.value })}
+                            className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[10px] text-gray-400 font-mono block">
+                            {locale === "ar" ? "اسم المعلق الصوتي المعتمد (Voice Actor):" : "Preferred Speaker/Voice Actor ID:"}
+                          </label>
+                          <input
+                            type="text"
+                            value={settings.dashscopeVoice || ""}
+                            onChange={(e) => updateSettings({ ...settings, dashscopeVoice: e.target.value })}
+                            className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dynamic AI Bypass / Resilient Standby Sandbox Switch */}
+                <div className="space-y-2 text-start col-span-1 md:col-span-2 bg-[#0d172b]/50 border border-amber-500/20 rounded-xl p-4 mt-2" id="ai_bypass_sandbox_section">
+                  <div className="flex items-center justify-between flex-wrap gap-4">
+                    <div>
+                      <label className="text-xs font-mono font-bold text-amber-300 block tracking-wider uppercase">
+                        {locale === "ar" ? "🔑 قناة معالجة الذكاء الاصطناعي السيادي (Sovereign Process Routing)" : "🔑 Sovereign AI Process Routing"}
+                      </label>
+                      <p className="text-[10px] text-gray-400 mt-1 leading-normal max-w-xl">
+                        {locale === "ar" 
+                          ? "قم بتبديل مجرى الحوكمة بين الاتصال المباشر بخوادم الذكاء الاصطناعي الجارية أو تفعيل خط الدفاع المحاكي (Sandbox) لتلافي حدود الاستهلاك (429 Quota Exceeded) والحفاظ على الاستقرار الكامل." 
+                          : "Toggle processing context between live Gemini API servers or our localized resilient sandbox backup to bypass quota limitations (429) & maintain zero-latency operation."
+                        }
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleBackupMode(false)}
+                        className={`px-3 py-1.5 rounded font-mono text-xs font-bold transition-all cursor-pointer ${
+                          !aiMode.isBackupActive
+                            ? "bg-emerald-500 text-black shadow-[0_0_10px_rgba(16,185,129,0.3)] font-black"
+                            : "bg-black/40 text-gray-500 hover:text-gray-300 border border-emerald-950/40"
+                        }`}
+                      >
+                        {locale === "ar" ? "اتصال ذكي (Live AI)" : "Live AI Core"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleBackupMode(true)}
+                        className={`px-3 py-1.5 rounded font-mono text-xs font-bold transition-all cursor-pointer ${
+                          aiMode.isBackupActive
+                            ? "bg-amber-500 text-black shadow-[0_0_10px_rgba(245,158,11,0.3)] font-black"
+                            : "bg-black/40 text-gray-500 hover:text-gray-300 border border-emerald-950/40"
+                        }`}
+                      >
+                        {locale === "ar" ? "محاكي آمن (Sandbox)" : "Sandbox Bypass"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Reset memory button block */}
+              <div className="pt-6 border-t border-emerald-950/30 flex justify-between items-center flex-wrap gap-4">
+                <div className="text-[11px] text-gray-500 font-sans leading-normal text-start max-w-md">
+                  {locale === "ar" 
+                    ? "⚠️ تنبيه: تصفير السجل سيؤدي لجميع عمليات المحو في ملفات تعريف البنية المخزنة بمخزن المتصفح (localStorage) نهائياً ولا يمكن الاسترجاع." 
+                    : "⚠️ Warning: Purging records will clear browser storage memory cache completely. Proceed with care."}
+                </div>
+                <button
+                  onClick={() => {
+                    if (confirm(locale === "ar" ? "هل تريد تصفير كامل البنيات وسجلات الحوكمة؟" : "Confirm total database reset?")) {
+                      setPreviousProjects([]);
+                      localStorage.removeItem("caeos_projects_registry");
+                      localStorage.setItem("caeos_settings", JSON.stringify(DEFAULT_SETTINGS));
+                      setSettings(DEFAULT_SETTINGS);
+                      setRatifierName(DEFAULT_SETTINGS.architectSignature);
+                      alert(locale === "ar" ? "تمت عملية التصفير الكاملة بنجاح." : "System configuration state purged successfully.");
+                    }
+                  }}
+                  className="px-6 py-3 rounded-lg bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-black font-semibold text-xs font-mono border border-red-500/30 transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>{locale === "ar" ? "تصفير ومحو سجل المشاريع كلياً" : "Purge & Core System Reset"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* API WORKSPACE TAB CONTROLLER */}
+        {activeTab === 'api' && (
+          <div className="space-y-6" id="api_workspace_tab_content">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Collapsible details column */}
+              <div className="lg:col-span-6 space-y-4">
+                <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-5 space-y-4">
+                  <div className="flex items-center gap-2 pb-3 border-b border-emerald-950/30">
+                    <Terminal className="h-5 w-5 text-emerald-400" />
+                    <div className="text-start">
+                      <h3 className="text-xs font-bold text-white font-mono uppercase tracking-widest">
+                        Documentation & Endpoints Index
+                      </h3>
+                      <p className="text-[10px] text-gray-500 font-mono mt-0.5">
+                        Interactive REST calls compiled securely inside current container server.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Route docs map */}
+                  <div className="space-y-3 font-mono text-[11px] leading-relaxed">
+                    {[
+                      {
+                        method: "POST",
+                        p: "/api/gemini/analyze",
+                        descAr: "يقوم بقبول هدف المشروع واستخلاص النوايا المهيكلة، الأدوار، الحساسيات، والمخاطر المعمارية عبر الاستنتاج الطبيعي.",
+                        descEn: "Receives project prompt intent string and returns structured risk variables and strict architecture sensitivity logs.",
+                        payload: { intent: "E-commerce platform..." }
+                      },
+                      {
+                        method: "POST",
+                        p: "/api/gemini/interrogate",
+                        descAr: "يستقبل النوايا والمخرجات السابقة ويولد شجرة أسئلة مصيرية متأقلمة مع الإجابات لحل الديون والخيارات الفنية.",
+                        descEn: "Generates custom responsive interrogation question arrays to explore trade-off architectures dynamically.",
+                        payload: { intent: "Home booking SaaS...", analysis: {} }
+                      },
+                      {
+                        method: "POST",
+                        p: "/api/gemini/constitution",
+                        descAr: "يقوم بصياغة 4 قوانين دستورية فولاذية غير قابلة للخرق تشمل الهيكل، الأمان، الجودة، والحوكمة التقنية.",
+                        descEn: "Formulates exactly 4 unbreakable, highly specific secure governance laws tailored to specified technology choices.",
+                        payload: { intent: "Cryptocurrency ledger...", decisions: [] }
+                      },
+                      {
+                        method: "POST",
+                        p: "/api/gemini/blueprint",
+                        descAr: "يقوم بإصدار معمارية الملفات بالكامل، والبرومبت الهندسي الشامل لبدء البناء التلقائي لشركاء البناء الآلي.",
+                        descEn: "Outputs full folder layouts, sequence diagrams, database structures, templates, and master prompts for agents.",
+                        payload: { intent: "Enterprise system...", decisions: [], constitution: {} }
+                      }
+                    ].map((route, rIdx) => (
+                      <div key={rIdx} className="p-3 bg-[#050810] border border-emerald-950 rounded-lg space-y-2 text-start">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[9px] font-bold bg-emerald-500 text-black px-1.5 py-0.5 rounded">
+                              {route.method}
+                            </span>
+                            <span className="text-gray-300 font-bold">{route.p}</span>
+                          </div>
+                          <span className="text-[9px] text-emerald-600 font-medium">HTTP/1.1</span>
+                        </div>
+                        <p className="text-gray-400 text-[10px] sm:text-[10.5px] leading-relaxed font-sans">
+                          {locale === "ar" ? route.descAr : route.descEn}
+                        </p>
+                        
+                        {/* copy curl */}
+                        <div className="bg-black/50 p-2 rounded border border-emerald-950/40 text-[9px] text-[#22c55e] flex items-center justify-between font-mono max-w-full overflow-x-auto whitespace-nowrap scrollbar-thin select-all">
+                          <code>
+                            curl -X POST http://localhost:3000{route.p} \<br />
+                            &nbsp;&nbsp;-H "Content-Type: application/json" \<br />
+                            &nbsp;&nbsp;-d '{JSON.stringify(route.payload)}'
+                          </code>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Interactive runnable sandbox playhouse */}
+              <div className="lg:col-span-6 bg-[#09101f] border border-emerald-950/40 rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-emerald-950/30">
+                  <div className="flex items-center gap-2 text-start">
+                    <Key className="h-5 w-5 text-emerald-400" />
+                    <div>
+                      <h3 className="text-xs font-bold text-white font-mono uppercase tracking-widest">
+                        Sovereign Live Playground Sandbox
+                      </h3>
+                      <p className="text-[10px] text-gray-500 font-mono mt-0.5">
+                        Mutate the parameters and invoke the server controller route instantly.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                </div>
+
+                <div className="space-y-4 text-start font-mono text-xs">
+                  {/* Select Endpoint dropdown */}
+                  <div className="space-y-1.5">
+                    <label className="text-gray-400 text-[10px] uppercase font-bold tracking-wider">
+                      Select Endpoint Routing Node
+                    </label>
+                    <select
+                      value={sandboxPath}
+                      onChange={(e) => {
+                        const path = e.target.value;
+                        setSandboxPath(path);
+                        // pre-fill correct sample JSON config
+                        if (path === "/api/gemini/analyze") {
+                          setSandboxPayload(JSON.stringify({ intent: "A secure split payments ecosystem with real-time audit triggers." }, null, 2));
+                        } else if (path === "/api/gemini/interrogate") {
+                          setSandboxPayload(JSON.stringify({ intent: "Enterprise dashboard for inventory tracking", analysis: { goal: "Automated logistics tracking" } }, null, 2));
+                        } else if (path === "/api/gemini/constitution") {
+                          setSandboxPayload(JSON.stringify({ intent: "High volume stock feed portal", decisions: [{ nodeName: "Database", nodeNameAr: "قاعدة بيانات", options: [{ name: "Redis Cache", recommended: true }] }] }, null, 2));
+                        } else if (path === "/api/gemini/blueprint") {
+                          setSandboxPayload(JSON.stringify({ intent: "Secure API proxy with rate limiting rules", decisions: [], constitution: { laws: [{ id: "SEC_1", titleEn: "API SSL enforced rules" }] } }, null, 2));
+                        }
+                      }}
+                      className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-2.5 text-xs text-gray-200 focus:outline-none transition-all cursor-pointer font-mono"
+                    >
+                      <option value="/api/gemini/analyze">POST /api/gemini/analyze</option>
+                      <option value="/api/gemini/interrogate">POST /api/gemini/interrogate</option>
+                      <option value="/api/gemini/constitution">POST /api/gemini/constitution</option>
+                      <option value="/api/gemini/blueprint">POST /api/gemini/blueprint</option>
+                    </select>
+                  </div>
+
+                  {/* Config payload editor */}
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between items-center">
+                      <label className="text-gray-400 text-[10px] uppercase font-bold tracking-wider">
+                        Configure HTTP JSON Payload
+                      </label>
+                      <span className="text-[9px] text-gray-600 font-sans">INPUT DATA BODY</span>
+                    </div>
+                    <textarea
+                      value={sandboxPayload}
+                      onChange={(e) => setSandboxPayload(e.target.value)}
+                      rows={6}
+                      className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 text-emerald-300 rounded-lg p-3 text-xs focus:outline-none transition-all resize-none font-mono"
+                    />
+                  </div>
+
+                  {/* Send call request button */}
+                  <button
+                    onClick={runSandboxInvoke}
+                    disabled={sandboxLoading}
+                    className="w-full py-2.5 rounded bg-emerald-500 text-black hover:bg-emerald-400 font-bold transition-all shadow-[0_0_12px_rgba(16,185,129,0.25)] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                  >
+                    {sandboxLoading ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                        <span>{locale === "ar" ? "جاري الاستدعاء..." : "Executing Call..."}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>{locale === "ar" ? "إرسال واستدعاء سيادي مفعّل" : "Invoke Safe REST Agent Route"}</span>
+                      </>
+                    )}
+                  </button>
+
+                  {/* Response black terminal window */}
+                  <div className="space-y-1.5 pt-2">
+                    <div className="flex justify-between items-center text-[10px]">
+                      <span className="text-gray-400 font-bold uppercase">Response Standard Output (JSON)</span>
+                      <span className={`px-1.5 rounded font-mono ${sandboxResponse.includes("error") ? "bg-red-950 text-red-400" : "bg-emerald-950 text-emerald-400"}`}>
+                        {sandboxLoading ? "PENDING..." : sandboxResponse ? "200 OK" : "IDLE"}
+                      </span>
+                    </div>
+
+                    <div className="bg-[#030509] border border-emerald-950/60 rounded-lg p-3 max-h-[180px] overflow-y-auto font-mono text-[9.5px] leading-relaxed text-emerald-400 shadow-inner select-all scrollbar-thin">
+                      {sandboxLoading ? (
+                        <div className="flex items-center gap-2 text-gray-500 py-4 justify-center">
+                          <RefreshCw className="h-4 w-4 animate-spin text-emerald-500" />
+                          <span>Streaming node content buffer...</span>
+                        </div>
+                      ) : sandboxResponse ? (
+                        <pre className="whitespace-pre">{sandboxResponse}</pre>
+                      ) : (
+                        <span className="text-gray-600 italic">// Invoke the REST action to print server-rendered data buffer keys.</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
         {/* STAGE 0: PROMPT INTERACTION / INPUT INTENT */}
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
-        {currentStep === 0 && (
+        {activeTab === 'compiler' && currentStep === 0 && (
           <div className="space-y-8" id="stage_zero_container">
             {/* Hero Brand Section */}
             <div className="text-center max-w-3xl mx-auto space-y-4">
@@ -661,6 +1439,72 @@ export default function App() {
                     </div>
                   ))}
                 </div>
+
+                {/* HISTORICAL BLUEPRINTS REGISTRY */}
+                {previousProjects.length > 0 && (
+                  <div className="space-y-4 pt-4 border-t border-emerald-950/40" id="historical_projects_registry">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <FileCode className="h-4 w-4 text-emerald-400" />
+                        <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
+                          {locale === "ar" ? "آخر المشاريع المعمارية المعمدة" : "Latest Conformed Systems Registry"}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => {
+                          if (confirm(locale === "ar" ? "هل أنت متأكد من تصفير وحذف جميع سجلات المشاريع؟" : "Are you sure you want to clear all history blueprints?")) {
+                            setPreviousProjects([]);
+                            localStorage.removeItem("caeos_projects_registry");
+                          }
+                        }}
+                        className="text-[9px] font-mono text-red-400 hover:text-red-300 flex items-center gap-1 cursor-pointer bg-transparent border-0"
+                        title={locale === "ar" ? "مسح السجل كلياً" : "Purge history"}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>{locale === "ar" ? "تصفير" : "Purge"}</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 max-h-[380px] overflow-y-auto scrollbar-thin pr-1">
+                      {previousProjects.map((proj, pIdx) => {
+                        return (
+                          <div
+                            key={proj.id || pIdx}
+                            onClick={() => loadProjectIntoState(proj)}
+                            className="p-3.5 rounded-lg border border-emerald-950/45 bg-[#050810]/80 hover:bg-[#0c1426]/75 hover:border-emerald-500/25 transition-all cursor-pointer group space-y-2 relative text-start"
+                          >
+                            <div className="flex justify-between items-center">
+                              <span className="text-[10px] font-mono text-emerald-400 font-bold tracking-tight">
+                                {proj.id || "CAEOS-9FA04B2"}
+                              </span>
+                              <span className="text-[9px] text-gray-600 font-mono">
+                                {proj.timestamp}
+                              </span>
+                            </div>
+
+                            <div>
+                              <h4 className="text-[11px] font-bold text-white leading-tight">
+                                {proj.name}
+                              </h4>
+                              <div className="flex items-center gap-2 mt-1">
+                                <span className="text-[9px] bg-emerald-500/10 text-emerald-300 px-1.5 py-0.5 rounded font-mono uppercase">
+                                  {proj.type}
+                                </span>
+                                <span className="text-[9px] text-gray-500 font-mono">
+                                  {locale === "ar" ? "✓ نظام معمد وموثق" : "✓ Sealed and Validated"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <p className="text-[9.5px] text-gray-500 line-clamp-2 leading-normal font-sans">
+                              {proj.intent}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -669,8 +1513,17 @@ export default function App() {
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
         {/* STAGE 1: INTENT EXTRACTION & CONSTRAINTS VIEW */}
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
-        {currentStep === 1 && analysis && (
+        {activeTab === 'compiler' && currentStep === 1 && analysis && (
           <div className="space-y-6" id="stage_one_container">
+            <SovereignVoiceNarrator 
+              textAr={analysis.voiceSummaryAr || ""} 
+              textEn={analysis.voiceSummaryEn || ""} 
+              stageTitle={locale === "ar" ? "تحليل الأهداف والكيانات البرمجية" : "Intent Extraction & Object Boundaries"}
+              locale={locale} 
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+
             {/* Stage Title */}
             <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6">
               <div className="flex items-start justify-between gap-4">
@@ -769,6 +1622,15 @@ export default function App() {
                 </span>
               </div>
 
+              <SovereignVoiceNarrator 
+                textAr={questionsVoiceSummaryAr || ""} 
+                textEn={questionsVoiceSummaryEn || ""} 
+                stageTitle={locale === "ar" ? "قناة الاستجواب والقرارات التقنية" : "Strategic Architectural Interrogation"}
+                locale={locale} 
+                settings={settings}
+                updateSettings={updateSettings}
+              />
+
               <div className="space-y-6">
                 {questions.map((q) => (
                   <div key={q.id} className="space-y-3 bg-[#050810]/50 p-4 rounded-lg border border-emerald-950/20">
@@ -842,8 +1704,17 @@ export default function App() {
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
         {/* STAGE 2: DECISION SYSTEM COMPARATIVE MATRIX */}
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
-        {currentStep === 2 && (
+        {activeTab === 'compiler' && currentStep === 2 && (
           <div className="space-y-6" id="stage_two_container">
+            <SovereignVoiceNarrator 
+              textAr={decisionsVoiceSummaryAr || ""} 
+              textEn={decisionsVoiceSummaryEn || ""} 
+              stageTitle={locale === "ar" ? "مجلس القرارات والمقارنات المعمارية" : "Technology Architecture & Tradeoffs Matrix"}
+              locale={locale} 
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+
             <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-6">
               <div className="space-y-1">
                 <span className="text-xs text-emerald-400 font-mono uppercase tracking-widest block">Stage 02: Decision Intelligence</span>
@@ -940,8 +1811,17 @@ export default function App() {
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
         {/* STAGE 3: CONSTITUTION BUILDING */}
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
-        {currentStep === 3 && constitution && (
+        {activeTab === 'compiler' && currentStep === 3 && constitution && (
           <div className="space-y-6" id="stage_three_container">
+            <SovereignVoiceNarrator 
+              textAr={constitution.voiceSummaryAr || ""} 
+              textEn={constitution.voiceSummaryEn || ""} 
+              stageTitle={locale === "ar" ? "صياغة مذكرات الدستور البرمجي" : "Rigid System Laws & Architecture Constitution"}
+              locale={locale} 
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+
             {/* Laws display (Antique Futuristic Scrolls layout) */}
             <div className="space-y-6 bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 relative overflow-hidden w-full" id="constitution_scrolling_list">
               <div className="absolute top-0 right-0 h-2 bg-gradient-to-r from-emerald-500 via-transparent to-transparent w-full" />
@@ -1012,49 +1892,75 @@ export default function App() {
               )}
             </div>
 
-            {/* Ratification signature box */}
-            <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5 shadow-lg relative max-w-3xl mx-auto w-full" id="ratification_side_panel">
-              <div className="flex items-center gap-2 pb-2 border-b border-emerald-950/30">
-                <Lock className="h-4 w-4 text-emerald-400 animate-pulse" />
-                <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
-                  {locale === "ar" ? "مذكرة التصديق والتعميد" : "Sovereign Ratification Panel"}
-                </span>
+            {/* Grandose System Compilation Sealing Panel */}
+            <div className="bg-[#09101f] border border-emerald-900/50 rounded-xl p-6 sm:p-8 space-y-6 shadow-xl relative max-w-4xl mx-auto w-full mt-8" id="ratification_side_panel">
+              <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-emerald-500/10 via-emerald-400 to-transparent animate-pulse" />
+              
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-4 border-b border-emerald-950/40">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-lg bg-emerald-500/5 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.1)]">
+                    <Shield className="h-5 w-5 animate-pulse" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-mono uppercase font-bold text-emerald-400 tracking-wider block">
+                      Autonomous Seal Contract
+                    </span>
+                    <h3 className="text-white text-sm font-bold">
+                      {locale === "ar" ? "ختم وتعميد البنية الحاكم للنظام السيادي" : "Authorize Sovereign Architectural Conformance Seal"}
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 bg-[#050810] px-3.5 py-1.5 rounded-lg border border-emerald-950 text-xs font-mono">
+                  <Lock className="h-3 w-3 text-emerald-400" />
+                  <span className="text-gray-400 uppercase tracking-wide">SECURE SHA-2 GUID:</span>
+                  <span className="text-emerald-400 font-bold">{constitution.hash}</span>
+                </div>
               </div>
 
-              <div className="p-4 rounded-xl border border-yellow-950/40 bg-yellow-500/5 space-y-3 text-xs leading-relaxed text-yellow-300">
+              <div className="p-4 rounded-xl border border-yellow-950/40 bg-yellow-500/5 space-y-2 text-xs leading-relaxed text-yellow-300">
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span className="font-bold uppercase tracking-wide">CAEOS Law Execution Directive</span>
+                  <span className="font-bold uppercase tracking-wider text-[11px]">Sovereign Law & Security Execution Directive</span>
                 </div>
                 <p className="text-[11px] text-gray-400">
-                  {locale === "ar" ? "بالتصديق على هذا الدستور، تفوض الحاكم الآلي والتدقق التابع له لمنع الـAgents من تغيير الهيكل المعماري أو تخطي البوابات الأمنية تحت طائلة إلغاء المراجعة تلقائياً." : "By sealing this constitution, you authorize strict automated constraints preventing multi-agent conflicts, direct database overrides, and unmonitored script injections."}
+                  {locale === "ar" ? "بتعميد الدستور الحالي، تفوض الحارس البرمجي (CAEOS Sentinel) لمنع أي تغيير في بنية الملفات ومجلدات الاستضافة أو البوابات الأمنية تحت طائلة التنبيه الفوري وإبطال تجميع المقترح المحدث." : "By sealing this constitution, you authorize strict automated restrictions preventing multi-agent conflicts, direct database overrides, and unmonitored script injections."}
                 </p>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-mono uppercase font-bold text-gray-400 block tracking-wider">
-                  {locale === "ar" ? "أدخل لقب/توقيع المعماري المسؤول" : "Responsible Chief Architect Sign"}
-                </label>
-                <input
-                  id="ratifier_input"
-                  type="text"
-                  value={ratifierName}
-                  onChange={(e) => setRatifierName(e.target.value)}
-                  placeholder={locale === "ar" ? "مثال: م. سليمان بن صقر (رئيس الحوكمة)" : "e.g. Chief Architect David M."}
-                  className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg p-3 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all font-mono"
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                {/* 1. Ratifier Signee Form */}
+                <div className="space-y-2 text-start">
+                  <label className="text-[10px] font-mono uppercase font-bold text-gray-400 block tracking-wider">
+                    {locale === "ar" ? "لقب أو توقيع المعماري المسؤول" : "Chief Architect Authorization Signature"}
+                  </label>
+                  <input
+                    id="ratifier_input"
+                    type="text"
+                    value={ratifierName}
+                    onChange={(e) => setRatifierName(e.target.value)}
+                    placeholder={locale === "ar" ? "مثال: م. سليمان بن صقر (رئيس الحوكمة)" : "e.g. Chief Architect David M."}
+                    className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/30 rounded-lg p-3 text-xs dark:text-gray-100 placeholder-gray-600 focus:outline-none transition-all font-mono"
+                  />
+                  <span className="text-[9px] text-gray-500 block">
+                    {locale === "ar" ? "💡 يتم ملء خانة التوقيع تلقائياً من خيارات الإعدادات النشطة." : "💡 Syncs of authorization presets are managed inside the system Settings panel."}
+                  </span>
+                </div>
+
+                {/* 2. Glow Action Trigger */}
+                <div>
+                  <button
+                    id="btn_ratify"
+                    onClick={ratifyAndBuildBlueprint}
+                    className="w-full py-3.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-black hover:from-emerald-400 hover:to-teal-400 font-mono text-xs font-bold transition-all shadow-[0_0_25px_rgba(16,185,129,0.35)] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                  >
+                    <Shield className="h-4 w-4" />
+                    <span>{locale === "ar" ? "اعتماد، تعميد الختم وتوليد البنية" : "Seal & Build Conforming System"}</span>
+                  </button>
+                </div>
               </div>
 
-              <button
-                id="btn_ratify"
-                onClick={ratifyAndBuildBlueprint}
-                className="w-full py-3 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-black hover:from-emerald-400 hover:to-teal-400 font-mono text-xs font-bold transition-all shadow-[0_0_20px_rgba(16,185,129,0.2)] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Shield className="h-4 w-4" />
-                <span>{locale === "ar" ? "اعتماد، تصديق ختم وتوليد البنية" : "Seal & Build Conforming System"}</span>
-              </button>
-
-              <div className="flex justify-center">
+              <div className="flex justify-center pt-2">
                 <button
                   id="btn_back_to_2"
                   onClick={() => setCurrentStep(2)}
@@ -1070,10 +1976,18 @@ export default function App() {
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
         {/* STAGE 4: CONVERTED SYSTEM IMMUTABLE BLUEPRINT, STABILITY FORECAST, AND RED TEAM AUDIT */}
         {/* ---------------------------------------------------------------------------------------------------------------------------------------- */}
-        {currentStep === 4 && blueprint && forecast && (
+        {activeTab === 'compiler' && currentStep === 4 && blueprint && forecast && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" id="stage_four_container">
             {/* Sovereign Dynamic System Conformance Master Report */}
-            <div className="lg:col-span-12">
+            <div className="lg:col-span-12 space-y-6">
+              <SovereignVoiceNarrator 
+                textAr={blueprint.voiceSummaryAr || ""} 
+                textEn={blueprint.voiceSummaryEn || ""} 
+                stageTitle={locale === "ar" ? "تعميد الهيكل المعماري والبرومبت الهندسي" : "Conformed Implementation Blueprint & Compliance Summary"}
+                locale={locale} 
+                settings={settings}
+                updateSettings={updateSettings}
+              />
               <SovereignFinalReport
                 intent={getCompiledIntent()}
                 systemType={systemType}

@@ -11,6 +11,8 @@ export interface IntentAnalysis {
   risksAr: string[];
   sensitivities: string[];
   sensitivitiesAr: string[];
+  voiceSummaryAr?: string;
+  voiceSummaryEn?: string;
 }
 
 export interface QuestionOption {
@@ -62,6 +64,8 @@ export interface ConstitutionLaw {
 export interface ProjectConstitution {
   laws: ConstitutionLaw[];
   hash: string;
+  voiceSummaryAr?: string;
+  voiceSummaryEn?: string;
 }
 
 export interface BlueprintFile {
@@ -77,6 +81,8 @@ export interface TechnicalBlueprint {
   architectureDiagramAscii: string;
   architectureExplanationAr: string;
   architectureExplanationEn: string;
+  voiceSummaryAr?: string;
+  voiceSummaryEn?: string;
 }
 
 export interface MetricScore {

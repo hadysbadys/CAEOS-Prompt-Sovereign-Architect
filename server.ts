@@ -21,8 +21,8 @@ function getGeminiClient(): GoogleGenAI | null {
   const isKeyValid = key && key !== "MY_GEMINI_API_KEY" && key.trim() !== "";
   
   if (isKeyValid) {
-    isBackupActive_Internal = false;
     if (!aiInstance) {
+      isBackupActive_Internal = false;
       aiInstance = new GoogleGenAI({
         apiKey: key,
         httpOptions: {
@@ -238,6 +238,8 @@ function getFallbackAnalysisData(intent: string) {
   const mock = { ...FALLBACK_ANALYSIS.default };
   mock.goal = `Architected system (High-Demand Resilience Mode) for: "${intent}"`;
   mock.goalAr = `تم تفعيل خطة الاحتياط السيادي لـ: "${intent}" بسبب الضغط العالي المؤقت على خوادم الذكاء الاصطناعي.`;
+  mock.voiceSummaryAr = `[نبرة هادئة وتحلية] بص يا هندسة، في أول مرحلة من تحليل النظام... كان هدفنا الأساسي إننا نفهم طبيعة المنصة نفسها لـ "${intent}"، وإيه المخاطر والتحديات الحقيقية اللي ممكن تواجه المشروع قبل حتى ما نبدأ كتابة أي سطر كود. إحنا هنا بنبني نظام متماسك وقوي، وبنرصد فيه كل الكيانات الأساسية والقيود المعمارية اللي لازم نلتزم بيها علشان نمنع تسريب البيانات أو الاختراقات البسيطة... وفي نفس الوقت، وضعنا عيوننا على حساسية الكود والثغرات علشان نكون مأمنين نفسنا ومشينا مع النمط المعتمد للسلامة الرقمية.`;
+  mock.voiceSummaryEn = `In Stage 01, we focused on extracting user intent for "${intent}" and classifying core architecture nodes. By mapping technical boundaries early on, we insulate the business rules from structural drifts.`;
   return { ...mock, isBackupMode: true };
 }
 
@@ -275,7 +277,12 @@ function getFallbackQuestionsData(intent: string, analysis?: any) {
     },
     ...FALLBACK_QUESTIONS.default.slice(1)
   ];
-  return { questions: customizedQuestions, isBackupMode: true };
+  return { 
+    questions: customizedQuestions, 
+    voiceSummaryAr: `[نبرة واثقة وحماسية] ودلوقتي بعد ما رسمنا الأهداف بوضوح، دخلنا على المرحلة التانية: الاستجابة العميقة والاستجواب للأسئلة المصيرية يا هندسة! إحنا محتاجين نجاوب على شوية أسئلة تقنية مخصصة بتمس صلب الموضوع، زي هيكلة البيانات والحجوزات الفورية وكيفية توزيع الأحمال وأمان قنوات العبور للتطبيق. إجاباتك هنا هي اللي هتحدد هل هنمشي مع بنية علائقية صارمة ولا حلول سريعة مرنة... وكل اختيار ليه وزنه وتأثيره البرمجي الحقيقي علشان نطلع بأحسن نتيحة.`,
+    voiceSummaryEn: `In Stage 02, we set critical, hyper-targeted interrogation questions that examine structural bottlenecks, transactional strictness, and security compliance vectors tailor-made for this exact idea.`,
+    isBackupMode: true 
+  };
 }
 
 function getFallbackDecisionData(answers: Record<string, string>) {
@@ -362,7 +369,12 @@ function getFallbackDecisionData(answers: Record<string, string>) {
       rationaleEn: "Tailwind CSS ensures zero runtime style overhead and guarantees responsive transitions."
     }
   ];
-  return { recommendations: recs, isBackupMode: true };
+  return { 
+    recommendations: recs, 
+    voiceSummaryAr: `[نبرة عملية وحاسمة] وصلنا يا هندسة لمجلس القرارات والمفاضلات التقنية العميقة. بناءً على إجاباتك في الاستجواب، بدأنا موازنة الأمور وقارنا بين الحلول المختلفة لقاعدة البيانات والباكيند كود ونمذجة الواجهات. التوصية الأساسية اللي استقرينا عليها بتوازن السقوط وتقليل الديون البرمجية، زي مثلاً اعتماد PostgreSQL للاعتمادية والأمان الجغرافي المعياري مية في المية، وهيكل باكيند NestJS لتأمين الطلبات، وده هيعطينا كفاءة عالية واستقرار مطلق للنظام تحت ضغط المستخدمين وتفادي تسريب البيانات المالي والخصوصي.`,
+    voiceSummaryEn: `In Stage 03, the decision matrix compares and locks down architectural nodes (Database, Backend, and Styling layers) with precise performance scores and clear engineering trade-offs.`,
+    isBackupMode: true 
+  };
 }
 
 function getFallbackConstitutionData() {
@@ -408,7 +420,13 @@ function getFallbackConstitutionData() {
       relevanceEn: "Minimizes background token expenditure and establishes concrete cooperative code boundaries."
     }
   ];
-  return { laws: fallback_laws, hash: "CAEOS-2026-F98CD2A7", isBackupMode: true };
+  return { 
+    laws: fallback_laws, 
+    hash: "CAEOS-2026-F98CD2A7", 
+    voiceSummaryAr: `[نبرة مهيبة وقوية] والمرحلة الرابعة دي هي صياغة الدستور البرمجي والسيادة الأمنية للنظام... إحنا حطينا هنا يا هندسة أربع مواد قوانين غير قابلة للكسر بأي شكل! القانون الأول بيعزل منطق البيزنس عن مكونات العرض، والتاني بيحظر وجود أي مفاتيح سرية في المتصفح، والتالت بيفحص سلامة المدخلات فوراً لمنع أي حقن أو ثغرات، والرابع بيمنع التعديلات العشوائية والعواصف التقنية... الدستور ده هو دروعة الحماية المعتمدة لمشروعك.`,
+    voiceSummaryEn: `In Stage 04, we generated exactly four rigid, structural laws dictating absolute compliance for application flow, storage protection, and third-party API proxies.`,
+    isBackupMode: true 
+  };
 }
 
 function getFallbackBlueprintData() {
@@ -736,6 +754,8 @@ Provide the full working code representing this architecture conforming to CAEOS
 `,
     architectureExplanationAr: "تخطيط معزول من ثلاث طبقات يضمن عزل العميل تماماً عن طبقات المعالجة الحساسة وتأمين كافة نقاط التبادل.",
     architectureExplanationEn: "Decoupled 3-tiered logical structure safeguarding business data flow from the client viewport down to persistent tables.",
+    voiceSummaryAr: `[نبرة مطمئنة واحترافية] وأخيراً وصلنا يا هندسة لمرحلة التنفيذ الفني والوقاية... مبروك! إحنا ولدنا لك بنية فنية متكاملة ومواصفات معمارية جاهزة للبناء والإنتاج الفعلي. الهيكل بيشمل كل المجلدات والمستندات التقنية والأقسام الـ 11 الحيوية، وكمان البرومبت الهندسي الشامل والكامل لكافة الأنظمة والروابط الأساسية والخارجية لضمان إن البناء يتم بشكل حقيقي وفعلي ونظيف وبأمان تام ودون أي تداخل بين الـ Agents.`,
+    voiceSummaryEn: `In Stage 05, the primary technical implementation specifications are fully conformed and mapped into zero-leak directory indexes, PRDs, and deep compliance audit tools.`,
     isBackupMode: true
   };
 }
@@ -987,6 +1007,18 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+// BACKUP TOGGLE
+app.post("/api/settings/backup", (req, res) => {
+  const { isBackupActive } = req.body;
+  if (typeof isBackupActive === "boolean") {
+    isBackupActive_Internal = isBackupActive;
+    console.log(`Dynamic Sandbox setting changed: isBackupActive = ${isBackupActive_Internal}`);
+    res.json({ status: "success", isBackupActive: isBackupActive_Internal });
+  } else {
+    res.status(400).json({ error: "isBackupActive must be a boolean value" });
+  }
+});
+
 // 1. INTENT EXTRACTION
 app.post("/api/gemini/analyze", async (req, res) => {
   const { intent } = req.body;
@@ -1000,7 +1032,9 @@ app.post("/api/gemini/analyze", async (req, res) => {
   }
 
   try {
-    const prompt = `Analyze the following raw software project intent and extract key elements including goals, system type, constraints, technical and business entities, security risks, vulnerability sensitivities. Keep in mind optimal Arab and English premium design patterns. Return your response ONLY as a JSON object matching this schema:
+    const prompt = `Analyze the following raw software project intent and extract key elements including goals, system type, constraints, technical and business entities, security risks, vulnerability sensitivities. Keep in mind optimal Arab and English premium design patterns.
+    Additionally, generate a comprehensive voice narration summary (ملخص صوتي غني جداً وحقيقي بنسبة 95% باللهجة المصرية الدارجة السلسة لمهندس برمجيات محترف يعلق على المشروع كأنه بيلخصه في اجتماع رسمي، يتبع نفس النمط ونبرة صوتية واضحة ومسار شرح مثل: [نبرة هادئة وتحليلية]، يشرح طبيعة الفكرة، أضرار المخاطر وتجنب تداخل البيانات).
+    Return your response ONLY as a JSON object matching this schema:
     {
       "goal": "English description of primary objective",
       "goalAr": "وصف دقيق باللغة العربية للهدف الأساسي للمشروع",
@@ -1013,7 +1047,9 @@ app.post("/api/gemini/analyze", async (req, res) => {
       "risks": ["Risk 1 in English", "Risk 2 in English"],
       "risksAr": ["الخطر الأول باللغة العربية", "الخطر الثاني باللغة العربية"],
       "sensitivities": ["Sensitivity 1 in English"],
-      "sensitivitiesAr": ["حساسية الأمن الأولى باللغة العربية"]
+      "sensitivitiesAr": ["حساسية الأمن الأولى باللغة العربية"],
+      "voiceSummaryAr": "ملخص غني جداً وحقيقي باللهجة العامية المصرية الدارجة السلسة لمهندس برمجيات محترف يعلق على المشروع كأنه بيلخصه في اجتماع رسمي، يتبع نفس النمط بالضبط مثل: [نبرة هادئة وتحليلية] في أول مرحلة من تحليل النظام... كان هدفنا إننا نفهم طبيعة المنصة نفسها... مع ذكر أهداف النظام المحددة وكياناته.",
+      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration of the goal and primary risks."
     }
 
     Raw Intent: "${intent}"`;
@@ -1031,6 +1067,7 @@ app.post("/api/gemini/analyze", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Analyze Error (triggering sovereign backup process):", error.message || error);
+    isBackupActive_Internal = true;
     res.json(getFallbackAnalysisData(intent));
   }
 });
@@ -1064,7 +1101,7 @@ app.post("/api/gemini/interrogate", async (req, res) => {
           "id": "q_custom_1",
           "titleAr": "العنوان بالعربية (سؤال مصيري حول البنية التقنية الدقيقة لهذه الفكرة)",
           "titleEn": "Title in English (strategic choice tailored specifically to this project's entities)",
-          "type": "technical" | "business" | "scale" | "security",
+          "type": "technical",
           "options": [
             {
               "value": "option_value_1",
@@ -1082,7 +1119,9 @@ app.post("/api/gemini/interrogate", async (req, res) => {
             }
           ]
         }
-      ]
+      ],
+      "voiceSummaryAr": "ملخل غني جداً وحقيقي باللهجة العامية المصرية الدارجة السلسة لمهندس برمجيات محترف يعلق على أهمية الأسئلة وبدء الاستجواب، يتبع نفس النمط ونبرة صوتية واضحة ومسار شرح مثل: [نبرة واثقة وحماسية] ودلوقتي بعد ما رسمنا الأهداف بوضوح، دخلنا على المرحلة التانية: الاستجواب العميق للأسئلة المصيرية يا هندسة!...",
+      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration explaining Stage 2 interrogation."
     }
 
     Requirements:
@@ -1101,6 +1140,7 @@ app.post("/api/gemini/interrogate", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Interrogate error (triggering sovereign backup process):", error.message || error);
+    isBackupActive_Internal = true;
     res.json(getFallbackQuestionsData(intent, analysis));
   }
 });
@@ -1129,7 +1169,7 @@ app.post("/api/gemini/decision", async (req, res) => {
     {
       "recommendations": [
         {
-          "nodeName": "Database" | "Backend" | "Styling",
+          "nodeName": "Database",
           "nodeNameAr": "اسم العقدة المعمارية باللغة العربية",
           "questionRef": "id of the question that influenced this decision",
           "options": [
@@ -1155,7 +1195,9 @@ app.post("/api/gemini/decision", async (req, res) => {
           "rationaleAr": "التعليل الهندسي النهائي التراكمي لاختيار هذا المسار بالعربية بالنظر للخيارات المحددة",
           "rationaleEn": "Final cumulative engineering rationale for recommending this option in English based on answers"
         }
-      ]
+      ],
+      "voiceSummaryAr": "ملخص غني جداً وحقيقي باللهجة العامية المصرية الدارجة السلسة لمهندس برمجيات محترف يعلق على المفاضلات والقرارات الهندسية، يتبع نفس النمط ونبرة صوتية واضحة ومسار شرح مثل: [نبرة عملية وحاسمة] وصلنا يا هندسة لمجلس القرارات والمفاضلات التقنية العميقة. بناءً على إجاباتك في الاستجواب، بدأنا موازنة الأمور وقارنا بين الحلول المختلفة...",
+      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration describing Stage 3 decision council recomendations."
     }`;
 
     const response = await ai.models.generateContent({
@@ -1170,6 +1212,7 @@ app.post("/api/gemini/decision", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Decision Matrix error (activating resilient simulation layer):", error.message || error);
+    isBackupActive_Internal = true;
     res.json(getFallbackDecisionData(answers || {}));
   }
 });
@@ -1203,14 +1246,16 @@ app.post("/api/gemini/constitution", async (req, res) => {
           "id": "ART_ARC_01",
           "titleAr": "عنوان المادة بالعربية (صارم، مهيب ويشير للتقنيات المختارة)",
           "titleEn": "Article Title in English (referencing specific choices)",
-          "category": "architecture" | "security" | "quality" | "governance",
+          "category": "architecture",
           "descriptionAr": "شرح نص القانون الصارم وعقوبة خرقه بالعربية بناء على خيارات المشروع",
           "descriptionEn": "Rule description and penalty for breach in English matching choices",
           "relevanceAr": "لماذا هذا القانون مصيري ومخصص لهذا المشروع بالذات وللخيارات التي حددتها بيدك بالعربية",
           "relevanceEn": "Crucial reason showing how this law guards the chosen architecture in English"
         }
       ],
-      "hash": "Hexadecimal signature matching 'CAEOS-HASH-XXXXXX'"
+      "hash": "Hexadecimal signature matching 'CAEOS-HASH-XXXXXX'",
+      "voiceSummaryAr": "ملخص غني جداً وحقيقي باللهجة العامية المصرية الدارجة السلسة لمهندس برمجيات محترف يعلق على مواد الدستور الأربعة وأهمية الالتزام بها، يتبع نفس النمط ونبرة صوتية واضحة ومسار شرح مثل: [نبرة مهيبة وقوية] والمرحلة الرابعة دي هي صياغة الدستور البرمجي والسيادة الأمنية لنظامنا... إحنا وضعنا هنا يا هندسة أربع قوانين صارمة فولاذية...",
+      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration explaining Stage 4 Constitution laws."
     }`;
 
     const response = await ai.models.generateContent({
@@ -1225,6 +1270,7 @@ app.post("/api/gemini/constitution", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Constitution generation error (activating resilient simulation layer):", error.message || error);
+    isBackupActive_Internal = true;
     res.json(getFallbackConstitutionData());
   }
 });
@@ -1294,7 +1340,9 @@ app.post("/api/gemini/blueprint", async (req, res) => {
       ],
       "architectureDiagramAscii": "Detailed visual ASCII diagrams (System Architecture and Class structures) showing flow from client proxy to persistent SQL rules",
       "architectureExplanationAr": "شرح هندسي مهيب ومفصل للبنية وكيف تنفذ الحوكمة والدستور الفني والأقسام الـ 11 الحيوية",
-      "architectureExplanationEn": "In-depth engineering explanation detailing security measures, 11-module compliance, and blueprint guarantees"
+      "architectureExplanationEn": "In-depth engineering explanation detailing security measures, 11-module compliance, and blueprint guarantees",
+      "voiceSummaryAr": "ملخص غني جداً وحقيقي باللهجة العامية المصرية الدارجة لمهندس برمجيات محترف يعلق على الهيكل والملفات والبرومبت المولد الجاهز للإنتاج، يتبع نفس النمط ونبرة صوتية واضحة ومسار شرح مثل: [نبرة مطمئنة واحترافية] وأخيراً وصلنا لمرحلة التنفيذ الفني والوقاية... مبروك يا هندسة! إحنا ولدنا لك بنية فنية متكاملة ومواصفات معمارية جاهزة للبناء الحقيقي...",
+      "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration describing Stage 5 files and engineering blueprints."
     }
 
     Metadata inputs:
@@ -1314,6 +1362,7 @@ app.post("/api/gemini/blueprint", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Blueprint error (activating resilient simulation layer):", error.message || error);
+    isBackupActive_Internal = true;
     res.json(getFallbackBlueprintData());
   }
 });
@@ -1357,6 +1406,7 @@ app.post("/api/gemini/forecast", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Forecast error (activating resilient simulation layer):", error.message || error);
+    isBackupActive_Internal = true;
     res.json(getFallbackForecastData());
   }
 });
@@ -1389,6 +1439,7 @@ app.post("/api/gemini/chat", async (req, res) => {
     res.json({ text: response.text, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Audit Chat error (activating resilient simulation layer):", error.message || error);
+    isBackupActive_Internal = true;
     res.json(getFallbackChatData(message));
   }
 });
@@ -1469,6 +1520,7 @@ app.post("/api/gemini/compare", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Compare error (activating resilient simulation layer):", error.message || error);
+    isBackupActive_Internal = true;
     res.json(getFallbackComparisonData(systemType || "Custom System"));
   }
 });
@@ -1533,7 +1585,110 @@ app.post("/api/gemini/amend", async (req, res) => {
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
     console.warn("Gemini Amend error (activating resilient simulation layer):", error.message || error);
+    isBackupActive_Internal = true;
     res.json(getFallbackAmendData(amendmentRequest || "Custom Amendment"));
+  }
+});
+
+// 10. SOVEREIGN ADVANCED MULTI-ENGINE PREMIUM TEXT-TO-SPEECH PROXY
+app.post("/api/tts", async (req, res) => {
+  const { text, provider, keys, config, locale } = req.body;
+
+  if (!text) {
+    return res.status(400).json({ error: "Text content is required for synthesis" });
+  }
+
+  // Clean out voice/stage cue brackets (e.g. [نبرة هادئة وتحليلية]) to optimize speaking flow
+  const cleanText = text.replace(/\[[^\]]+\]/g, "").trim();
+
+  try {
+    if (provider === "google") {
+      const apiKey = keys?.google || "AIzaSyCSapHS1N7Dw5eN86xAVWtd02taWu8Ia40";
+      const voiceName = config?.googleVoice || (locale === "ar" ? "ar-XA-Neural2-B" : "en-US-Neural2-F");
+      
+      const response = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: { text: cleanText },
+          voice: { languageCode: locale === "ar" ? "ar-XA" : "en-US", name: voiceName },
+          audioConfig: { audioEncoding: "MP3" }
+        })
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Google Cloud TTS error: ${response.status} - ${errorText}`);
+      }
+
+      const data = await response.json();
+      return res.json({ audioContent: data.audioContent });
+    } 
+    
+    if (provider === "elevenlabs") {
+      const apiKey = keys?.elevenlabs || "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea";
+      // ElevenLabs voice defaults - Adam (pNInz6obpg75OIhxWeS8) is highly rated for crisp Arabic/Multilingual.
+      const voiceId = config?.elevenVoiceId || "pNInz6obpg75OIhxWeS8"; 
+
+      const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+        method: "POST",
+        headers: {
+          "xi-api-key": apiKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          text: cleanText,
+          model_id: "eleven_multilingual_v2",
+          voice_settings: {
+            stability: 0.5,
+            similarity_boost: 0.75
+          }
+        })
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`ElevenLabs TTS error: ${response.status} - ${errorText}`);
+      }
+
+      const buffer = await response.arrayBuffer();
+      const base64Audio = Buffer.from(buffer).toString("base64");
+      return res.json({ audioContent: base64Audio });
+    }
+
+    if (provider === "dashscope") {
+      const apiKey = keys?.dashscope || "sk-5197fd58bb1e45158b739f3166169310";
+      const baseUrl = config?.dashscopeBaseUrl || "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+      const model = config?.dashscopeModel || "cosyvoice-v1";
+      const voice = config?.dashscopeVoice || "alloy"; // default voice for openai-compatible flow or cosyvoice
+
+      const response = await fetch(`${baseUrl}/audio/speech`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: model,
+          input: cleanText,
+          voice: voice
+        })
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`DashScope/Alibaba TTS error: ${response.status} - ${errorText}`);
+      }
+
+      const buffer = await response.arrayBuffer();
+      const base64Audio = Buffer.from(buffer).toString("base64");
+      return res.json({ audioContent: base64Audio });
+    }
+
+    return res.status(400).json({ error: `Unsupported or unknown TTS provider: ${provider}` });
+  } catch (err: any) {
+    console.error("Sovereign Premium TTS synthesis failed:", err.message || err);
+    return res.status(500).json({ error: `Text-to-speech rendering failed: ${err.message || err}` });
   }
 });
 
