@@ -354,40 +354,37 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
     utterance.pitch = currentStoryteller.pitch;
     utterance.rate = rate * currentStoryteller.rate;
 
+    // WEAK-004 fix: Scored voice ranking — robust across all OS/browser combinations
     const voices = window.speechSynthesis.getVoices();
-    if (locale === "ar") {
-      const genderPreferred = currentStoryteller.gender === "female" ? "female" : "male";
-      let matchedVoice = null;
-      const arVoices = voices.filter(v => v.lang.startsWith("ar"));
-      
-      if (genderPreferred === "female") {
-        matchedVoice = arVoices.find(v => v.name.toLowerCase().includes("hoda") || v.name.toLowerCase().includes("laila") || v.name.toLowerCase().includes("female") || v.name.toLowerCase().includes("siri"));
-      } else {
-        matchedVoice = arVoices.find(v => v.name.toLowerCase().includes("maged") || v.name.toLowerCase().includes("naeem") || v.name.toLowerCase().includes("tarik") || v.name.toLowerCase().includes("male"));
-      }
-      
-      if (!matchedVoice && arVoices.length > 0) {
-        matchedVoice = arVoices[0];
-      }
-      if (matchedVoice) {
-        utterance.voice = matchedVoice;
-      }
-    } else {
-      const genderPreferred = currentStoryteller.gender === "female" ? "female" : "male";
-      let matchedVoice = null;
-      const enVoices = voices.filter(v => v.lang.startsWith("en"));
-      if (genderPreferred === "female") {
-        matchedVoice = enVoices.find(v => v.name.toLowerCase().includes("zira") || v.name.toLowerCase().includes("female") || v.name.toLowerCase().includes("siri") || v.name.toLowerCase().includes("samantha"));
-      } else {
-        matchedVoice = enVoices.find(v => v.name.toLowerCase().includes("david") || v.name.toLowerCase().includes("male") || v.name.toLowerCase().includes("mark"));
-      }
-      if (!matchedVoice && enVoices.length > 0) {
-        matchedVoice = enVoices[0];
-      }
-      if (matchedVoice) {
-        utterance.voice = matchedVoice;
-      }
-    }
+    const selectBestVoice = (langPrefix: string, wantFemale: boolean): SpeechSynthesisVoice | null => {
+      const pool = voices.filter(v => v.lang.startsWith(langPrefix));
+      if (pool.length === 0) return null;
+
+      const femaleKeywords = ["hoda", "laila", "female", "samantha", "siri", "zira", "susan", "fiona", "karen", "victoria", "moira", "veena", "rishi", "tessa", "nicki", "ava", "allison"];
+      const maleKeywords = ["maged", "naeem", "tarik", "male", "david", "mark", "alex", "daniel", "jorge", "thomas", "fred", "ralph", "lee", "bruce"];
+
+      const score = (v: SpeechSynthesisVoice): number => {
+        const n = v.name.toLowerCase();
+        let s = 0;
+        if (wantFemale) {
+          femaleKeywords.forEach(k => { if (n.includes(k)) s += 10; });
+          maleKeywords.forEach(k => { if (n.includes(k)) s -= 5; });
+        } else {
+          maleKeywords.forEach(k => { if (n.includes(k)) s += 10; });
+          femaleKeywords.forEach(k => { if (n.includes(k)) s -= 5; });
+        }
+        if (v.lang === (langPrefix === "ar" ? "ar-EG" : "en-US")) s += 3;
+        if (v.localService) s += 2;
+        return s;
+      };
+
+      const sorted = [...pool].sort((a, b) => score(b) - score(a));
+      return sorted[0] || null;
+    };
+
+    const wantFemale = currentStoryteller.gender === "female";
+    const bestVoice = selectBestVoice(locale === "ar" ? "ar" : "en", wantFemale);
+    if (bestVoice) utterance.voice = bestVoice;
 
     utterance.onend = () => {
       stopPlayback();

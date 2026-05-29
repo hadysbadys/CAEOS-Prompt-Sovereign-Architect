@@ -26,7 +26,9 @@ import {
   Gauge,
   XCircle,
   ThumbsUp,
-  ArrowRight
+  ArrowRight,
+  Download,
+  PackageOpen
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -118,6 +120,7 @@ export default function App() {
   const [blueprint, setBlueprint] = useState<TechnicalBlueprint | null>(null);
   const [forecast, setForecast] = useState<SovereignForecast | null>(null);
   const [copiedFileIndex, setCopiedFileIndex] = useState<number | null>(null);
+  const [exportingZip, setExportingZip] = useState<boolean>(false);
 
   // Red Team audit chat states
   const [chatMessage, setChatMessage] = useState<string>("");
@@ -162,6 +165,39 @@ export default function App() {
     localStorage.setItem("caeos_settings", JSON.stringify(newSettings));
     if (newSettings.architectSignature) {
       setRatifierName(newSettings.architectSignature);
+    }
+  };
+
+  const exportProjectZip = async () => {
+    if (!blueprint || !constitution) return;
+    setExportingZip(true);
+    try {
+      const res = await fetch("/api/export/zip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectName,
+          projectIntent: getCompiledIntent(),
+          constitution,
+          blueprint,
+          forecast,
+          decisions
+        })
+      });
+      if (!res.ok) throw new Error("Export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(projectName || "caeos-project").replace(/\s+/g, "-").toLowerCase()}-blueprint.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error("ZIP export error:", e);
+    } finally {
+      setExportingZip(false);
     }
   };
 
@@ -227,13 +263,39 @@ export default function App() {
     }
 
     const storedProjs = localStorage.getItem("caeos_projects_registry");
+    let localProjects: any[] = [];
     if (storedProjs) {
       try {
-        setPreviousProjects(JSON.parse(storedProjs));
+        localProjects = JSON.parse(storedProjs);
+        setPreviousProjects(localProjects);
       } catch (e) {
         console.warn("Recovering project list parsing.");
       }
     }
+
+    // Merge with PostgreSQL projects
+    fetch("/api/projects")
+      .then(r => r.json())
+      .then(({ projects: dbProjects }) => {
+        if (!Array.isArray(dbProjects) || dbProjects.length === 0) return;
+        const localIds = new Set(localProjects.map((p: any) => p.dbId).filter(Boolean));
+        const newFromDb = dbProjects
+          .filter((dp: any) => !localIds.has(dp.id))
+          .map((dp: any) => ({
+            id: `CAEOS-DB-${dp.id.slice(0, 6).toUpperCase()}`,
+            dbId: dp.id,
+            name: dp.name,
+            type: dp.system_type || "Unknown",
+            timestamp: new Date(dp.created_at).toLocaleDateString("ar-EG"),
+            intent: dp.intent || "",
+            analysis: null, questions: [], answers: {}, decisions: [],
+            constitution: { laws: [], hash: "" }, blueprint: null, forecast: null
+          }));
+        if (newFromDb.length > 0) {
+          setPreviousProjects(prev => [...prev, ...newFromDb]);
+        }
+      })
+      .catch(() => {});
 
     fetch("/api/health")
       .then(res => res.json())
@@ -2077,11 +2139,31 @@ export default function App() {
 
               {/* Conformed system architectures file structure */}
               <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-5">
-                <div className="space-y-1">
-                  <span className="text-xs text-emerald-400 font-mono uppercase tracking-widest block">Layer 06: Technical Assembly Blueprint</span>
-                  <h3 className="text-xl font-bold text-white">
-                    {locale === "ar" ? "هندسية الملفات وتدفق المكونات المصادقة" : "Strict Folder Architecture & Conformed Source Code"}
-                  </h3>
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <span className="text-xs text-emerald-400 font-mono uppercase tracking-widest block">Layer 06: Technical Assembly Blueprint</span>
+                    <h3 className="text-xl font-bold text-white">
+                      {locale === "ar" ? "هندسية الملفات وتدفق المكونات المصادقة" : "Strict Folder Architecture & Conformed Source Code"}
+                    </h3>
+                  </div>
+                  <button
+                    onClick={exportProjectZip}
+                    disabled={exportingZip || !blueprint || !constitution}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-400/50 text-emerald-400 hover:text-emerald-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                  >
+                    {exportingZip ? (
+                      <>
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        <span>{locale === "ar" ? "جاري التصدير..." : "Exporting..."}</span>
+                      </>
+                    ) : (
+                      <>
+                        <PackageOpen className="h-3.5 w-3.5" />
+                        <span>{locale === "ar" ? "تصدير المشروع ZIP" : "Export ZIP Package"}</span>
+                        <Download className="h-3 w-3 opacity-60" />
+                      </>
+                    )}
+                  </button>
                 </div>
 
                 {/* Sub bento grids */}
