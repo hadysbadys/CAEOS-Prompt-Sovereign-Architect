@@ -2570,6 +2570,243 @@ export default function App() {
         )}
       </main>
 
+      {/* ─── SETTINGS MODAL ─── */}
+      {showSettings && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(2,4,10,0.93)" }}>
+          <div className="w-full max-w-3xl bg-[#07101f] border border-emerald-900/50 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-emerald-950/40 bg-[#04080f] shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                  <Settings className="h-4 w-4 text-emerald-400" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono uppercase text-emerald-400 tracking-widest block">Sovereign System Configuration</span>
+                  <h2 className="text-sm font-bold text-white">
+                    {locale === "ar" ? "لوحة الإعدادات الشاملة" : "System Settings Panel"}
+                  </h2>
+                </div>
+              </div>
+              <button onClick={() => setShowSettings(false)} className="text-gray-500 hover:text-white p-1 rounded transition-colors">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 p-6 space-y-6">
+
+              {/* ── API KEYS SECTION ── */}
+              <div className="bg-[#040812] border border-emerald-500/20 rounded-xl p-5 space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-emerald-950/40">
+                  <Key className="h-4 w-4 text-emerald-400" />
+                  <div>
+                    <h4 className="text-xs font-bold text-emerald-400 font-mono uppercase tracking-wider">
+                      {locale === "ar" ? "🔑 مفاتيح API — تخزين آمن في قاعدة البيانات" : "🔑 API Keys — Securely Stored in Database"}
+                    </h4>
+                    <p className="text-[10px] text-gray-500 mt-0.5">
+                      {locale === "ar" ? "المفاتيح المُدخلة هنا تُخزَّن في PostgreSQL وتُستخدم server-side فقط — لا تُعرض للمتصفح أبداً." : "Keys entered here are stored in PostgreSQL and used server-side only — never exposed to the browser."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {[
+                    { field: "dashscopeApiKeyOverride", label: "DashScope / Qwen-Max (AI Engine)", labelAr: "DashScope — محرك الذكاء الاصطناعي Qwen", status: settings.hasDashscopeKey, placeholder: "sk-..." },
+                    { field: "googleTtsKeyOverride", label: "Google Cloud TTS (Neural2 Arabic)", labelAr: "Google Cloud TTS — أصوات Neural2 العربية", status: settings.hasGoogleTtsKey, placeholder: "AIza..." },
+                    { field: "elevenLabsKeyOverride", label: "ElevenLabs Premium TTS", labelAr: "ElevenLabs — تحويل نص لصوت متميز", status: settings.hasElevenLabsKey, placeholder: "xi_api_key..." },
+                    { field: "githubTokenOverride", label: "GitHub Personal Access Token", labelAr: "GitHub — رمز الوصول الشخصي", status: settings.hasGithubToken, placeholder: "ghp_..." },
+                  ].map(({ field, label, labelAr, status, placeholder }) => (
+                    <div key={field} className="space-y-1.5 text-start">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[10px] font-mono font-bold text-gray-400 tracking-wider uppercase">
+                          {locale === "ar" ? labelAr : label}
+                        </label>
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${status ? "text-emerald-400 bg-emerald-950/20 border-emerald-900/40" : "text-amber-400 bg-amber-950/20 border-amber-900/30"}`}>
+                          {status ? (locale === "ar" ? "✓ مُفعَّل" : "✓ Active") : (locale === "ar" ? "غير مُعيَّن" : "Not set")}
+                        </span>
+                      </div>
+                      <input
+                        type="password"
+                        value={(settings as any)[field] || ""}
+                        onChange={(e) => updateSettings({ ...settings, [field]: e.target.value } as any)}
+                        placeholder={status ? "••••••••••••••••" : placeholder}
+                        className="w-full bg-[#03050a] border border-emerald-950/60 focus:border-emerald-500/40 rounded-lg p-2.5 text-xs text-gray-200 placeholder-gray-700 focus:outline-none transition-all font-mono"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 bg-blue-950/20 border border-blue-900/30 rounded-md px-3 py-2 mt-1">
+                  <Lock className="h-3 w-3 text-blue-400 shrink-0" />
+                  <span className="text-[10px] text-blue-300 font-mono">
+                    {locale === "ar" ? "المفاتيح تُحفظ مشفرة في قاعدة البيانات وتُحمَّل server-side عند بدء التشغيل. المفاتيح الموجودة في Replit Secrets تُستخدم كـ fallback تلقائي." : "Keys are stored in PostgreSQL and loaded server-side at startup. Replit Secrets are used as automatic fallback."}
+                  </span>
+                </div>
+              </div>
+
+              {/* ── GENERAL SETTINGS ── */}
+              <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-5 space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-emerald-950/30">
+                  <Sliders className="h-4 w-4 text-emerald-400" />
+                  <h4 className="text-xs font-bold text-white font-mono uppercase tracking-wider">
+                    {locale === "ar" ? "الإعدادات العامة" : "General Settings"}
+                  </h4>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-1.5 text-start">
+                    <label className="text-[10px] font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                      {locale === "ar" ? "توقيع المعماري المسؤول" : "Architect Signature"}
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.architectSignature}
+                      onChange={(e) => updateSettings({ ...settings, architectSignature: e.target.value })}
+                      className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-2.5 text-xs text-gray-100 placeholder-gray-700 focus:outline-none transition-all font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 text-start">
+                    <label className="text-[10px] font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                      {locale === "ar" ? "المنصة السحابية المستهدفة" : "Target Cloud Platform"}
+                    </label>
+                    <select value={settings.cloudProvider} onChange={(e) => updateSettings({ ...settings, cloudProvider: e.target.value })} className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-2.5 text-xs text-gray-100 focus:outline-none transition-all font-mono">
+                      <option value="Google Cloud (GCP)">Google Cloud Run & Cloud SQL</option>
+                      <option value="AWS Enterprise Sovereign">Amazon AWS (ECS / Fargate)</option>
+                      <option value="Sovereign Private Bare-Metal">Private Bare-Metal Server</option>
+                      <option value="Hybrid Kubernetes Cluster">Kubernetes Anthos Cluster</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5 text-start">
+                    <label className="text-[10px] font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                      {locale === "ar" ? "وكيل الحماية (Multi-Agent Guard)" : "Multi-Agent Guard Level"}
+                    </label>
+                    <select value={settings.multiAgentGuard} onChange={(e) => updateSettings({ ...settings, multiAgentGuard: e.target.value })} className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-2.5 text-xs text-gray-100 focus:outline-none transition-all font-mono">
+                      <option value="High Compliance (أمان جداري صارم)">High Compliance (أمان جداري صارم)</option>
+                      <option value="Serializable Isolation Level">Strong Multi-Agent Isolation</option>
+                      <option value="Permissive Review (تدقيق مرن)">Permissive Sandbox Mode</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5 text-start">
+                    <label className="text-[10px] font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                      {locale === "ar" ? "مستوى عزل قاعدة البيانات" : "DB Transaction Isolation"}
+                    </label>
+                    <select value={settings.isolationMode} onChange={(e) => updateSettings({ ...settings, isolationMode: e.target.value })} className="w-full bg-[#050810] border border-emerald-950/80 focus:border-emerald-500/35 rounded-lg p-2.5 text-xs text-gray-100 focus:outline-none transition-all font-mono">
+                      <option value="Serializable Isolation">Serializable Isolation (ACID)</option>
+                      <option value="Repeatable Reads">Repeatable Reads</option>
+                      <option value="Read Committed">Read Committed</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── TTS SETTINGS ── */}
+              <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-5 space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-emerald-950/30">
+                  <Activity className="h-4 w-4 text-emerald-400" />
+                  <h4 className="text-xs font-bold text-white font-mono uppercase tracking-wider">
+                    {locale === "ar" ? "🎙️ إعدادات محركات TTS الصوتية" : "🎙️ TTS Voice Engine Settings"}
+                  </h4>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-mono font-bold text-gray-300 block tracking-wider uppercase">
+                      {locale === "ar" ? "اختر مزود TTS النشط:" : "Active TTS Provider:"}
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { id: "browser", labelAr: "المتصفح المجاني", labelEn: "Browser (Free)" },
+                        { id: "google", labelAr: "Google Neural2", labelEn: "Google Neural2" },
+                        { id: "elevenlabs", labelAr: "ElevenLabs AI", labelEn: "ElevenLabs AI" },
+                        { id: "dashscope", labelAr: "DashScope CosyVoice", labelEn: "DashScope" }
+                      ].map(prov => (
+                        <button key={prov.id} type="button" onClick={() => updateSettings({ ...settings, ttsProvider: prov.id })}
+                          className={`p-2.5 rounded-lg border text-center transition-all cursor-pointer text-xs font-bold font-mono ${settings.ttsProvider === prov.id ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500 text-emerald-400' : 'bg-[#050810] border-emerald-950/60 text-gray-400 hover:text-gray-200'}`}>
+                          {locale === "ar" ? prov.labelAr : prov.labelEn}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-1.5 text-start">
+                      <label className="text-[10px] font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                        {locale === "ar" ? "صوت Google Neural2:" : "Google Voice:"}
+                      </label>
+                      <select value={settings.googleVoice} onChange={(e) => updateSettings({ ...settings, googleVoice: e.target.value })} className="w-full bg-[#050810] border border-emerald-950/80 rounded-lg p-2.5 text-xs text-gray-100 focus:outline-none font-mono">
+                        <option value="ar-XA-Neural2-B">ar-XA-Neural2-B (رجالي رخيم)</option>
+                        <option value="ar-XA-Neural2-A">ar-XA-Neural2-A (نسائي سلس)</option>
+                        <option value="ar-XA-Neural2-C">ar-XA-Neural2-C (رجالي ناعم)</option>
+                        <option value="ar-XA-Wavenet-B">ar-XA-Wavenet-B (كلاسيكي)</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5 text-start">
+                      <label className="text-[10px] font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                        {locale === "ar" ? "صوت ElevenLabs (Voice ID):" : "ElevenLabs Voice ID:"}
+                      </label>
+                      <select value={settings.elevenLabsVoiceId} onChange={(e) => updateSettings({ ...settings, elevenLabsVoiceId: e.target.value })} className="w-full bg-[#050810] border border-emerald-950/80 rounded-lg p-2.5 text-xs text-gray-100 focus:outline-none font-mono">
+                        <option value="pNInz6obpgDQGcFmaJgB">Adam — متعدد اللغات (نشط)</option>
+                        <option value="onwK4e9ZLuTAKqWW03F9">Daniel — طبيعي</option>
+                        <option value="21m00Tcm4TlvDq8ikWAM">Rachel — نسائي</option>
+                        <option value="ErXwobaYiN019PkySvjV">Antoni — عميق</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5 text-start md:col-span-2">
+                      <label className="text-[10px] font-mono font-bold text-gray-400 block tracking-wider uppercase">
+                        {locale === "ar" ? `سرعة الإلقاء: ${settings.narratorSpeed}x` : `Narrator Speed: ${settings.narratorSpeed}x`}
+                      </label>
+                      <input type="range" min="0.7" max="1.5" step="0.1" value={settings.narratorSpeed} onChange={(e) => updateSettings({ ...settings, narratorSpeed: parseFloat(e.target.value) })} className="w-full accent-emerald-500 h-2 cursor-pointer" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── AI ROUTING ── */}
+              <div className="bg-[#0d172b]/50 border border-amber-500/20 rounded-xl p-4 space-y-3">
+                <label className="text-xs font-mono font-bold text-amber-300 block tracking-wider uppercase">
+                  {locale === "ar" ? "🔀 قناة معالجة الذكاء الاصطناعي" : "🔀 AI Process Routing"}
+                </label>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => toggleBackupMode(false)}
+                    className={`px-4 py-2 rounded font-mono text-xs font-bold transition-all cursor-pointer ${!aiMode.isBackupActive ? "bg-emerald-500 text-black shadow-[0_0_10px_rgba(16,185,129,0.3)]" : "bg-black/40 text-gray-500 border border-emerald-950/40"}`}>
+                    {locale === "ar" ? "اتصال مباشر (Live AI)" : "Live AI Core"}
+                  </button>
+                  <button type="button" onClick={() => toggleBackupMode(true)}
+                    className={`px-4 py-2 rounded font-mono text-xs font-bold transition-all cursor-pointer ${aiMode.isBackupActive ? "bg-amber-500 text-black shadow-[0_0_10px_rgba(245,158,11,0.3)]" : "bg-black/40 text-gray-500 border border-emerald-950/40"}`}>
+                    {locale === "ar" ? "محاكي آمن (Sandbox)" : "Sandbox Bypass"}
+                  </button>
+                </div>
+              </div>
+
+              {/* ── RESET ── */}
+              <div className="pt-2 border-t border-emerald-950/30 flex justify-between items-center flex-wrap gap-3">
+                <p className="text-[10px] text-gray-500 font-mono max-w-md">
+                  {locale === "ar" ? "⚠️ تصفير المشاريع سيحذف كل البيانات المحلية نهائياً." : "⚠️ Purge will permanently erase all local project data."}
+                </p>
+                <button onClick={() => {
+                  if (confirm(locale === "ar" ? "هل تريد تصفير كامل السجلات؟" : "Confirm total reset?")) {
+                    setPreviousProjects([]);
+                    localStorage.removeItem("caeos_projects_registry");
+                    localStorage.setItem("caeos_settings", JSON.stringify(DEFAULT_SETTINGS));
+                    setSettings(DEFAULT_SETTINGS);
+                    setRatifierName(DEFAULT_SETTINGS.architectSignature);
+                    setShowSettings(false);
+                    alert(locale === "ar" ? "تمت عملية التصفير بنجاح." : "System reset complete.");
+                  }
+                }} className="px-5 py-2 rounded-lg bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-black text-xs font-mono font-bold border border-red-500/30 transition-all flex items-center gap-2 cursor-pointer">
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{locale === "ar" ? "تصفير المشاريع" : "Purge Projects"}</span>
+                </button>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ─── CONSTITUTION VERSION HISTORY MODAL ─── */}
       {showVersionHistory && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(2,4,10,0.92)" }}>
