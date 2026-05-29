@@ -1,8 +1,8 @@
 # CAEOS — Constitutional AI Engineering Governance Operating System
-## v1.0 — Replit Project Memory & State Documentation
+## v1.1 — Replit Project Memory & State Documentation
 
 **آخر تحديث:** 29 مايو 2026  
-**الحالة:** نشط ويعمل بالكامل
+**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح
 
 ---
 
@@ -19,6 +19,7 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 ### Stack الكامل:
 - **Frontend:** React 19 + TypeScript + Vite 6 + Tailwind CSS 4
 - **Backend:** Express (Node.js) + TSX
+- **Database:** PostgreSQL (Replit managed — DATABASE_URL متاح)
 - **Package Manager:** npm
 - **Port:** 5000
 - **Dev Command:** `npm run dev` → `tsx server.ts`
@@ -27,9 +28,8 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 ### محرك الذكاء الاصطناعي:
 - **النموذج:** `qwen-max` (Alibaba DashScope)
 - **Base URL:** `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`
-- **API Key:** مضمّن في server.ts (env: `DASHSCOPE_API_KEY`)
+- **API Key:** يُحمَّل من `DASHSCOPE_API_KEY` env secret (مع fallback مؤقت)
 - **المتوافق مع:** OpenAI API format
-- **ملاحظة:** تم الانتقال الكامل من Gemini إلى Qwen. حزمة `@google/genai` تم حذفها بالكامل.
 
 ### محركات التحدث (TTS):
 **الترتيب الإلزامي (Smart Cascade):**
@@ -41,11 +41,28 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 
 ---
 
+## 🗄️ قاعدة البيانات (PostgreSQL)
+
+### الجداول المُنشأة:
+| الجدول | الوظيفة |
+|--------|---------|
+| `projects` | المشاريع الرئيسية (name, intent, system_type, locale) |
+| `constitutions` | الدساتير الهندسية (laws JSONB, hash) |
+| `blueprints` | البلوبرنت التقني (folders, files JSONB) |
+| `amendments` | سجل التعديلات (status, score, decision) |
+| `forecasts` | توقعات الصحة المعمارية |
+
+### Auto-Save:
+- عند اكتمال خط الأنابيب (Blueprint + Forecast) → يُحفظ تلقائياً في PostgreSQL
+- localStorage يبقى كـ backup للمشاريع الحالية
+
+---
+
 ## 🛣️ نقاط النهاية (API Endpoints)
 
 | المسار | الوظيفة | Rate Limit |
 |--------|---------|------------|
-| `GET /api/health` | حالة النظام | لا يوجد |
+| `GET /api/health` | حالة النظام + DB + مفاتيح | لا يوجد |
 | `POST /api/settings/backup` | تفعيل/تعطيل وضع المحاكاة | لا يوجد |
 | `POST /api/ai/analyze` | المرحلة 1: استخراج النوايا | 30/دقيقة |
 | `POST /api/ai/interrogate` | المرحلة 2: الاستجواب العميق | 30/دقيقة |
@@ -57,8 +74,14 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 | `POST /api/ai/compare` | مقارنة الأنماط المعمارية | 30/دقيقة |
 | `POST /api/ai/amend` | مراجعة التعديلات | 30/دقيقة |
 | `POST /api/tts` | توليد الصوت (Smart Cascade) | 20/دقيقة |
-
-**ملاحظة مهمة:** المسارات القديمة `/api/gemini/*` تم إزالتها كاملاً واستبدالها بـ `/api/ai/*`.
+| `GET /api/projects` | قائمة المشاريع المحفوظة | لا يوجد |
+| `POST /api/projects` | حفظ مشروع جديد | لا يوجد |
+| `GET /api/projects/:id` | تفاصيل مشروع كامل | لا يوجد |
+| `DELETE /api/projects/:id` | حذف مشروع | لا يوجد |
+| `POST /api/projects/:id/constitution` | حفظ دستور | لا يوجد |
+| `POST /api/projects/:id/blueprint` | حفظ blueprint | لا يوجد |
+| `POST /api/projects/:id/amendments` | حفظ تعديل | لا يوجد |
+| `GET /api/stats` | إحصاءات المنصة | لا يوجد |
 
 ---
 
@@ -66,19 +89,20 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 
 ```
 /
-├── server.ts                          (1700+ سطر — Backend كامل)
+├── server.ts                          (~1912 سطر — Backend كامل + PostgreSQL)
 ├── src/
-│   ├── App.tsx                        (2260+ سطر — Frontend كامل)
+│   ├── App.tsx                        (~2240 سطر — Frontend كامل)
 │   ├── types.ts                       (160 سطر — TypeScript interfaces)
 │   └── components/
 │       ├── ArchitectureGraph.tsx      (613 سطر — D3.js topology map)
+│       ├── ErrorBoundary.tsx          (جديد — React Error Boundary)
 │       ├── SovereignAgentGuide.tsx    (183 سطر — دليل المستخدم)
 │       ├── SovereignAuditor.tsx       (654 سطر — المدقق الأمني)
 │       ├── SovereignComparison.tsx    (238 سطر — المقارنة المعمارية)
 │       ├── SovereignFinalReport.tsx   (1323 سطر — التقرير النهائي)
 │       ├── SovereignVoiceNarrator.tsx (800+ سطر — الراوي الصوتي)
 │       └── ZenAudioEngine.tsx         (362 سطر — محرك الصوت البيئي)
-├── DEVELOPMENT_PLAN.md               (خطة التطوير الشاملة)
+├── DEVELOPMENT_PLAN.md               (خطة التطوير الشاملة — محدّثة)
 ├── replit.md                          (هذا الملف — الذاكرة والتوثيق)
 └── package.json
 ```
@@ -95,7 +119,7 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 5. **التنفيذ والتدقيق (Stage 5):** Blueprint + Forecast + Red Team Auditor
 
 ### الراوي الصوتي:
-- 15+ شخصية راوٍ مميزة (سينمائي، محترف، دراما، طبيعي، أساسي)
+- 18+ شخصية راوٍ مميزة (سينمائي، محترف، دراما، طبيعي، أساسي)
 - لهجة مصرية عامية طبيعية 95%
 - تلقائية التشغيل قابلة للتخصيص
 - Teleprompter مع تظليل الكلمات في الوقت الحقيقي
@@ -107,6 +131,7 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 - **SovereignComparison:** مقارنة المعماريات (Monolith vs Cloud-Native vs Conforming)
 - **ZenAudioEngine:** محرك صوت بيئي (Theta, Ocean, Cosmic waves)
 - **API Playground:** ملعب حي لاختبار الـ API
+- **ErrorBoundary:** حماية المكونات من الانهيار
 
 ---
 
@@ -114,35 +139,39 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 
 | الجانب | الحالة |
 |--------|--------|
-| TTS API Keys | ✅ Server-Side فقط (لا تُرسَل للمتصفح) |
-| AI API Key (Qwen) | ⚠️ مضمّن في server.ts (يُفضَّل نقله لـ env) |
+| TTS API Keys | ✅ Server-Side فقط |
+| مفاتيح AI/TTS | ⚠️ تُحمَّل من env مع fallback (انقل للـ Secrets) |
 | Rate Limiting | ✅ 30 req/min للـ AI، 20 req/min للـ TTS |
 | Input Validation | ✅ تحقق أساسي |
+| Error Boundaries | ✅ مُضافة على المكونات الرئيسية |
 | HTTPS | ✅ عبر Replit proxy |
+
+### المفاتيح المطلوب نقلها لـ Replit Secrets:
+- `DASHSCOPE_API_KEY` — مفتاح محرك الذكاء الاصطناعي
+- `GOOGLE_TTS_KEY` — مفتاح Google Cloud TTS
+- `ELEVENLABS_KEY` — مفتاح ElevenLabs TTS
 
 ---
 
 ## 💾 الحالة والاستمرارية
 
-- **حفظ المشاريع:** `localStorage` فقط (مؤقت)
+- **حفظ المشاريع:** PostgreSQL (أساسي) + `localStorage` (backup)
 - **حفظ الإعدادات:** `localStorage` → مفتاح `caeos_settings`
 - **سجل الراوي:** `localStorage` → مفتاح `caeos_selected_storyteller`
-- **قاعدة بيانات:** لا تُستخدم حالياً (PostgreSQL متاح للمستقبل)
+- **قاعدة بيانات:** PostgreSQL — DATABASE_URL متاح ✅
 
 ---
 
-## 🐛 مشاكل تم حلها
+## 🐛 مشاكل تم حلها (مُحدَّث)
 
-1. **runtime crash `q.options.map is not a function`:** Qwen كان يُرجع string بدل array → تم إصلاحه بـ:
-   - تحسين الـ prompt لتوضيح schema
-   - Backend sanitization في server.ts
-   - Frontend `Array.isArray()` guards
-
-2. **ElevenLabs voice deleted:** صوت Adam القديم محذوف → استبدل بـ Daniel `onwK4e9ZLuTAKqWW03F9`
-
-3. **مفاتيح API مكشوفة في client:** تم نقل جميع مفاتيح TTS إلى server-side
-
-4. **مسارات API تحمل اسم Gemini:** تم الإعادة التسمية الكاملة من `/api/gemini/*` → `/api/ai/*`
+1. **runtime crash `q.options.map is not a function`** → تم إصلاحه
+2. **ElevenLabs voice deleted** → استبدل بـ Daniel
+3. **مفاتيح TTS مكشوفة في client** → نُقلت server-side
+4. **مسارات API Gemini** → إعادة تسمية لـ `/api/ai/*`
+5. **BUG-002: Fake 82% amendment score** → إزالة الـ fallback المُضلل ✅
+6. **BUG-004: ZenAudioEngine ghost oscillators** → إضافة 80ms teardown delay ✅
+7. **لا يوجد Error Boundaries** → إضافة ErrorBoundary.tsx ✅
+8. **لا يوجد DB persistence** → ربط PostgreSQL + Auto-Save ✅
 
 ---
 
@@ -157,14 +186,28 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 
 ---
 
-## 📋 ما تم تنفيذه من خطة التطوير (المرحلة الأولى)
+## 📋 ما تم تنفيذه من خطة التطوير
 
+### المرحلة الصفر — مُنجزة ✅
 - [x] حذف `@google/genai` غير المستخدم
 - [x] إضافة Rate Limiting (express-rate-limit)
 - [x] إعادة تسمية endpoints: `/api/gemini/*` → `/api/ai/*`
 - [x] نقل مفاتيح TTS إلى Server-Side فقط
-- [x] نظام TTS ذكي: Google → ElevenLabs → DashScope (cascade عند نفاد الرصيد)
-- [ ] ربط PostgreSQL (الأولوية القادمة)
+- [x] نظام TTS ذكي: Google → ElevenLabs → DashScope cascade
+- [x] لوحة الإعدادات: إزالة حقول API keys
+
+### المرحلة الأولى — مُنجزة ✅
+- [x] إصلاح Fake Amendment Score (BUG-003)
+- [x] إصلاح ZenAudioEngine Ghost Oscillators (BUG-004)
+- [x] إضافة Error Boundaries على المكونات الرئيسية
+- [x] ربط PostgreSQL + إنشاء Schema الكامل
+- [x] Auto-Save للمشاريع في PostgreSQL
+- [x] 7 endpoints جديدة للـ DB
+- [x] Health endpoint يُظهر حالة DB والمفاتيح
+- [x] تحديث `loadEnvKey()` مع تحذيرات مناسبة
+
+### المتبقي:
+- [ ] **نقل المفاتيح لـ Replit Secrets (أولوية حرجة)**
 - [ ] تصدير PDF + ZIP
 - [ ] AI Streaming (SSE)
 - [ ] GitHub Integration

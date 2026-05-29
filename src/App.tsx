@@ -44,6 +44,7 @@ import { SovereignAuditor } from "./components/SovereignAuditor";
 import { SovereignComparison } from "./components/SovereignComparison";
 import { SovereignFinalReport } from "./components/SovereignFinalReport";
 import { SovereignVoiceNarrator } from "./components/SovereignVoiceNarrator";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 export default function App() {
   // Navigation & Pipeline State
@@ -447,10 +448,11 @@ export default function App() {
       checkBackupStatus(fData);
       setForecast(fData);
 
-      // Save conformed system into local projects history registry
-      const newProj = {
+      // Save conformed system into local projects history registry + PostgreSQL
+      const projName = projectName || (locale === "ar" ? "نظام مجمع سيادي" : "Sovereign Conformed System");
+      const newProj: any = {
         id: "CAEOS-" + Math.floor(Math.random() * 900000 + 100000),
-        name: projectName || (locale === "ar" ? "نظام مجمع سيادي" : "Sovereign Conformed System"),
+        name: projName,
         type: systemType,
         timestamp: new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US") + " " + new Date().toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-US"),
         intent: getCompiledIntent(),
@@ -462,6 +464,34 @@ export default function App() {
         blueprint: bData,
         forecast: fData
       };
+
+      // Save to PostgreSQL (non-blocking, silent on failure)
+      try {
+        const dbRes = await fetch("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: projName, intent: getCompiledIntent(), systemType, locale })
+        });
+        if (dbRes.ok) {
+          const { project } = await dbRes.json();
+          newProj.dbId = project.id;
+          // Save constitution & blueprint in parallel
+          if (constitution) {
+            fetch(`/api/projects/${project.id}/constitution`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ laws: constitution.laws, hash: constitution.hash, voiceSummaryAr: constitution.voiceSummaryAr, voiceSummaryEn: constitution.voiceSummaryEn })
+            }).catch(() => {});
+          }
+          fetch(`/api/projects/${project.id}/blueprint`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ folders: bData.folders, files: bData.files, diagramAscii: bData.architectureDiagramAscii, explanationAr: bData.architectureExplanationAr, explanationEn: bData.architectureExplanationEn })
+          }).catch(() => {});
+        }
+      } catch (_dbErr) {
+        // DB save failure is non-fatal — localStorage still works as backup
+      }
 
       const updatedList = [newProj, ...previousProjects];
       setPreviousProjects(updatedList);
@@ -1848,7 +1878,11 @@ export default function App() {
                   </div>
                 </div>
               ) : (
-                comparison && <SovereignComparison comparison={comparison} locale={locale} />
+                comparison && (
+                  <ErrorBoundary locale={locale} componentName="SovereignComparison">
+                    <SovereignComparison comparison={comparison} locale={locale} />
+                  </ErrorBoundary>
+                )
               )}
             </div>
 
@@ -1948,19 +1982,21 @@ export default function App() {
                 settings={settings}
                 updateSettings={updateSettings}
               />
-              <SovereignFinalReport
-                intent={getCompiledIntent()}
-                systemType={systemType}
-                locale={locale}
-                answers={answers}
-                questions={questions}
-                decisions={decisions}
-                constitution={constitution}
-                blueprint={blueprint}
-                forecast={forecast}
-                comparison={comparison}
-                ratifierName={ratifierName}
-              />
+              <ErrorBoundary locale={locale} componentName="SovereignFinalReport">
+                <SovereignFinalReport
+                  intent={getCompiledIntent()}
+                  systemType={systemType}
+                  locale={locale}
+                  answers={answers}
+                  questions={questions}
+                  decisions={decisions}
+                  constitution={constitution}
+                  blueprint={blueprint}
+                  forecast={forecast}
+                  comparison={comparison}
+                  ratifierName={ratifierName}
+                />
+              </ErrorBoundary>
             </div>
 
             {/* Left Blueprint Area */}
@@ -2030,11 +2066,13 @@ export default function App() {
 
               {/* Dynamic Sovereign Conformance Auditor Dashboard */}
               <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6">
-                <SovereignAuditor 
-                  constitution={constitution} 
-                  blueprint={blueprint} 
-                  locale={locale} 
-                />
+                <ErrorBoundary locale={locale} componentName="SovereignAuditor">
+                  <SovereignAuditor 
+                    constitution={constitution} 
+                    blueprint={blueprint} 
+                    locale={locale} 
+                  />
+                </ErrorBoundary>
               </div>
 
               {/* Conformed system architectures file structure */}
@@ -2085,7 +2123,9 @@ export default function App() {
 
                 {/* Interactive Topology Graph Visualizer */}
                 <div className="pt-6 border-t border-emerald-950/20">
-                  <ArchitectureGraph blueprint={blueprint} locale={locale} />
+                  <ErrorBoundary locale={locale} componentName="ArchitectureGraph">
+                    <ArchitectureGraph blueprint={blueprint} locale={locale} />
+                  </ErrorBoundary>
                 </div>
 
                 {/* Sovereign Agent Guide for Physical Realization */}

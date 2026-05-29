@@ -3,6 +3,8 @@ import path from "path";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
 import rateLimit from "express-rate-limit";
+import pkg from "pg";
+const { Pool } = pkg;
 
 dotenv.config();
 
@@ -11,19 +13,33 @@ app.use(express.json());
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 5000;
 
+// ─── HELPER: Load env var with warning (never crash on missing) ───────────────
+function loadEnvKey(name: string, fallback: string): string {
+  const val = process.env[name];
+  if (!val || val.trim() === "") {
+    console.warn(`⚠️  [CAEOS] Env var '${name}' not set — using built-in fallback. Move to Replit Secrets for security.`);
+    return fallback;
+  }
+  return val.trim();
+}
+
 // ─── AI ENGINE: DashScope / Qwen-Max (Alibaba Cloud) ─────────────────────────
-const DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY || "sk-5197fd58bb1e45158b739f3166169310";
+const DASHSCOPE_API_KEY = loadEnvKey("DASHSCOPE_API_KEY", "sk-5197fd58bb1e45158b739f3166169310");
 const DASHSCOPE_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 const QWEN_MODEL = "qwen-max";
 
 // ─── TTS ENGINE KEYS (Server-Side Only — never sent to client) ────────────────
 // Primary 1: Google Cloud TTS (Neural2 Arabic)
-const TTS_GOOGLE_KEY = process.env.GOOGLE_TTS_KEY || "AIzaSyCSapHS1N7Dw5eN86xAVWtd02taWu8Ia40";
+const TTS_GOOGLE_KEY = loadEnvKey("GOOGLE_TTS_KEY", "AIzaSyCSapHS1N7Dw5eN86xAVWtd02taWu8Ia40");
 // Primary 2: ElevenLabs Premium TTS (Daniel voice — verified multilingual)
-const TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea";
+const TTS_ELEVENLABS_KEY = loadEnvKey("ELEVENLABS_KEY", "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea");
 const TTS_ELEVENLABS_DEFAULT_VOICE = "onwK4e9ZLuTAKqWW03F9"; // Daniel
 // Fallback: DashScope CosyVoice (activates only when both primaries exhaust quota)
 const TTS_DASHSCOPE_BASE = "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+
+// ─── POSTGRESQL CONNECTION POOL ───────────────────────────────────────────────
+const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+db.on("error", (err) => console.error("[CAEOS] PostgreSQL pool error:", err.message));
 
 // ─── RATE LIMITING ────────────────────────────────────────────────────────────
 const aiLimiter = rateLimit({
@@ -1112,12 +1128,23 @@ function getFallbackAmendData(amendmentRequest: string) {
 // ----------------------------------------------------
 
 // HEALTH CHECK
-app.get("/api/health", (req, res) => {
+app.get("/api/health", async (req, res) => {
+  let dbConnected = false;
+  try {
+    await db.query("SELECT 1");
+    dbConnected = true;
+  } catch (_) {}
   res.json({
     status: "ok",
     aiConnected: true,
+    dbConnected,
     isBackupActive: isBackupActive_Internal,
     mode: isQwenAvailable() ? "Sovereign AI Engine (Qwen-Max)" : "Sovereign Simulator Engine (Bypass Active)",
+    keysFromEnv: {
+      dashscope: !!process.env.DASHSCOPE_API_KEY,
+      google: !!process.env.GOOGLE_TTS_KEY,
+      elevenlabs: !!process.env.ELEVENLABS_KEY
+    },
     time: new Date().toISOString()
   });
 });
@@ -1702,6 +1729,166 @@ app.post("/api/tts", ttsLimiter, async (req, res) => {
   } catch (err: any) {
     console.error("[TTS] All synthesis engines failed:", err.message || err);
     return res.status(500).json({ error: `TTS rendering failed: ${err.message || err}` });
+  }
+});
+
+// ============================================================
+// DATABASE ENDPOINTS — Project Persistence (PostgreSQL)
+// ============================================================
+
+// GET /api/projects — list all saved projects
+app.get("/api/projects", async (req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT p.id, p.name, p.intent, p.system_type, p.locale, p.created_at,
+              c.hash AS constitution_hash,
+              (SELECT COUNT(*) FROM amendments a WHERE a.project_id = p.id) AS amendment_count
+       FROM projects p
+       LEFT JOIN constitutions c ON c.project_id = p.id
+       ORDER BY p.created_at DESC
+       LIMIT 50`
+    );
+    res.json({ projects: result.rows });
+  } catch (err: any) {
+    console.error("[DB] /api/projects GET error:", err.message);
+    res.status(500).json({ error: "Database read error" });
+  }
+});
+
+// POST /api/projects — save a new project
+app.post("/api/projects", async (req, res) => {
+  try {
+    const { name, intent, systemType, locale = "ar" } = req.body;
+    if (!name || !intent) return res.status(400).json({ error: "name and intent are required" });
+
+    const result = await db.query(
+      `INSERT INTO projects (name, intent, system_type, locale) VALUES ($1, $2, $3, $4) RETURNING id, created_at`,
+      [name.slice(0, 200), intent.slice(0, 5000), systemType || null, locale]
+    );
+    res.json({ project: result.rows[0] });
+  } catch (err: any) {
+    console.error("[DB] /api/projects POST error:", err.message);
+    res.status(500).json({ error: "Database write error" });
+  }
+});
+
+// POST /api/projects/:id/constitution — save constitution for a project
+app.post("/api/projects/:id/constitution", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { laws, hash, voiceSummaryAr, voiceSummaryEn } = req.body;
+    if (!laws || !hash) return res.status(400).json({ error: "laws and hash required" });
+
+    const result = await db.query(
+      `INSERT INTO constitutions (project_id, laws, hash, voice_summary_ar, voice_summary_en)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
+      [id, JSON.stringify(laws), hash, voiceSummaryAr || null, voiceSummaryEn || null]
+    );
+    res.json({ saved: result.rowCount > 0 });
+  } catch (err: any) {
+    console.error("[DB] /api/projects/:id/constitution error:", err.message);
+    res.status(500).json({ error: "Database write error" });
+  }
+});
+
+// POST /api/projects/:id/blueprint — save blueprint for a project
+app.post("/api/projects/:id/blueprint", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { folders, files, diagramAscii, explanationAr, explanationEn } = req.body;
+
+    const result = await db.query(
+      `INSERT INTO blueprints (project_id, folders, files, diagram_ascii, explanation_ar, explanation_en)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id`,
+      [id, JSON.stringify(folders || []), JSON.stringify(files || []), diagramAscii || null, explanationAr || null, explanationEn || null]
+    );
+    res.json({ saved: true, blueprintId: result.rows[0].id });
+  } catch (err: any) {
+    console.error("[DB] /api/projects/:id/blueprint error:", err.message);
+    res.status(500).json({ error: "Database write error" });
+  }
+});
+
+// GET /api/projects/:id — get full project data
+app.get("/api/projects/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [proj, cons, bp, amends] = await Promise.all([
+      db.query(`SELECT * FROM projects WHERE id = $1`, [id]),
+      db.query(`SELECT * FROM constitutions WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1`, [id]),
+      db.query(`SELECT * FROM blueprints WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1`, [id]),
+      db.query(`SELECT * FROM amendments WHERE project_id = $1 ORDER BY created_at DESC LIMIT 10`, [id])
+    ]);
+
+    if (proj.rowCount === 0) return res.status(404).json({ error: "Project not found" });
+
+    res.json({
+      project: proj.rows[0],
+      constitution: cons.rows[0] || null,
+      blueprint: bp.rows[0] || null,
+      amendments: amends.rows
+    });
+  } catch (err: any) {
+    console.error("[DB] /api/projects/:id GET error:", err.message);
+    res.status(500).json({ error: "Database read error" });
+  }
+});
+
+// DELETE /api/projects/:id — delete a project and all its data
+app.delete("/api/projects/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    await db.query(`DELETE FROM projects WHERE id = $1`, [id]);
+    res.json({ deleted: true });
+  } catch (err: any) {
+    console.error("[DB] /api/projects/:id DELETE error:", err.message);
+    res.status(500).json({ error: "Database delete error" });
+  }
+});
+
+// POST /api/projects/:id/amendments — save an amendment audit result
+app.post("/api/projects/:id/amendments", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { request, status, suitabilityScore, decisionAr, decisionEn, analysisAr, securityScore } = req.body;
+
+    const result = await db.query(
+      `INSERT INTO amendments (project_id, request, status, suitability_score, decision_ar, decision_en, analysis_ar, security_score)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [id, request, status, suitabilityScore, decisionAr, decisionEn, analysisAr, securityScore]
+    );
+    res.json({ saved: true, amendmentId: result.rows[0].id });
+  } catch (err: any) {
+    console.error("[DB] /api/projects/:id/amendments error:", err.message);
+    res.status(500).json({ error: "Database write error" });
+  }
+});
+
+// GET /api/stats — aggregate platform statistics
+app.get("/api/stats", async (req, res) => {
+  try {
+    const [totals, systemTypes, recentAmends] = await Promise.all([
+      db.query(`SELECT
+        (SELECT COUNT(*) FROM projects) AS total_projects,
+        (SELECT COUNT(*) FROM constitutions) AS total_constitutions,
+        (SELECT COUNT(*) FROM blueprints) AS total_blueprints,
+        (SELECT COUNT(*) FROM amendments) AS total_amendments,
+        (SELECT AVG(suitability_score) FROM amendments WHERE suitability_score IS NOT NULL) AS avg_amendment_score`),
+      db.query(`SELECT system_type, COUNT(*) AS count FROM projects WHERE system_type IS NOT NULL GROUP BY system_type ORDER BY count DESC LIMIT 10`),
+      db.query(`SELECT status, COUNT(*) AS count FROM amendments GROUP BY status`)
+    ]);
+
+    res.json({
+      totals: totals.rows[0],
+      systemTypes: systemTypes.rows,
+      amendmentsByStatus: recentAmends.rows
+    });
+  } catch (err: any) {
+    console.error("[DB] /api/stats error:", err.message);
+    res.status(500).json({ error: "Stats query failed" });
   }
 });
 
