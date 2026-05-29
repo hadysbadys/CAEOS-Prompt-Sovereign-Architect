@@ -6,9 +6,13 @@ import rateLimit from "express-rate-limit";
 import pkg from "pg";
 import { z } from "zod";
 import { createRequire } from "module";
-// archiver is CJS-only; createRequire works in tsx (ESM) and esbuild CJS
-// (esbuild transforms import.meta.url → new URL("file:" + __filename) in CJS output)
-const archiver = createRequire(import.meta.url)("archiver") as typeof import("archiver");
+// archiver is CJS-only — use __dirname (CJS global, defined in esbuild prod output)
+// or import.meta.url (ESM, defined in tsx dev). Ternary short-circuits so only
+// the correct branch is evaluated at runtime in each environment.
+const _archRequire = createRequire(
+  typeof __dirname !== "undefined" ? `file://${__dirname}/` : import.meta.url
+);
+const archiver = _archRequire("archiver") as typeof import("archiver");
 const { Pool } = pkg;
 
 dotenv.config();

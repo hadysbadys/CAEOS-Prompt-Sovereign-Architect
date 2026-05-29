@@ -14,10 +14,27 @@ const archiver = require("archiver");
 ```
 esbuild عند `--format=cjs` يُحوِّل `import.meta.url` إلى `undefined` لأن CJS لا يعرفه.
 
-## الحل
+## الحل الصحيح النهائي
 ```ts
-// ✅ import مباشر يعمل دائماً
+// ✅ ternary يُحدد البيئة في runtime — short-circuit يضمن الفرع الصحيح فقط يُنفَّذ
+import { createRequire } from "module";
+const _archRequire = createRequire(
+  typeof __dirname !== "undefined" ? `file://${__dirname}/` : import.meta.url
+);
+const archiver = _archRequire("archiver") as typeof import("archiver");
+```
+
+**السبب**: في CJS/esbuild، `__dirname` موجود و`import.meta` يصبح `{}` (url=undefined).  
+الـ ternary يختار `file://${__dirname}/` فقط ✅ — الفرع الآخر لا يُنفَّذ.  
+في tsx/ESM، `__dirname` غير موجود → الـ ternary يختار `import.meta.url` ✅
+
+## حلول خاطئة تجنبها
+```ts
+// ❌ يفشل في tsx/ESM — archiver لا يملك default export في ESM
 import archiver from "archiver";
+
+// ❌ يفشل في node dist/server.cjs — import.meta.url = undefined في esbuild CJS
+const archiver = createRequire(import.meta.url)("archiver");
 ```
 
 ## Build Command المستخدم

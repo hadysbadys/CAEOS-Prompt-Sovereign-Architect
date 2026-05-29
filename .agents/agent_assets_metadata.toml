@@ -1,5 +1,34 @@
 uploads = []
-generated = []
+
+[[generated]]
+id = "zZuqJjozKXcMoy2qCbUsb"
+uri = "file://public/images/constitution.png"
+type = "image"
+title = "AI Constitution Document"
+
+[[generated]]
+id = "X87Q7wpAxxCqvOs1kEFIf"
+uri = "file://public/images/architecture.png"
+type = "image"
+title = "Architecture Graph"
+
+[[generated]]
+id = "W4U8C65Oxo8r2Y-3ron5f"
+uri = "file://public/images/core.png"
+type = "image"
+title = "Sovereign AI Core"
+
+[[generated]]
+id = "QwxJMNmEQNRyZLPmgZUIW"
+uri = "file://public/images/circuits.png"
+type = "image"
+title = "circuit patterns dark"
+
+[[generated]]
+id = "1dXmEHSRV2LhaFvh78jas"
+uri = "file://public/images/constitution-art.png"
+type = "image"
+title = "constitutional document"
 
 [[outputs]]
 id = "X0PO6121FCVInadLoRw1J"
