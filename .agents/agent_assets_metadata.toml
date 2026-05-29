@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "X0PO6121FCVInadLoRw1J"
+uri = "file://DEVELOPMENT_PLAN.md"
+type = "text"
+title = "CAEOS — خطة التطوير الاستراتيجية الشاملة v2.0"
