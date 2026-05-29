@@ -58,6 +58,7 @@ import { ZenAudioEngine } from "./components/ZenAudioEngine";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { StageLoadingSkeleton } from "./components/StageLoadingSkeleton";
 import { OnboardingGuide } from "./components/OnboardingGuide";
+import { IntentComposer } from "./components/IntentComposer";
 
 // ── Lazy imports (heavy components — loaded on demand) ──
 const ArchitectureGraph   = lazy(() => import("./components/ArchitectureGraph").then(m => ({ default: m.ArchitectureGraph })));
@@ -1040,7 +1041,7 @@ export default function App() {
                 aiMode.connected ? "bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.5)]" : "bg-amber-400 animate-pulse"
               }`} />
               <span className="font-bold uppercase tracking-wide text-[10px]">
-                {aiMode.isBackupActive ? "RESILIENCE MODE" : aiMode.connected ? "QWEN-MAX ACTIVE" : "SIMULATOR"}
+                {aiMode.isBackupActive ? "RESILIENCE MODE" : aiMode.connected ? "QWEN3-MAX ACTIVE" : "SIMULATOR"}
               </span>
             </div>
           </div>
@@ -1097,34 +1098,45 @@ export default function App() {
         <section className="border-b border-emerald-950/25 py-4 px-4 overflow-x-auto scrollbar-none" style={{ background: "linear-gradient(180deg, rgba(5,10,20,0.9) 0%, rgba(4,6,11,0.95) 100%)" }} id="pipeline_tracker">
           <div className="max-w-7xl mx-auto flex items-center justify-between min-w-[680px] text-xs font-mono gap-2">
             {[
-              { idx: 1, titleAr: "تحليل النوايا", titleEn: "Intent", icon: "🔍" },
-              { idx: 2, titleAr: "الاستجواب", titleEn: "Interrogation", icon: "🎯" },
-              { idx: 3, titleAr: "مجلس القرارات", titleEn: "Decisions", icon: "⚖️" },
-              { idx: 4, titleAr: "الدستور", titleEn: "Constitution", icon: "📜" },
-              { idx: 5, titleAr: "البلوبرنت", titleEn: "Blueprint", icon: "🏗️" }
+              { idx: 1, titleAr: "تحليل النوايا", titleEn: "Intent", icon: "🔍", navigateTo: 1 },
+              { idx: 2, titleAr: "الاستجواب", titleEn: "Interrogation", icon: "🎯", navigateTo: 1 },
+              { idx: 3, titleAr: "مجلس القرارات", titleEn: "Decisions", icon: "⚖️", navigateTo: 2 },
+              { idx: 4, titleAr: "الدستور", titleEn: "Constitution", icon: "📜", navigateTo: 3 },
+              { idx: 5, titleAr: "البلوبرنت", titleEn: "Blueprint", icon: "🏗️", navigateTo: 4 }
             ].map((step, sIdx) => {
               const isActive = currentStep === sIdx;
               const isPast = currentStep > sIdx;
+              const canNavigate = isPast && currentStep !== step.navigateTo;
               return (
                 <div key={sIdx} className="flex items-center gap-1.5 flex-1 last:flex-initial">
-                  {/* Step circle */}
-                  <div className="flex items-center gap-2 shrink-0">
+                  {/* Step circle — clickable when done */}
+                  <div
+                    className={`flex items-center gap-2 shrink-0 ${canNavigate ? 'cursor-pointer group/step' : ''}`}
+                    onClick={canNavigate ? () => setCurrentStep(step.navigateTo) : undefined}
+                    title={canNavigate ? (locale === "ar" ? `العودة لمرحلة: ${step.titleAr}` : `Go back to: ${step.titleEn}`) : undefined}
+                  >
                     <div className={`relative h-8 w-8 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-500 ${
                       isActive
                         ? 'bg-gradient-to-br from-emerald-400 to-emerald-600 text-black shadow-[0_0_16px_rgba(16,185,129,0.5),0_0_32px_rgba(16,185,129,0.2)]'
                         : isPast
-                        ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/40'
+                        ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/40 group-hover/step:border-emerald-400/70 group-hover/step:bg-emerald-900/40 group-hover/step:shadow-[0_0_8px_rgba(16,185,129,0.3)]'
                         : 'bg-[#0a1020] text-gray-600 border border-gray-800/60'
                     }`}>
                       {isPast ? <CheckCircle className="h-3.5 w-3.5 text-emerald-400" /> : <span>{step.icon}</span>}
                       {isActive && <span className="absolute inset-0 rounded-full bg-emerald-400/20 animate-ping" />}
                     </div>
                     <div className="text-start">
-                      <div className={`font-bold text-[11px] leading-tight transition-colors ${isActive ? 'text-white' : isPast ? 'text-emerald-500/70' : 'text-gray-600'}`}>
+                      <div className={`font-bold text-[11px] leading-tight transition-colors ${isActive ? 'text-white' : isPast ? 'text-emerald-500/70 group-hover/step:text-emerald-300' : 'text-gray-600'}`}>
                         {locale === "ar" ? step.titleAr : step.titleEn}
                       </div>
-                      <div className={`text-[9px] leading-none mt-0.5 font-mono ${isActive ? 'text-emerald-400' : isPast ? 'text-emerald-600/60' : 'text-gray-700'}`}>
-                        {isPast ? (locale === "ar" ? "✓ مكتمل" : "✓ Done") : isActive ? (locale === "ar" ? "● نشط" : "● Active") : (locale === "ar" ? "○ انتظار" : "○ Pending")}
+                      <div className={`text-[9px] leading-none mt-0.5 font-mono ${isActive ? 'text-emerald-400' : isPast ? 'text-emerald-600/60 group-hover/step:text-emerald-500' : 'text-gray-700'}`}>
+                        {isPast
+                          ? (canNavigate
+                              ? (locale === "ar" ? "← عودة" : "← click")
+                              : (locale === "ar" ? "✓ مكتمل" : "✓ Done"))
+                          : isActive
+                          ? (locale === "ar" ? "● نشط" : "● Active")
+                          : (locale === "ar" ? "○ انتظار" : "○ Pending")}
                       </div>
                     </div>
                   </div>
@@ -1565,234 +1577,25 @@ export default function App() {
               </div>
             </div>
 
-            {/* Main input card and presets panel */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Core design builder input */}
-              <div className="lg:col-span-7 glass-card-elevated rounded-2xl p-7 space-y-6 relative" id="intent_input_card">
-                {/* Status badge */}
-                <div className="absolute top-5 right-5 flex items-center gap-2">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
-                  <span className="text-[9px] text-emerald-400/70 font-mono uppercase tracking-widest">{locale === "ar" ? "جاهز للتحليل" : "Ready"}</span>
-                </div>
-
-                {/* Card title */}
-                <div className="space-y-1 border-b border-emerald-950/40 pb-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-7 w-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-                      <Cpu className="h-3.5 w-3.5 text-emerald-400" />
-                    </div>
-                    <h3 className="text-sm font-bold text-white">{locale === "ar" ? "محرك استخراج الحوكمة" : "Governance Extraction Engine"}</h3>
-                  </div>
-                  <p className="text-[11px] text-gray-500 font-mono pr-2">
-                    {locale === "ar" ? "أدخل فكرتك ← سيحللها الذكاء الاصطناعي ← ويُصدر دستوراً هندسياً كاملاً" : "Input idea → AI analyzes → Full engineering constitution generated"}
-                  </p>
-                </div>
-
-                {/* 1. Project Name */}
-                <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase font-bold text-gray-400 block tracking-widest flex items-center gap-2">
-                    <span className="h-1 w-3 bg-emerald-500 rounded-full inline-block" />
-                    {locale === "ar" ? "اسم المشروع *" : "Project Name *"}
-                  </label>
-                  <input
-                    type="text"
-                    value={projectName}
-                    onChange={(e) => setProjectName(e.target.value)}
-                    placeholder={locale === "ar" ? "مثال: منصة إدارة الخدمات المنزلية" : "e.g., Home Services Platform"}
-                    className="input-glow w-full bg-[#040710]/80 border border-emerald-950/60 rounded-xl px-4 py-3 text-sm text-gray-100 placeholder-gray-700 focus:outline-none transition-all font-mono"
-                  />
-                </div>
-
-                {/* 2. System Type cards */}
-                <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase font-bold text-gray-400 block tracking-widest flex items-center gap-2">
-                    <span className="h-1 w-3 bg-cyan-500 rounded-full inline-block" />
-                    {locale === "ar" ? "نوع النظام" : "System Type"}
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {SYSTEM_TYPES.map((type) => {
-                      const isSelected = systemType === type.value;
-                      return (
-                        <button
-                          key={type.value}
-                          type="button"
-                          onClick={() => setSystemType(type.value)}
-                          className={`p-2.5 rounded-xl border text-start transition-all duration-200 cursor-pointer ${
-                            isSelected
-                              ? "bg-emerald-500/10 border-emerald-500/60 text-emerald-300 font-bold shadow-[0_0_16px_rgba(16,185,129,0.12),inset_0_1px_0_rgba(16,185,129,0.1)]"
-                              : "bg-[#040710]/60 border-emerald-950/40 text-gray-500 hover:border-emerald-500/25 hover:text-gray-300 hover:bg-emerald-950/20"
-                          }`}
-                        >
-                          <div className="text-[11px] font-mono leading-tight truncate">
-                            {locale === "ar" ? type.labelAr : type.labelEn}
-                          </div>
-                          <div className={`text-[8px] uppercase tracking-widest mt-0.5 font-mono ${isSelected ? 'text-emerald-500/70' : 'text-gray-700'}`}>
-                            {type.value}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 3. Project Description */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[10px] font-mono uppercase font-bold text-gray-400 tracking-widest flex items-center gap-2">
-                      <span className="h-1 w-3 bg-purple-500 rounded-full inline-block" />
-                      {locale === "ar" ? "وصف المشروع *" : "Project Description *"}
-                    </label>
-                    <span className={`text-[9px] font-mono transition-colors ${rawIntent.length > 800 ? 'text-amber-400' : 'text-gray-700'}`}>
-                      {rawIntent.length}/1500
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-gray-600 leading-normal">
-                    {locale === "ar"
-                      ? "اشرح الهدف، المستخدمين، المشكلة، والمتطلبات — كلما كان الوصف أدق، كان الدستور أشمل."
-                      : "Explain goal, users, problem, and requirements — the more precise, the more comprehensive the constitution."}
-                  </p>
-                  <textarea
-                    id="intent_textarea"
-                    value={rawIntent}
-                    onChange={(e) => setRawIntent(e.target.value)}
-                    rows={5}
-                    placeholder={locale === "ar" ? "مثال: أريد إنشاء نظام لتنظيم وجدولة الخدمات المنزلية يدعم حجز العمال، دفع آلي آمن، متابعة حية لموقع الفني عبر الخريطة وصلاحيات صارمة لمنع التلاعب بالتقييم..." : "Describe e.g., On-demand cleaning marketplace, automated order dispatch routes, stripe integration, security logging, and role base access barriers for mechanics..."}
-                    className="input-glow w-full bg-[#040710]/80 border border-emerald-950/60 rounded-xl p-4 text-sm text-gray-100 placeholder-gray-700 focus:outline-none transition-all resize-none font-mono leading-relaxed"
-                  />
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-1">
-                  <div className="flex items-center gap-2 text-[10px] text-gray-600 font-mono">
-                    <Shield className="h-3 w-3 text-emerald-700" />
-                    <span>{locale === "ar" ? "يعمل بمحرك qwen-max — لا حفظ للبيانات" : "Powered by qwen-max — no data stored"}</span>
-                  </div>
-                  <button
-                    id="btn_analyze_intent"
-                    onClick={() => {
-                      if (!projectName.trim()) {
-                        addToast('warn', locale === "ar" ? "يرجى كتابة اسم المشروع أولاً." : "Please type your project name first.");
-                        return;
-                      }
-                      if (!rawIntent.trim()) {
-                        addToast('warn', locale === "ar" ? "يرجى كتابة وصف فكرة مشروعك أولاً." : "Please type your project description first.");
-                        return;
-                      }
-                      executeIntentAnalysis(getCompiledIntent());
-                    }}
-                    className="btn-primary w-full sm:w-auto px-7 py-3 rounded-xl font-mono text-sm flex items-center justify-center gap-2 group cursor-pointer"
-                  >
-                    <Zap className="h-4 w-4" />
-                    <span>{locale === "ar" ? "بدء استخراج الحوكمة" : "Initiate Governance"}</span>
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Dynamic Presets (Right side bento grid) */}
-              <div className="lg:col-span-5 space-y-5" id="presets_container">
-                <div className="flex items-center gap-2">
-                  <div className="h-6 w-6 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
-                    <Zap className="h-3 w-3 text-cyan-400" />
-                  </div>
-                  <span className="text-xs font-mono uppercase font-bold text-gray-300 tracking-wider">
-                    {locale === "ar" ? "قوالب جاهزة — تحميل فوري" : "Quick-start Templates"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3">
-                  {[
-                    { ...PRESETS[0], icon: "🛒", accent: "#10b981", badge: locale === "ar" ? "سوق" : "Market" },
-                    { ...PRESETS[1], icon: "💰", accent: "#06b6d4", badge: locale === "ar" ? "مالية" : "Finance" },
-                    { ...PRESETS[2], icon: "🔐", accent: "#a855f7", badge: locale === "ar" ? "أمان" : "Secure" },
-                  ].map((p, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => handlePresetSelect(p)}
-                      className="preset-accent-top feature-card glass-card rounded-xl p-4 cursor-pointer group space-y-2.5 relative overflow-hidden"
-                    >
-                      {/* Hover glow */}
-                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none rounded-xl" style={{ background: `radial-gradient(circle at top right, ${p.accent}10, transparent 60%)` }} />
-
-                      <div className="flex items-start justify-between gap-3 relative">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-xl shrink-0">{p.icon}</span>
-                          <div>
-                            <h4 className="text-xs font-bold text-white group-hover:text-emerald-300 transition-colors leading-tight">
-                              {locale === "ar" ? p.titleAr : p.titleEn}
-                            </h4>
-                            <span className="text-[9px] font-mono uppercase tracking-widest mt-0.5 block" style={{ color: p.accent + "99" }}>{p.badge}</span>
-                          </div>
-                        </div>
-                        <div className="shrink-0 h-6 w-6 rounded-full bg-white/5 border border-white/10 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all group-hover:border-emerald-500/30 group-hover:bg-emerald-500/10">
-                          <ArrowRight className="h-3 w-3 text-emerald-400" />
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-gray-500 leading-relaxed line-clamp-2 relative">
-                        {locale === "ar" ? p.descAr : p.descEn}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                {/* HISTORICAL BLUEPRINTS REGISTRY */}
-                {previousProjects.length > 0 && (
-                  <div className="space-y-3 pt-4 border-t border-emerald-950/30" id="historical_projects_registry">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <FileCode className="h-3.5 w-3.5 text-emerald-400" />
-                        <span className="text-[11px] font-mono uppercase font-bold text-gray-400 tracking-wider">
-                          {locale === "ar" ? "المشاريع المحفوظة" : "Saved Projects"} ({previousProjects.length})
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => {
-                          if (confirm(locale === "ar" ? "هل أنت متأكد من تصفير وحذف جميع سجلات المشاريع؟" : "Are you sure you want to clear all history blueprints?")) {
-                            setPreviousProjects([]);
-                            localStorage.removeItem("caeos_projects_registry");
-                          }
-                        }}
-                        className="text-[9px] font-mono text-red-400/60 hover:text-red-300 flex items-center gap-1 cursor-pointer bg-transparent border-0 transition-colors"
-                      >
-                        <Trash2 className="h-2.5 w-2.5" />
-                        <span>{locale === "ar" ? "مسح" : "Clear"}</span>
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 max-h-[300px] overflow-y-auto scrollbar-thin pr-1">
-                      {previousProjects.map((proj, pIdx) => {
-                        return (
-                          <div
-                            key={proj.id || pIdx}
-                            onClick={() => loadProjectIntoState(proj)}
-                            className="feature-card glass-card rounded-xl p-3 cursor-pointer group space-y-1.5 relative text-start overflow-hidden"
-                          >
-                            <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-emerald-500/30 rounded-full group-hover:bg-emerald-500/60 transition-colors" />
-                            <div className="flex justify-between items-center pl-2">
-                              <span className="text-[10px] font-mono text-emerald-500/80 font-bold tracking-tight">
-                                {proj.id || "CAEOS-" + pIdx}
-                              </span>
-                              <span className="text-[9px] text-gray-700 font-mono">{proj.timestamp}</span>
-                            </div>
-                            <div className="pl-2">
-                              <h4 className="text-[11px] font-bold text-gray-200 group-hover:text-white transition-colors leading-tight">{proj.name}</h4>
-                              <div className="flex items-center gap-2 mt-1">
-                                <span className="text-[9px] bg-emerald-500/8 text-emerald-400 px-1.5 py-0.5 rounded font-mono uppercase border border-emerald-500/15">
-                                  {proj.type}
-                                </span>
-                                <span className="text-[9px] text-emerald-600/60 font-mono">✓ {locale === "ar" ? "معمّد" : "Sealed"}</span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+            {/* Main input card and presets panel — IntentComposer */}
+            <IntentComposer
+              projectName={projectName}
+              setProjectName={setProjectName}
+              systemType={systemType}
+              setSystemType={setSystemType}
+              rawIntent={rawIntent}
+              setRawIntent={setRawIntent}
+              locale={locale}
+              onSubmit={() => executeIntentAnalysis(getCompiledIntent())}
+              loading={loading}
+              addToast={addToast}
+              previousProjects={previousProjects}
+              onLoadProject={loadProjectIntoState}
+              onClearProjects={() => {
+                setPreviousProjects([]);
+                localStorage.removeItem("caeos_projects_registry");
+              }}
+            />
           </div>
         )}
 

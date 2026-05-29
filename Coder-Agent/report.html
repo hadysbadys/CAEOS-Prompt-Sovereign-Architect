@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open Claude Code - التقرير الشامل</title>
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --bg-card: #1c2128;
+            --border-color: #30363d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-muted: #6e7681;
+            --accent-blue: #58a6ff;
+            --accent-green: #3fb950;
+            --accent-orange: #d29922;
+            --accent-red: #f85149;
+            --accent-purple: #bc8cff;
+            --accent-cyan: #39d2c0;
+            --accent-pink: #f778ba;
+            --shadow: 0 4px 24px rgba(0,0,0,0.4);
+            --radius: 12px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 50%, #1c2128 100%);
+            border-bottom: 1px solid var(--border-color);
+            padding: 20px 40px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            backdrop-filter: blur(20px);
+        }
+
+        .header-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--accent-blue);
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+        }
+
+        .header-meta {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .header-meta span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .header-meta .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent-green);
+        }
+
+        /* Search & Controls */
+        .controls {
+            max-width: 1400px;
+            margin: 24px auto 0;
+            padding: 0 40px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 280px;
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 12px 16px 12px 44px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: var(--transition);
+            outline: none;
+        }
+
+        .search-box input:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.15);
+        }
+
+        .search-box::before {
+            content: "🔍";
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.9rem;
+        }
+
+        .filter-btn {
+            padding: 10px 20px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: var(--transition);
+        }
+
+        .filter-btn:hover, .filter-btn.active {
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+            background: rgba(88, 166, 255, 0.08);
+        }
+
+        /* Navigation Tabs */
+        .nav-tabs {
+            max-width: 1400px;
+            margin: 20px auto 0;
+            padding: 0 40px;
+            display: flex;
+            gap: 4px;
+            overflow-x: auto;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0;
+        }
+
+        .nav-tab {
+            padding: 10px 20px;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.9rem;
+            border-bottom: 2px solid transparent;
+            transition: var(--transition);
+            white-space: nowrap;
+        }
+
+        .nav-tab:hover { color: var(--text-primary); }
+        .nav-tab.active {
+            color: var(--accent-blue);
+            border-bottom-color: var(--accent-blue);
+        }
+
+        /* Main Content */
+        .main {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px 40px 60px;
+        }
+
+        /* Section */
+        .section {
+            margin-bottom: 48px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-title .icon {
+            font-size: 1.4rem;
+        }
+
+        .section-desc {
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+            font-size: 0.95rem;
+        }
+
+        /* Cards Grid */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+            gap: 16px;
+        }
+
+        /* Tool Card */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 20px;
+            transition: var(--transition);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple));
+            opacity: 0;
+            transition: var(--transition);
+        }
+
+        .card:hover {
+            border-color: rgba(88, 166, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow);
+        }
+
+        .card:hover::before { opacity: 1; }
+
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .card-title {
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--accent-blue);
+        }
+
+        .card-badge {
+            font-size: 0.7rem;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .badge-destructive { background: rgba(248, 81, 73, 0.15); color: var(--accent-red); }
+        .badge-readonly { background: rgba(63, 185, 80, 0.15); color: var(--accent-green); }
+        .badge-internal { background: rgba(188, 140, 255, 0.15); color: var(--accent-purple); }
+        .badge-openworld { background: rgba(57, 210, 192, 0.15); color: var(--accent-cyan); }
+
+        .card-file {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            font-family: 'Cascadia Code', 'Fira Code', monospace;
+        }
+
+        .card-desc {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            margin-bottom: 14px;
+            line-height: 1.6;
+        }
+
+        .card-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .meta-tag {
+            font-size: 0.75rem;
+            padding: 3px 10px;
+            background: var(--bg-tertiary);
+            border-radius: 6px;
+            color: var(--text-secondary);
+            font-family: monospace;
+        }
+
+        /* Permission Table */
+        .perm-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        .perm-table th {
+            background: var(--bg-tertiary);
+            padding: 14px 18px;
+            text-align: right;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .perm-table td {
+            padding: 12px 18px;
+            font-size: 0.88rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        .perm-table tr:last-child td { border-bottom: none; }
+        .perm-table tr:hover td { background: rgba(88, 166, 255, 0.03); }
+
+        .mode-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .mode-default { background: rgba(139, 148, 158, 0.15); color: var(--text-secondary); }
+        .mode-plan { background: rgba(210, 153, 34, 0.15); color: var(--accent-orange); }
+        .mode-accept { background: rgba(63, 185, 80, 0.15); color: var(--accent-green); }
+        .mode-bypass { background: rgba(248, 81, 73, 0.15); color: var(--accent-red); }
+        .mode-auto { background: rgba(210, 153, 34, 0.15); color: var(--accent-orange); }
+
+        /* Agent Cards */
+        .agent-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 24px;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .agent-card:hover {
+            border-color: rgba(188, 140, 255, 0.3);
+            box-shadow: var(--shadow);
+        }
+
+        .agent-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+        }
+
+        .agent-general::before { background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan)); }
+        .agent-explore::before { background: linear-gradient(90deg, var(--accent-green), var(--accent-cyan)); }
+        .agent-plan::before { background: linear-gradient(90deg, var(--accent-orange), var(--accent-pink)); }
+        .agent-verify::before { background: linear-gradient(90deg, var(--accent-purple), var(--accent-pink)); }
+        .agent-guide::before { background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue)); }
+
+        .agent-type {
+            font-size: 0.75rem;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+
+        .agent-type-general { background: rgba(88, 166, 255, 0.15); color: var(--accent-blue); }
+        .agent-type-explore { background: rgba(63, 185, 80, 0.15); color: var(--accent-green); }
+        .agent-type-plan { background: rgba(210, 153, 34, 0.15); color: var(--accent-orange); }
+        .agent-type-verify { background: rgba(188, 140, 255, 0.15); color: var(--accent-purple); }
+        .agent-type-guide { background: rgba(57, 210, 192, 0.15); color: var(--accent-cyan); }
+
+        .agent-name {
+            font-size: 1.15rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .agent-when {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            font-style: italic;
+        }
+
+        /* Code Block */
+        .code-block {
+            background: #0d1117;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.82rem;
+            line-height: 1.6;
+            overflow-x: auto;
+            color: var(--accent-cyan);
+            margin: 12px 0;
+        }
+
+        .code-block .keyword { color: var(--accent-purple); }
+        .code-block .string { color: var(--accent-green); }
+        .code-block .comment { color: var(--text-muted); font-style: italic; }
+        .code-block .func { color: var(--accent-blue); }
+        .code-block .type { color: var(--accent-orange); }
+
+        /* Flow Diagram */
+        .flow-diagram {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 24px;
+            overflow-x: auto;
+        }
+
+        .flow-step {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 0;
+            position: relative;
+        }
+
+        .flow-step:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            left: 18px;
+            top: 48px;
+            bottom: -12px;
+            width: 2px;
+            background: var(--border-color);
+        }
+
+        .flow-num {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            border: 2px solid var(--accent-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--accent-blue);
+            flex-shrink: 0;
+        }
+
+        .flow-content {
+            flex: 1;
+        }
+
+        .flow-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-bottom: 2px;
+        }
+
+        .flow-desc {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+
+        /* Permission Steps */
+        .perm-steps {
+            display: grid;
+            gap: 12px;
+        }
+
+        .perm-step {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            transition: var(--transition);
+        }
+
+        .perm-step:hover {
+            border-color: rgba(88, 166, 255, 0.2);
+        }
+
+        .step-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: rgba(88, 166, 255, 0.1);
+            color: var(--accent-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 20px;
+            text-align: center;
+            transition: var(--transition);
+        }
+
+        .stat-card:hover {
+            border-color: rgba(88, 166, 255, 0.3);
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--accent-blue);
+            line-height: 1.2;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* Collapsible */
+        .collapsible {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+
+        .collapsible-header {
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: var(--transition);
+            user-select: none;
+        }
+
+        .collapsible-header:hover { background: var(--bg-tertiary); }
+
+        .collapsible-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .collapsible-arrow {
+            transition: var(--transition);
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .collapsible.open .collapsible-arrow {
+            transform: rotate(180deg);
+        }
+
+        .collapsible-body {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .collapsible.open .collapsible-body {
+            max-height: 5000px;
+        }
+
+        .collapsible-content {
+            padding: 0 20px 20px;
+        }
+
+        /* Category Filter */
+        .category-filter {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .cat-btn {
+            padding: 6px 16px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.82rem;
+            transition: var(--transition);
+        }
+
+        .cat-btn:hover, .cat-btn.active {
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+            background: rgba(88, 166, 255, 0.08);
+        }
+
+        /* Examples Grid */
+        .examples-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 16px;
+        }
+
+        .example-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 20px;
+            transition: var(--transition);
+        }
+
+        .example-card:hover {
+            border-color: rgba(57, 210, 192, 0.3);
+        }
+
+        .example-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header { padding: 16px 20px; }
+            .main { padding: 20px 20px 40px; }
+            .controls { padding: 0 20px; }
+            .nav-tabs { padding: 0 20px; }
+            .cards-grid { grid-template-columns: 1fr; }
+            .header-inner { flex-direction: column; align-items: flex-start; }
+        }
+
+        /* Hidden */
+        .hidden { display: none !important; }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+            margin-top: 32px;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--bg-card);
+            border: 1px solid var(--accent-green);
+            color: var(--accent-green);
+            padding: 12px 20px;
+            border-radius: var(--radius);
+            font-size: 0.9rem;
+            z-index: 9999;
+            animation: slideUp 0.3s ease;
+            display: none;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Glow effects */
+        .glow-blue { box-shadow: 0 0 20px rgba(88, 166, 255, 0.1); }
+        .glow-purple { box-shadow: 0 0 20px rgba(188, 140, 255, 0.1); }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+    <div class="header-inner">
+        <div class="logo">
+            <div class="logo-icon">🤖</div>
+            <span>Open Claude Code — التقرير الشامل</span>
+        </div>
+        <div class="header-meta">
+            <span><div class="dot"></div>نشط</span>
+            <span>📅 2026-04-26</span>
+            <span>🖥️ Windows 11 Pro</span>
+            <span>⚡ Bun Runtime</span>
+        </div>
+    </div>
+</header>
+
+<!-- Search & Filters -->
+<div class="controls">
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="ابحث في الأدوات، الأيجينتات، الصلاحيات..." oninput="filterContent()">
+    </div>
+    <button class="filter-btn" onclick="filterByCategory('all')" id="btn-all">الكل</button>
+    <button class="filter-btn" onclick="filterByCategory('tools')" id="btn-tools">الأدوات</button>
+    <button class="filter-btn" onclick="filterByCategory('agents')" id="btn-agents">الأيجينتات</button>
+    <button class="filter-btn" onclick="filterByCategory('permissions')" id="btn-permissions">الصلاحيات</button>
+</div>
+
+<!-- Navigation Tabs -->
+<div class="nav-tabs">
+    <button class="nav-tab active" onclick="showSection('overview')">📊 نظرة عامة</button>
+    <button class="nav-tab" onclick="showSection('permissions')">🔐 الصلاحيات</button>
+    <button class="nav-tab" onclick="showSection('tools')">🛠️ الأدوات</button>
+    <button class="nav-tab" onclick="showSection('agents')">🤖 الأيجينتات</button>
+    <button class="nav-tab" onclick="showSection('control')">🎛️ التحكم</button>
+    <button class="nav-tab" onclick="showSection('examples')">💡 الأمثلة</button>
+</div>
+
+<!-- Main Content -->
+<div class="main">
+
+    <!-- ==================== OVERVIEW ==================== -->
+    <div class="section" id="sec-overview">
+        <div class="section-title"><span class="icon">📊</span> نظرة عامة على النظام</div>
+        <div class="section-desc">ملخص شامل لـ Open Claude Code — الصلاحيات، الأدوات، والأيجينتات في مشروع واحد.</div>
+
+        <div class="stats-bar">
+            <div class="stat-card glow-blue">
+                <div class="stat-number">42+</div>
+                <div class="stat-label">أداة (Tool)</div>
+            </div>
+            <div class="stat-card glow-purple">
+                <div class="stat-number">6</div>
+                <div class="stat-label">أيجينت مدمج</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">6</div>
+                <div class="stat-label">أوضاع الصلاحية</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">5</div>
+                <div class="stat-label">أوضاع التشغيل</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">40+</div>
+                <div class="stat-label">ملف مصدري</div>
+            </div>
+        </div>
+
+        <!-- Permission Modes Table -->
+        <div class="section-title" style="font-size:1.2rem; margin-top:32px;"><span class="icon">🔐</span> أوضاع الصلاحية (Permission Modes)</div>
+        <table class="perm-table">
+            <thead>
+                <tr>
+                    <th>الوضع</th>
+                    <th>الوصف</th>
+                    <th>الرمز</th>
+                    <th>اللون</th>
+                    <th>السلوك</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><span class="mode-badge mode-default">default</span></td>
+                    <td>الوضع الافتراضي</td>
+                    <td>—</td>
+                    <td>نص عادي</td>
+                    <td>يطلب تأكيد المستخدم لكل عملية خطيرة</td>
+                </tr>
+                <tr>
+                    <td><span class="mode-badge mode-plan">plan</span></td>
+                    <td>وضع الخطة</td>
+                    <td>⏸</td>
+                    <td>أصفر</td>
+                    <td>يوقف التنفيذ ويطلب الموافقة على الخطة أولاً</td>
+                </tr>
+                <tr>
+                    <td><span class="mode-badge mode-accept">acceptEdits</span></td>
+                    <td>قبول التعديلات</td>
+                    <td>⏵⏵</td>
+                    <td>أخضر</td>
+                    <td>يقبل تعديلات الملفات تلقائياً</td>
+                </tr>
+                <tr>
+                    <td><span class="mode-badge mode-bypass">bypassPermissions</span></td>
+                    <td>تجاوز الصلاحيات</td>
+                    <td>⏵⏵</td>
+                    <td>أحمر</td>
+                    <td>يتجاوز جميع الصلاحيات (خطير!)</td>
+                </tr>
+                <tr>
+                    <td><span class="mode-badge mode-bypass">dontAsk</span></td>
+                    <td>لا تسأل</td>
+                    <td>⏵⏵</td>
+                    <td>أحمر</td>
+                    <td>لا يسأل عن أي إجراء</td>
+                </tr>
+                <tr>
+                    <td><span class="mode-badge mode-auto">auto</span></td>
+                    <td>الوضع التلقائي (ant-only)</td>
+                    <td>⏵⏵</td>
+                    <td>أصفر</td>
+                    <td>يعتمد على المصنف التلقائي</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ==================== PERMISSIONS ==================== -->
+    <div class="section hidden" id="sec-permissions">
+        <div class="section-title"><span class="icon">🔐</span> نظام الصلاحيات المفصل</div>
+        <div class="section-desc">خطوات اتخاذ قرار الصلاحية في النظام — من المدخلات إلى تنفيذ القرار.</div>
+
+        <div class="perm-steps">
+            <div class="perm-step">
+                <div class="step-num">1</div>
+                <div class="flow-content">
+                    <div class="flow-title">التحقق من المدخلات (validateInput)</div>
+                    <div class="flow-desc">كل أداة تتحقق من صحة مدخلاتها عبر Zod schema قبل التنفيذ</div>
+                    <div class="code-block"><span class="keyword">tool</span>.<span class="func">validateInput</span>(input, context) <span class="comment">// يتحقق من صحة المعطيات</span></div>
+                </div>
+            </div>
+            <div class="perm-step">
+                <div class="step-num">2</div>
+                <div class="flow-content">
+                    <div class="flow-title">فحص القواعد المطلقة (Deny Rules)</div>
+                    <div class="flow-desc">إذا وجد قاعدة منع بدون محتوى → الأداة محظورة تماماً</div>
+                    <div class="code-block"><span class="keyword">const</span> denyRule = <span class="func">getDenyRuleForTool</span>(permissionContext, tool)</div>
+                </div>
+            </div>
+            <div class="perm-step">
+                <div class="step-num">3</div>
+                <div class="flow-content">
+                    <div class="flow-title">فحص القواعد المسموحة (Allow Rules)</div>
+                    <div class="flow-desc">إذا وجد قاعدة مساح تطابق المدخل → السماح فوراً</div>
+                    <div class="code-block"><span class="keyword">const</span> allowRule = <span class="func">matchingRuleForInput</span>(permissionContext.alwaysAllowRules, tool, input)</div>
+                </div>
+            </div>
+            <div class="perm-step">
+                <div class="step-num">4</div>
+                <div class="flow-content">
+                    <div class="flow-title">فحص القواعد الاستفهامية (Ask Rules)</div>
+                    <div class="flow-desc">إذا وجد قاعدة استفهام → اسأل المستخدم</div>
+                    <div class="code-block"><span class="keyword">const</span> askRule = <span class="func">matchingRuleForInput</span>(permissionContext.alwaysAskRules, tool, input)</div>
+                </div>
+            </div>
+            <div class="perm-step">
+                <div class="step-num">5</div>
+                <div class="flow-content">
+                    <div class="flow-title">التحقق الخاص بالأداة (checkPermissions)</div>
+                    <div class="flow-desc">كل أداة منطق خاص بها (مثل checkReadPermissionForTool)</div>
+                    <div class="code-block"><span class="keyword">const</span> result = <span class="keyword">await</span> <span class="func">tool.checkPermissions</span>(input, context)</div>
+                </div>
+            </div>
+            <div class="perm-step">
+                <div class="step-num">6</div>
+                <div class="flow-content">
+                    <div class="flow-title">تنفيذ Hooks</div>
+                    <div class="flow-desc">PreToolUse hooks قد تسمح أو تمنع أو تعدل المدخل</div>
+                    <div class="code-block"><span class="func">executePreToolUseHooks</span>(toolName, input)</div>
+                </div>
+            </div>
+            <div class="perm-step">
+                <div class="step-num">7</div>
+                <div class="flow-content">
+                    <div class="flow-title">قرار المستخدم النهائي</div>
+                    <div class="flow-desc">default: عرض حوار | plan: إيقاف + خطة | bypass: السماح بالكل</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top:32px;">
+            <div class="section-title" style="font-size:1.2rem;"><span class="icon">📋</span> سياق صلاحيات الأدوات (ToolPermissionContext)</div>
+            <div class="code-block" style="margin-top:12px;">
+<span class="keyword">type</span> <span class="type">ToolPermissionContext</span> = {<br>
+&nbsp;&nbsp;mode: <span class="type">PermissionMode</span><br>
+&nbsp;&nbsp;additionalWorkingDirectories: <span class="type">Map</span>&lt;<span class="type">string</span>, <span class="type">AdditionalWorkingDirectory</span>&gt;<br>
+&nbsp;&nbsp;alwaysAllowRules: <span class="type">ToolPermissionRulesBySource</span> <span class="comment">// قواعد السماح الدائم</span><br>
+&nbsp;&nbsp;alwaysDenyRules: <span class="type">ToolPermissionRulesBySource</span>&nbsp;&nbsp;<span class="comment">// قواعد المنع الدائم</span><br>
+&nbsp;&nbsp;alwaysAskRules: <span class="type">ToolPermissionRulesBySource</span>&nbsp;&nbsp;&nbsp;<span class="comment">// قواعد السؤال الدائم</span><br>
+&nbsp;&nbsp;isBypassPermissionsModeAvailable: <span class="type">boolean</span><br>
+&nbsp;&nbsp;shouldAvoidPermissionPrompts?: <span class="type">boolean</span> <span class="comment">// للأيجينتات الخلفية</span><br>
+}
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOOLS ==================== -->
+    <div class="section hidden" id="sec-tools">
+        <div class="section-title"><span class="icon">🛠️</span> الأدوات (Tools) — الوصف الشامل</div>
+        <div class="section-desc">جميع الأدوات المتاحة في النظام مع وصف دقيق لكل أداة، صلاحياتها، ومدخلاتها.</div>
+
+        <div class="category-filter" id="toolFilter">
+            <button class="cat-btn active" onclick="filterToolCat('all', this)">الكل</button>
+            <button class="cat-btn" onclick="filterToolCat('shell', this)">الصدفة والملفات</button>
+            <button class="cat-btn" onclick="filterToolCat('read', this)">القراءة</button>
+            <button class="cat-btn" onclick="filterToolCat('edit', this)">التعديل</button>
+            <button class="cat-btn" onclick="filterToolCat('agent', this)">الأيجينتات</button>
+            <button class="cat-btn" onclick="filterToolCat('web', this)">الويب</button>
+            <button class="cat-btn" onclick="filterToolCat('tasks', this)">المهام</button>
+            <button class="cat-btn" onclick="filterToolCat('mcp', this)">MCP</button>
+            <button class="cat-btn" onclick="filterToolCat('other', this)">أخرى</button>
+        </div>
+
+        <div class="cards-grid" id="toolsGrid">
+
+            <!-- BashTool -->
+            <div class="card" data-category="shell" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">BashTool — bash</div>
+                        <div class="card-file">📁 src/tools/BashTool/BashTool.tsx</div>
+                    </div>
+                    <span class="card-badge badge-destructive">مدمرة</span>
+                </div>
+                <div class="card-desc">تنفيذ أوامر shell في بيئة المشروع. يدعم المهام الخلفية، مخرجات الصور، ويتجنب أجهزة النظام الخطرة.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">command: string</span>
+                    <span class="meta-tag">timeout?: number</span>
+                    <span class="meta-tag">description?: string</span>
+                </div>
+                <div class="collapsible">
+                    <div class="collapsible-header">
+                        <span class="collapsible-title">التفاصيل التقنية</span>
+                        <span class="collapsible-arrow">▼</span>
+                    </div>
+                    <div class="collapsible-body">
+                        <div class="collapsible-content">
+                            <div class="code-block">
+<span class="comment">// مثال للاستدعاء:</span><br>
+command: <span class="string">"ls -la | grep .ts"</span><br>
+description: <span class="string">"List TypeScript files"</span>
+                            </div>
+                            <ul style="padding-right:18px; font-size:0.85rem; color:var(--text-secondary);">
+                                <li>يدعم المهام الخلفية بعد 15 ثانية</li>
+                                <li>يتعامل مع مخرجات الصور (ImageOutput)</li>
+                                <li>يتجنب الأجهزة الخطرة (/dev/zero, /dev/random)</li>
+                                <li>يدعم أوامر البحث (grep, find) للعرض المضغوط</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FileReadTool -->
+            <div class="card" data-category="read" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">FileReadTool — read</div>
+                        <div class="card-file">📁 src/tools/FileReadTool/FileReadTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-readonly">للقراءة فقط</span>
+                </div>
+                <div class="card-desc">قراءة محتوى الملفات مع دعم PDF، الصور، وJupyter Notebooks. يضيف أرقام الأسطر تلقائياً.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">file_path: string</span>
+                    <span class="meta-tag">offset?: number</span>
+                    <span class="meta-tag">limit?: number</span>
+                    <span class="meta-tag">pages?: string</span>
+                </div>
+                <div class="collapsible">
+                    <div class="collapsible-header">
+                        <span class="collapsible-title">التفاصيل التقنية</span>
+                        <span class="collapsible-arrow">▼</span>
+                    </div>
+                    <div class="collapsible-body">
+                        <div class="collapsible-content">
+                            <div class="code-block">
+{<br>
+&nbsp;&nbsp;<span class="string">"file_path"</span>: <span class="string">"src/main.tsx"</span>,<br>
+&nbsp;&nbsp;<span class="string">"offset"</span>: 0,<br>
+&nbsp;&nbsp;<span class="string">"limit"</span>: 100<br>
+}
+                            </div>
+                            <ul style="padding-right:18px; font-size:0.85rem; color:var(--text-secondary);">
+                                <li>يدعم الملفات الثنائية (images) كـ base64</li>
+                                <li>يدعم ملفات PDF (استخراج النص والصفحات)</li>
+                                <li>يدعم Jupyter Notebooks (قراءة الخلايا)</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FileEditTool -->
+            <div class="card" data-category="edit" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">FileEditTool — edit</div>
+                        <div class="card-file">📁 src/tools/FileEditTool/FileEditTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-destructive">مدمرة</span>
+                </div>
+                <div class="card-desc">تعديل ملفات في مكانها (in-place) باستخدام البحث والاستبدال. يتحقق من أن النص القديم فريد في الملف.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">file_path: string</span>
+                    <span class="meta-tag">old_string: string</span>
+                    <span class="meta-tag">new_string: string</span>
+                    <span class="meta-tag">replace_all?: boolean</span>
+                </div>
+                <div class="collapsible">
+                    <div class="collapsible-header">
+                        <span class="collapsible-title">التفاصيل التقنية</span>
+                        <span class="collapsible-arrow">▼</span>
+                    </div>
+                    <div class="collapsible-body">
+                        <div class="collapsible-content">
+                            <div class="code-block">
+{<br>
+&nbsp;&nbsp;<span class="string">"file_path"</span>: <span class="string">"src/config.ts"</span>,<br>
+&nbsp;&nbsp;<span class="string">"old_string"</span>: <span class="string">"port: 3000"</span>,<br>
+&nbsp;&nbsp;<span class="string">"new_string"</span>: <span class="string">"port: 8080"</span>,<br>
+&nbsp;&nbsp;<span class="string">"replace_all"</span>: <span class="keyword">false</span><br>
+}
+                            </div>
+                            <ul style="padding-right:18px; font-size:0.85rem; color:var(--text-secondary);">
+                                <li>يتحقق من أن old_string فريد في الملف</li>
+                                <li>يحفظ تاريخ التعديلات (fileHistory)</li>
+                                <li>يولد diff لمخرجات الأداة</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AgentTool -->
+            <div class="card" data-category="agent" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">AgentTool — agent</div>
+                        <div class="card-file">📁 src/tools/AgentTool/AgentTool.tsx</div>
+                    </div>
+                    <span class="card-badge badge-internal">أيجينت</span>
+                </div>
+                <div class="card-desc">تشغيل وكلاء (Agents) متخصصين فرعيين لأداء مهام محددة. الأداة الأهم للعمل المتعدد (multi-agent).</div>
+                <div class="card-meta">
+                    <span class="meta-tag">description: string</span>
+                    <span class="meta-tag">prompt: string</span>
+                    <span class="meta-tag">subagent_type?: string</span>
+                    <span class="meta-tag">model?: 'sonnet'|'opus'|'haiku'</span>
+                    <span class="meta-tag">run_in_background?: boolean</span>
+                </div>
+                <div class="collapsible">
+                    <div class="collapsible-header">
+                        <span class="collapsible-title">التفاصيل التقنية</span>
+                        <span class="collapsible-arrow">▼</span>
+                    </div>
+                    <div class="collapsible-body">
+                        <div class="collapsible-content">
+                            <div class="code-block">
+{<br>
+&nbsp;&nbsp;<span class="string">"description"</span>: <span class="string">"Explore auth system"</span>,<br>
+&nbsp;&nbsp;<span class="string">"prompt"</span>: <span class="string">"Analyze the auth flow in src/auth/"</span>,<br>
+&nbsp;&nbsp;<span class="string">"subagent_type"</span>: <span class="string">"explore"</span>,<br>
+&nbsp;&nbsp;<span class="string">"model"</span>: <span class="string">"sonnet"</span>,<br>
+&nbsp;&nbsp;<span class="string">"run_in_background"</span>: <span class="keyword">false</span><br>
+}
+                            </div>
+                            <ul style="padding-right:18px; font-size:0.85rem; color:var(--text-secondary);">
+                                <li>يدعم الأيجينتات المتعددة (multi-agent)</li>
+                                <li>يدعم وضع الخلفية (background) مع الإشعارات</li>
+                                <li>يدعم العزل عبر worktree أو remote</li>
+                                <li>يسجل التقدم (progress) ويرسل أحداث tool_progress</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- WebSearchTool -->
+            <div class="card" data-category="web" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">WebSearchTool — web_search</div>
+                        <div class="card-file">📁 src/tools/WebSearchTool/WebSearchTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-openworld">مفتوحة العالم</span>
+                </div>
+                <div class="card-desc">البحث في الإنترنت وإرجاع نتائج مع مصادر. تستخدم Beta API من Anthropic. تحد بـ 8 عمليات بحث كحد أقصى.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">query: string</span>
+                    <span class="meta-tag">allowed_domains?: string[]</span>
+                    <span class="meta-tag">blocked_domains?: string[]</span>
+                </div>
+            </div>
+
+            <!-- WebFetchTool -->
+            <div class="card" data-category="web" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">WebFetchTool — web_fetch</div>
+                        <div class="card-file">📁 src/tools/WebFetchTool/WebFetchTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-openworld">مفتوحة العالم</span>
+                </div>
+                <div class="card-desc">جلب محتوى صفحة ويب ومعالجته عبر نموذج مختصر. تحول HTML إلى Markdown وتدعم التخزين المؤقت.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">url: string</span>
+                    <span class="meta-tag">prompt?: string</span>
+                </div>
+            </div>
+
+            <!-- GlobTool -->
+            <div class="card" data-category="read" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">GlobTool — glob</div>
+                        <div class="card-file">📁 src/tools/GlobTool/GlobTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-readonly">للقراءة فقط</span>
+                </div>
+                <div class="card-desc">البحث عن ملفات باستخدام أنماط glob (مثل `**/*.ts`). يحد بـ 200 نتيجة افتراضياً.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">pattern: string</span>
+                    <span class="meta-tag">path?: string</span>
+                </div>
+            </div>
+
+            <!-- GrepTool -->
+            <div class="card" data-category="read" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">GrepTool — grep</div>
+                        <div class="card-file">📁 src/tools/GrepTool/GrepTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-readonly">للقراءة فقط</span>
+                </div>
+                <div class="card-desc">البحث عن نص أو تعبير نمطي (regex) داخل الملفات. يستخدم ripgrep (rg.exe) المدمج في Bun binary.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">pattern: string</span>
+                    <span class="meta-tag">path?: string</span>
+                    <span class="meta-tag">glob?: string</span>
+                    <span class="meta-tag">-i?: boolean</span>
+                </div>
+            </div>
+
+            <!-- TaskCreateTool -->
+            <div class="card" data-category="tasks" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">TaskCreateTool — task_create</div>
+                        <div class="card-file">📁 src/tools/TaskCreateTool/TaskCreateTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-internal">داخلية</span>
+                </div>
+                <div class="card-desc">إدارة قائمة المهام للجلسة. إنشاء مهام جديدة مع أوصاف وحالات. يتكامل مع نظام المهام (src/tasks/).</div>
+                <div class="card-meta">
+                    <span class="meta-tag">subject: string</span>
+                    <span class="meta-tag">description: string</span>
+                    <span class="meta-tag">activeForm?: string</span>
+                    <span class="meta-tag">metadata?: Record</span>
+                </div>
+            </div>
+
+            <!-- AskUserQuestionTool -->
+            <div class="card" data-category="other" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">AskUserQuestionTool — ask_user_question</div>
+                        <div class="card-file">📁 src/tools/AskUserQuestionTool/AskUserQuestionTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-internal">تفاعلية</span>
+                </div>
+                <div class="card-desc">طرح أسئلة متعددة الخيارات على المستخدم وانتظار الإجابة. يدعم multiSelect والمعاينات (previews).</div>
+                <div class="card-meta">
+                    <span class="meta-tag">questions: array</span>
+                    <span class="meta-tag">metadata?: {source: string}</span>
+                </div>
+            </div>
+
+            <!-- EnterPlanModeTool -->
+            <div class="card" data-category="other" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">EnterPlanModeTool — enter_plan_mode</div>
+                        <div class="card-file">📁 src/tools/EnterPlanModeTool/EnterPlanModeTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-internal">صلاحيات</span>
+                </div>
+                <div class="card-desc">دخول وضع الخطة (يوقف التنفيذ ويطلب الموافقة على الخطة). يحفظ الوضع السابق في prePlanMode.</div>
+            </div>
+
+            <!-- EnterWorktreeTool -->
+            <div class="card" data-category="other" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">EnterWorktreeTool — enter_worktree</div>
+                        <div class="card-file">📁 src/tools/EnterWorktreeTool/EnterWorktreeTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-internal">عزل</span>
+                </div>
+                <div class="card-desc">إنشاء عمل في git worktree معزول. يعزل التغييرات عن المجلد الرئيسي عبر git worktree add.</div>
+            </div>
+
+            <!-- ConfigTool -->
+            <div class="card" data-category="other" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">ConfigTool — config</div>
+                        <div class="card-file">📁 src/tools/ConfigTool/ConfigTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-internal">إعدادات</span>
+                </div>
+                <div class="card-desc">قراءة/تعديل إعدادات المشروع (API keys، نموذج، بيئة العمل). يحدث appState.settings.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">action: 'get'|'set'|'reset'</span>
+                    <span class="meta-tag">key?: string</span>
+                    <span class="meta-tag">value?: any</span>
+                </div>
+            </div>
+
+            <!-- SkillTool -->
+            <div class="card" data-category="other" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">SkillTool — skill</div>
+                        <div class="card-file">📁 src/tools/SkillTool/SkillTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-internal">مهارات</span>
+                </div>
+                <div class="card-desc">تنفيذ أوامر (slash commands) ومهارات (skills) مسجلة. يبحث في الأوامر المحلية، المدمجة، ومهارات MCP.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">skill: string</span>
+                    <span class="meta-tag">args?: string</span>
+                </div>
+            </div>
+
+            <!-- FileWriteTool -->
+            <div class="card" data-category="edit" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">FileWriteTool — write</div>
+                        <div class="card-file">📁 src/tools/FileWriteTool/FileWriteTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-destructive">مدمرة</span>
+                </div>
+                <div class="card-desc">إنشاء أو الكتابة فوق ملف بالكامل. يتحقق من عدم تعديل الملف خارجياً أثناء الكتابة.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">file_path: string</span>
+                    <span class="meta-tag">content: string</span>
+                </div>
+            </div>
+
+            <!-- NotebookEditTool -->
+            <div class="card" data-category="edit" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">NotebookEditTool — notebook_edit</div>
+                        <div class="card-file">📁 src/tools/NotebookEditTool/NotebookEditTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-destructive">مدمرة</span>
+                </div>
+                <div class="card-desc">إضافة/تعديل/حذف خلايا (cells) في ملفات .ipynb. يحافظ على المعرفات (cell_id) عند الإمكان.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">file_path: string</span>
+                    <span class="meta-tag">cell_type?: 'code'|'markdown'</span>
+                    <span class="meta-tag">edit_mode?: 'replace'|'insert'|'delete'</span>
+                </div>
+            </div>
+
+            <!-- ToolSearchTool -->
+            <div class="card" data-category="other" onclick="toggleCollapse(this)">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">ToolSearchTool — tool_search</div>
+                        <div class="card-file">📁 src/tools/ToolSearchTool/ToolSearchTool.ts</div>
+                    </div>
+                    <span class="card-badge badge-internal">بحث</span>
+                </div>
+                <div class="card-desc">البحث عن أدوات عبر كلمات مفتاحية (يستخدم قبل استدعاء أدوات مؤجلة). يبحث في searchHint لكل أداة.</div>
+                <div class="card-meta">
+                    <span class="meta-tag">query: string</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ==================== AGENTS ==================== -->
+    <div class="section hidden" id="sec-agents">
+        <div class="section-title"><span class="icon">🤖</span> الأيجينتات (Agents) — الأنواع والأمثلة</div>
+        <div class="section-desc">نظام الأيجينتات يدعم multi-agent architecture بالكامل. الأيجينتات المدمجة تغطي معظم الحالات الشائعة.</div>
+
+        <div class="cards-grid">
+            <!-- General Purpose Agent -->
+            <div class="agent-card agent-general">
+                <span class="agent-type agent-type-general">general-purpose</span>
+                <div class="agent-name">🤖 General Purpose Agent</div>
+                <div class="agent-when">"General tasks that require multiple capabilities"</div>
+                <div class="card-desc">الأيجينت العام — لا يحدد أدوات → يرث كافة الأدوات المتاحة. يستخدم getSystemPrompt() الخاص به.</div>
+                <div class="code-block" style="margin-top:12px;">
+<span class="comment">// الملف: src/tools/AgentTool/built-in/generalPurposeAgent.ts</span><br>
+agentType: <span class="string">'general-purpose'</span>,<br>
+source: <span class="string">'built-in'</span>,<br>
+<span class="comment">// لا يحدد أدوات → يرث الكل</span>
+                </div>
+            </div>
+
+            <!-- Explore Agent -->
+            <div class="agent-card agent-explore">
+                <span class="agent-type agent-type-explore">explore</span>
+                <div class="agent-name">🔍 Explore Agent</div>
+                <div class="agent-when">"When you need to explore a codebase or understand structure"</div>
+                <div class="card-desc">أيجينت الاستكشاف — أدوات محدودة (للقراءة فقط عادة). يحذف CLAUDE.md لتوفير التوكنات (omitClaudeMd: true).</div>
+                <div class="code-block" style="margin-top:12px;">
+<span class="comment">// الملف: src/tools/AgentTool/built-in/exploreAgent.ts</span><br>
+agentType: <span class="string">'explore'</span>,<br>
+omitClaudeMd: <span class="keyword">true</span>, <span class="comment">// توفير التوكنات</span>
+                </div>
+            </div>
+
+            <!-- Plan Agent -->
+            <div class="agent-card agent-plan">
+                <span class="agent-type agent-type-plan">plan</span>
+                <div class="agent-name">📋 Plan Agent</div>
+                <div class="agent-when">"When you need to create a detailed plan before implementation"</div>
+                <div class="card-desc">أيجينت التخطيط — يدخل وضع الخطة تلقائياً (permissionMode: 'plan'). يوقف التنفيذ ويطلب الموافقة.</div>
+                <div class="code-block" style="margin-top:12px;">
+<span class="comment">// الملف: src/tools/AgentTool/built-in/planAgent.ts</span><br>
+agentType: <span class="string">'plan'</span>,<br>
+permissionMode: <span class="string">'plan'</span>, <span class="comment">// يدخل وضع الخطة تلقائياً</span>
+                </div>
+            </div>
+
+            <!-- Verification Agent -->
+            <div class="agent-card agent-verify">
+                <span class="agent-type agent-type-verify">verify</span>
+                <div class="agent-name">✅ Verification Agent</div>
+                <div class="agent-when">"When you need to verify that a plan was executed correctly"</div>
+                <div class="card-desc">أيجينت التحقق — يُستدعى تلقائياً عند إغلاق قائمة المهام (3+ عناصر). يتحقق من تنفيذ الخطة.</div>
+                <div class="code-block" style="margin-top:12px;">
+<span class="comment">// الملف: src/tools/AgentTool/built-in/verificationAgent.ts</span><br>
+agentType: <span class="string">'verify'</span>,<br>
+<span class="comment">// يُستدعى تلقائياً عند إنهاء المهام</span>
+                </div>
+            </div>
+
+            <!-- Claude Code Guide Agent -->
+            <div class="agent-card agent-guide">
+                <span class="agent-type agent-type-guide">claude-code-guide</span>
+                <div class="agent-name">📘 Claude Code Guide Agent</div>
+                <div class="agent-when">"When you need help with Claude Code itself (usage, features, etc.)"</div>
+                <div class="card-desc">دليل Claude Code — أيجينت مساعد للإجابة عن أسئلة استخدام Claude Code، ميزاته، وكيفية العمل.</div>
+            </div>
+        </div>
+
+        <!-- Agent Structure -->
+        <div style="margin-top:36px;">
+            <div class="section-title" style="font-size:1.2rem;"><span class="icon">🏗️</span> هيكل تعريف الأيجينت (AgentDefinition)</div>
+            <div class="code-block" style="margin-top:12px; font-size:0.78rem; line-height:1.8;">
+<span class="keyword">type</span> <span class="type">BaseAgentDefinition</span> = {<br>
+&nbsp;&nbsp;agentType: <span class="type">string</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">// نوع الأيجينت</span><br>
+&nbsp;&nbsp;whenToUse: <span class="type">string</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">// متى يُستخدم</span><br>
+&nbsp;&nbsp;tools?: <span class="type">string</span>[]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">// الأدوات المسموحة</span><br>
+&nbsp;&nbsp;disallowedTools?: <span class="type">string</span>[]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">// الأدوات الممنوعة</span><br>
+&nbsp;&nbsp;model?: <span class="type">string</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">// النموذج (أو "inherit")</span><br>
+&nbsp;&nbsp;permissionMode?: <span class="type">PermissionMode</span>&nbsp;&nbsp;<span class="comment">// وضع الصلاحية</span><br>
+&nbsp;&nbsp;maxTurns?: <span class="type">number</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">// أقصى عدد لولبات</span><br>
+&nbsp;&nbsp;memory?: <span class="string">'user'</span> | <span class="string">'project'</span> | <span class="string">'local'</span>&nbsp;&nbsp;<span class="comment">// نطاق الذاكرة</span><br>
+&nbsp;&nbsp;background?: <span class="type">boolean</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">// تشغيل كمهمة خلفية</span><br>
+&nbsp;&nbsp;isolation?: <span class="string">'worktree'</span> | <span class="string">'remote'"</span>&nbsp;&nbsp;<span class="comment">// العزل</span><br>
+}
+            </div>
+        </div>
+
+        <!-- Flow Diagram -->
+        <div style="margin-top:36px;">
+            <div class="section-title" style="font-size:1.2rem;"><span class="icon">🔄</span> بنية تشغيل الأيجينتات (Agent Execution Flow)</div>
+            <div class="flow-diagram" style="margin-top:12px;">
+                <div class="flow-step">
+                    <div class="flow-num">1</div>
+                    <div class="flow-content">
+                        <div class="flow-title">QueryEngine.ts</div>
+                        <div class="flow-desc">يدير جلسة المحادثة والرسائل والأدوات — النقطة الأساسية</div>
+                    </div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-num">2</div>
+                    <div class="flow-content">
+                        <div class="flow-title">query.ts</div>
+                        <div class="flow-desc">ينفذ استعلام النموذج ويستلم الرد — مسار تنفيذ الاستعلام</div>
+                    </div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-num">3</div>
+                    <div class="flow-content">
+                        <div class="flow-title">AgentTool.runAgent.ts</div>
+                        <div class="flow-desc">تحميل تعريف الأيجينت، تجهيز الأدوات (assembleToolPool)، تجهيز خوادم MCP، تجهيز السياق</div>
+                    </div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-num">4</div>
+                    <div class="flow-content">
+                        <div class="flow-title">الأيجينت الفرعي (Subagent)</div>
+                        <div class="flow-desc">ينفذ المهام في عزلة (worktree أو remote)، يستخدم أدواته المحددة، يرسل progress events، ويعيد النتيجة للأب</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONTROL ==================== -->
+    <div class="section hidden" id="sec-control">
+        <div class="section-title"><span class="icon">🎛️</span> كيفية التحكم بالكامل</div>
+        <div class="section-desc">جميع طرق التحكم في الصلاحيات، الأدوات، والأيجينتات عبر متغيرات البيئة، CLI flags، وإعدادات المشروع.</div>
+
+        <!-- Environment Variables -->
+        <div class="collapsible" style="margin-bottom:16px;">
+            <div class="collapsible-header" onclick="toggleCollapse(this.parentElement)">
+                <span class="collapsible-title">📋 متغيرات البيئة (.env)</span>
+                <span class="collapsible-arrow">▼</span>
+            </div>
+            <div class="collapsible-body">
+                <div class="collapsible-content">
+                    <div class="code-block">
+<span class="comment"># تحديد نوع المستخدم (يؤثر على الأدوات المتاحة)</span><br>
+USER_TYPE=ant<br><br>
+<span class="comment"># تعطيل المهام الخلفية</span><br>
+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=true<br><br>
+<span class="comment"># تفعيل وضع البساطة (أدوات محدودة)</span><br>
+CLAUDE_CODE_SIMPLE=true<br><br>
+<span class="comment"># تعطيل الأيجينتات المدمجة (لـ SDK)</span><br>
+CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=true<br><br>
+<span class="comment"># تفعيل التحقق من تنفيذ الخطة</span><br>
+CLAUDE_CODE_VERIFY_PLAN=true<br><br>
+<span class="comment"># وضع REPL</span><br>
+CLAUDE_CODE_REPL=true
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CLI Flags -->
+        <div class="collapsible" style="margin-bottom:16px;">
+            <div class="collapsible-header" onclick="toggleCollapse(this.parentElement)">
+                <span class="collapsible-title">⌨️ سطر الأوامر (CLI flags)</span>
+                <span class="collapsible-arrow">▼</span>
+            </div>
+            <div class="collapsible-body">
+                <div class="collapsible-content">
+                    <div class="code-block">
+<span class="comment"># تحديد الأدوات المسموحة</span><br>
+bun run dev --tools <span class="string">"Bash,Read,Edit,Glob,Grep"</span><br><br>
+<span class="comment"># وضع الخطة</span><br>
+bun run dev --plan<br><br>
+<span class="comment"># تجاوز الصلاحيات</span><br>
+bun run dev --dangerously-skip-permissions<br><br>
+<span class="comment"># تحديد نموذج الأيجينت</span><br>
+bun run dev --model sonnet<br><br>
+<span class="comment"># وضع العمل المتعدد (coordinator mode)</span><br>
+CLAUDE_CODE_COORDINATOR_MODE=<span class="keyword">true</span> bun run dev
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Project Settings -->
+        <div class="collapsible" style="margin-bottom:16px;">
+            <div class="collapsible-header" onclick="toggleCollapse(this.parentElement)">
+                <span class="collapsible-title">⚙️ إعدادات المشروع (settings.json)</span>
+                <span class="collapsible-arrow">▼</span>
+            </div>
+            <div class="collapsible-body">
+                <div class="collapsible-content">
+                    <div class="code-block">
+{<br>
+&nbsp;&nbsp;<span class="string">"permissions"</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="string">"mode"</span>: <span class="string">"default"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="string">"alwaysAllow"</span>: [<span class="string">"Bash(git *)"</span>, <span class="string">"Read"</span>],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="string">"alwaysDeny"</span>: [<span class="string">"Write"</span>, <span class="string">"Edit"</span>]<br>
+&nbsp;&nbsp;},<br>
+&nbsp;&nbsp;<span class="string">"agents"</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="string">"my-custom-agent"</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="string">"description"</span>: <span class="string">"My agent"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="string">"tools"</span>: [<span class="string">"Bash"</span>, <span class="string">"Read"</span>],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="string">"model"</span>: <span class="string">"sonnet"</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+&nbsp;&nbsp;}<br>
+}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tools Summary Table -->
+        <div style="margin-top:32px;">
+            <div class="section-title" style="font-size:1.2rem;"><span class="icon">📊</span> ملخص الأدوات حسب الصلاحيات</div>
+            <table class="perm-table" style="margin-top:12px;">
+                <thead>
+                    <tr>
+                        <th>الفئة</th>
+                        <th>الأدوات</th>
+                        <th>الصلاحية المطلوبة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td>الصدفة والملفات</td><td>BashTool، PowerShellTool</td><td>default (تطلب موافقة) أو bypassPermissions</td></tr>
+                    <tr><td>القراءة</td><td>FileReadTool، GlobTool، GrepTool</td><td>default أو acceptEdits</td></tr>
+                    <tr><td>التعديل</td><td>FileEditTool، FileWriteTool، NotebookEditTool</td><td>acceptEdits أو bypassPermissions (مدمرة)</td></tr>
+                    <tr><td>الأيجينتات</td><td>AgentTool</td><td>حسب subagent_type و permissionMode</td></tr>
+                    <tr><td>الويب</td><td>WebSearchTool، WebFetchTool، WebBrowserTool</td><td>مفتوحة العالم (open world)</td></tr>
+                    <tr><td>المهام</td><td>TodoWriteTool، TaskCreateTool، TaskUpdateTool</td><td>داخلية (لا تطلب موافقة)</td></tr>
+                    <tr><td>MCP</td><td>MCPServerTool، ListMcpResourcesTool</td><td>حسب تعريف خادم MCP</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ==================== EXAMPLES ==================== -->
+    <div class="section hidden" id="sec-examples">
+        <div class="section-title"><span class="icon">💡</span> أمثلة عملية لبناء وتشغيل الأيجينتات</div>
+        <div class="section-desc">أمثلة كود حقيقية لتوضيح كيفية بناء وتشغيل الأيجينتات بمختلف أنواعها.</div>
+
+        <div class="examples-grid">
+            <div class="example-card">
+                <div class="example-title">🔍 المثال 1: أيجينت استكشاف بسيط</div>
+                <div class="code-block" style="font-size:0.78rem;">
+<span class="keyword">await</span> <span class="func">AgentTool.call</span>({<br>
+&nbsp;&nbsp;description: <span class="string">"Explore project structure"</span>,<br>
+&nbsp;&nbsp;prompt: <span class="string">"Explore the src/ directory..."</span>,<br>
+&nbsp;&nbsp;subagent_type: <span class="string">"explore"</span>,<br>
+&nbsp;&nbsp;model: <span class="string">"haiku"</span> <span class="comment">// أسرع نموذج للاستكشاف</span><br>
+}, context, canUseTool, parentMessage)
+                </div>
+            </div>
+
+            <div class="example-card">
+                <div class="example-title">📋 المثال 2: أيجينت تخطيط مع وضع الخطة</div>
+                <div class="code-block" style="font-size:0.78rem;">
+<span class="keyword">await</span> <span class="func">AgentTool.call</span>({<br>
+&nbsp;&nbsp;description: <span class="string">"Plan auth refactor"</span>,<br>
+&nbsp;&nbsp;prompt: <span class="string">"Create a detailed plan..."</span>,<br>
+&nbsp;&nbsp;subagent_type: <span class="string">"plan"</span>,<br>
+&nbsp;&nbsp;<span class="comment">// سيستخدم plan mode تلقائياً</span><br>
+}, context, canUseTool, parentMessage)
+                </div>
+            </div>
+
+            <div class="example-card">
+                <div class="example-title">⏵ المثال 3: أيجينت خلفي (Background Agent)</div>
+                <div class="code-block" style="font-size:0.78rem;">
+<span class="keyword">await</span> <span class="func">AgentTool.call</span>({<br>
+&nbsp;&nbsp;description: <span class="string">"Run test suite"</span>,<br>
+&nbsp;&nbsp;prompt: <span class="string">"Run all tests..."</span>,<br>
+&nbsp;&nbsp;subagent_type: <span class="string">"general-purpose"</span>,<br>
+&nbsp;&nbsp;run_in_background: <span class="keyword">true</span>,<br>
+&nbsp;&nbsp;model: <span class="string">"sonnet"</span><br>
+}, context, canUseTool, parentMessage)<br>
+<span class="comment">// النتيجة: status: "async_launched", agentId, outputFile</span>
+                </div>
+            </div>
+
+            <div class="example-card">
+                <div class="example-title">🔒 المثال 4: أيجينت معزول (Isolated Agent)</div>
+                <div class="code-block" style="font-size:0.78rem;">
+<span class="keyword">await</span> <span class="func">AgentTool.call</span>({<br>
+&nbsp;&nbsp;description: <span class="string">"Experiment with new feature"</span>,<br>
+&nbsp;&nbsp;prompt: <span class="string">"Try implementing..."</span>,<br>
+&nbsp;&nbsp;subagent_type: <span class="string">"general-purpose"</span>,<br>
+&nbsp;&nbsp;isolation: <span class="string">"worktree"</span> <span class="comment">// يعمل في git worktree منفصل</span><br>
+}, context, canUseTool, parentMessage)
+                </div>
+            </div>
+
+            <div class="example-card">
+                <div class="example-title">⚙️ المثال 5: سكربت عمل (Workflow)</div>
+                <div class="code-block" style="font-size:0.78rem;">
+<span class="comment">// أولاً: تسجيل workflow</span><br>
+<span class="keyword">await</span> <span class="func">WorkflowTool.call</span>({<br>
+&nbsp;&nbsp;workflow: <span class="string">"lint-and-test"</span>,<br>
+&nbsp;&nbsp;args: { fix: <span class="keyword">true</span> }<br>
+}, context, canUseTool, parentMessage)<br><br>
+<span class="comment">// أو عبر AgentTool مع مهارة:</span><br>
+<span class="keyword">await</span> <span class="func">SkillTool.call</span>({<br>
+&nbsp;&nbsp;skill: <span class="string">"verify"</span>,<br>
+&nbsp;&nbsp;args: <span class="string">"--fix"</span><br>
+}, context, canUseTool, parentMessage)
+                </div>
+            </div>
+
+            <div class="example-card">
+                <div class="example-title">📝 المثال 6: أيجينت مخصص (Custom Agent)</div>
+                <div class="code-block" style="font-size:0.78rem;">
+<span class="comment">--- (في ملف my-agent.md)</span><br>
+description: My custom agent<br>
+tools: [<span class="string">"Bash"</span>, <span class="string">"Read"</span>, <span class="string">"WebFetch"</span>]<br>
+disallowedTools: [<span class="string">"Write"</span>, <span class="string">"Edit"</span>]<br>
+model: sonnet<br>
+effort: high<br>
+permissionMode: default<br>
+isolation: worktree<br>
+<span class="comment">---</span><br>
+You are a specialized API testing agent...
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Footer -->
+<div class="footer">
+    <p>📘 التقرير الشامل والكامل: Open Claude Code — الصلاحيات، الأدوات، والأيجينتات</p>
+    <p style="margin-top:8px;">المسار: F:\Projects-app\open-claude-code-main-main\src | تاريخ التقرير: 2026-04-26</p>
+    <p style="margin-top:8px; font-size:0.8rem;">تم توليد هذا التقرير تلقائياً بناءً على قراءة الكود المصدري الفعلية 🤖</p>
+</div>
+
+<!-- Toast Notification -->
+<div class="toast" id="toast"></div>
+
+<script>
+    // Navigation
+    function showSection(id) {
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        event.target.classList.add('active');
+        ['overview', 'permissions', 'tools', 'agents', 'control', 'examples'].forEach(s => {
+            document.getElementById('sec-' + s).classList.toggle('hidden', s !== id);
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Collapsible
+    function toggleCollapse(el) {
+        if (typeof el === 'object' && el.classList.contains('collapsible')) {
+            el.classList.toggle('open');
+            return;
+        }
+        const coll = el.querySelector('.collapsible') || el;
+        if (coll) coll.classList.toggle('open');
+    }
+
+    // Search
+    function filterContent() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        document.querySelectorAll('.card, .agent-card, .example-card, .stat-card, .perm-step').forEach(el => {
+            const text = el.innerText.toLowerCase();
+            el.classList.toggle('hidden', q && !text.includes(q));
+        });
+    }
+
+    // Category Filter for Tools
+    function filterToolCat(cat, btn) {
+        document.querySelectorAll('#toolFilter .cat-btn').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        document.querySelectorAll('#toolsGrid .card').forEach(card => {
+            if (cat === 'all') {
+                card.classList.remove('hidden');
+            } else {
+                card.classList.toggle('hidden', card.dataset.category !== cat);
+            }
+        });
+    }
+
+    // Main Category Filter
+    function filterByCategory(cat) {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('btn-' + cat).classList.add('active');
+
+        const sectionMap = {
+            'all': ['overview'],
+            'tools': ['tools'],
+            'agents': ['agents'],
+            'permissions': ['permissions']
+        };
+
+        ['overview', 'permissions', 'tools', 'agents', 'control', 'examples'].forEach(s => {
+            const el = document.getElementById('sec-' + s);
+            if (!el) return;
+            if (cat === 'all') {
+                el.classList.remove('hidden');
+            } else {
+                el.classList.toggle('hidden', !sectionMap[cat] || !sectionMap[cat].includes(s));
+            }
+        });
+
+        // Activate first tab if filtering
+        if (cat !== 'all') {
+            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+            const tabMap = { 'tools': 'tools', 'agents': 'agents', 'permissions': 'permissions' };
+            const tab = document.querySelector(`.nav-tab[onclick*="${tabMap[cat]}"]`);
+            if (tab) tab.classList.add('active');
+        } else {
+            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+            document.querySelector('.nav-tab[onclick*="overview"]').classList.add('active');
+        }
+    }
+
+    // Toast
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.style.display = 'block';
+        setTimeout(() => { t.style.display = 'none'; }, 3000);
+    }
+
+    // Keyboard shortcut
+    document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+            e.preventDefault();
+            document.getElementById('searchInput').focus();
+        }
+    });
+
+    // Initialize
+    showToast('✅ تم تحميل التقرير الشامل بنجاح!');
+</script>
+
+</body>
+</html>

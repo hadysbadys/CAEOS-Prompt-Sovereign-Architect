@@ -1,0 +1,8 @@
+
+✨  Open Claude Code — Desktop UI
+    http://localhost:3030
+    Model : nvidia/nemotron-3-super-120b-a12b:free
+    Dir   : F:\Projects-app\open-claude-code-main-main
+    API   : ✓ configured
+    Press Ctrl+C to stop
+

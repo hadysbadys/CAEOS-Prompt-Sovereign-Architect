@@ -9,3 +9,5 @@
 - [CAEOS Stage Animations](stage-animations.md) — framer-motion مُثبَّت؛ استخدم motion.div بدل div في Stage title cards؛ AnimatePresence للقوانين بـ staggered delay؛ closing tags يجب تغييرها من </div> إلى </motion.div>
 - [CAEOS Law Cards](law-cards.md) — 4 قوانين بألوان: law-architecture(أخضر)/law-security(أحمر)/law-quality(أزرق)/law-governance(بنفسجي)؛ يُستخدَم [idx%4] للاختيار؛ .law-card CSS class مع border-left ملوَّن
 - [CAEOS Live Stats](live-stats.md) — platformStats state يُحمَّل من /api/stats في useEffect؛ totals هي strings ليست numbers (parseInt مطلوب)؛ يُحدَّث عند تغيير currentStep
+- [CAEOS IntentComposer](intent-composer.md) — مكوّن جديد يستبدل قسم الإدخال كاملاً؛ يحتوي 12 template + voice-to-text + AI enhance + quality score 0-100؛ addToast prop مُمرَّر من App.tsx
+- [CAEOS Pipeline Navigation](pipeline-navigation.md) — tracker steps تحتوي navigateTo property؛ isPast steps قابلة للنقر؛ سيناريو العودة: sIdx→navigateTo mapping لا sIdx+1

@@ -2636,6 +2636,65 @@ Return ONLY this JSON:
 });
 
 // ----------------------------------------------------
+// AI INTENT ENHANCER
+// ----------------------------------------------------
+app.post("/api/ai/enhance-intent", aiLimiter, async (req, res) => {
+  const { intent, systemType, locale } = req.body;
+  if (!intent || typeof intent !== "string") {
+    return res.status(400).json({ error: "Intent is required" });
+  }
+
+  const sanitizedIntent = sanitizeInput(intent, 1500);
+  const sysType = sanitizeInput(systemType || "Web Application", 100);
+  const isArabic = locale === "ar" || /[\u0600-\u06FF]/.test(sanitizedIntent);
+
+  if (!isQwenAvailable()) {
+    return res.json({ enhancedIntent: sanitizedIntent, isBackupMode: true });
+  }
+
+  const prompt = `You are a senior software architect helping a developer write a better project intent description for an AI architecture system.
+
+The user wrote this initial intent:
+"${sanitizedIntent}"
+
+System Type: ${sysType}
+
+Your task: Rewrite and SIGNIFICANTLY expand this intent into a comprehensive, detailed, and technically precise description. The enhanced version should include:
+1. Clear primary objective and business goal
+2. Target users and their roles (e.g., admin, customer, vendor)
+3. Core features and functionality
+4. Security and authentication requirements
+5. Performance and scalability needs
+6. Key technical constraints or preferences
+7. Integration requirements (payments, notifications, maps, etc.)
+
+IMPORTANT RULES:
+- Write in the SAME LANGUAGE as the original intent (${isArabic ? "Arabic — use Egyptian dialect naturally" : "English"})
+- Keep it as a flowing description, NOT as bullet points or a list
+- Make it 3-5x longer than the original
+- Be specific and technical, not vague
+- Do NOT include any JSON, code blocks, or markdown — just plain text
+
+Return ONLY a JSON object:
+{ "enhancedIntent": "the enhanced description here" }`;
+
+  try {
+    const raw = await callQwen(prompt, false);
+    const parsed = resilientJsonParse(raw);
+    if (parsed.enhancedIntent && typeof parsed.enhancedIntent === "string") {
+      return res.json({ enhancedIntent: parsed.enhancedIntent, isBackupMode: false });
+    }
+    // If parsing fails, extract any long string from the response
+    const match = raw.match(/"enhancedIntent"\s*:\s*"([\s\S]+?)"\s*\}/);
+    if (match) return res.json({ enhancedIntent: match[1].replace(/\\n/g, "\n"), isBackupMode: false });
+    return res.json({ enhancedIntent: sanitizedIntent, isBackupMode: true });
+  } catch (error: any) {
+    console.warn("[CAEOS] /api/ai/enhance-intent error:", error.message);
+    return res.json({ enhancedIntent: sanitizedIntent, isBackupMode: true });
+  }
+});
+
+// ----------------------------------------------------
 // EXPORT: ZIP Blueprint Package
 // ----------------------------------------------------
 app.post("/api/export/zip", aiLimiter, async (req, res) => {
