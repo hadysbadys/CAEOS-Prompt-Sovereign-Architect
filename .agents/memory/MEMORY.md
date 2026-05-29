@@ -1,3 +1,6 @@
 - [CAEOS Dark Mode](dark-mode.md) — يُطبَّق عبر CSS filter على root div، لا Tailwind dark: variants (آمن وغير مُخرِّب)
-- [CAEOS Phase 4 Complete](phase4-complete.md) — جميع Phase 0-4 مكتملة؛ الخطة الموحدة في MASTER_PLAN.md
+- [CAEOS Phase 5 Complete](phase5-complete.md) — جميع Phase 0-5 مكتملة؛ الخطة الموحدة في MASTER_PLAN.md؛ التقرير الشامل في DEVELOPMENT_STATUS_2026.md
 - [Rate Limiter Trust Proxy](trust-proxy.md) — Replit proxy يُرسل X-Forwarded-For؛ يجب `app.set("trust proxy", 1)` قبل أي rate-limiter
+- [CAEOS TTS Cascade](caeos-tts-cascade.md) — DashScope يحتاج native API لا OpenAI-compatible؛ ElevenLabs: Adam voice (pNInz6obpgDQGcFmaJgB) بدل Daniel المحذوف
+- [CAEOS Build Fix](caeos-build-fix.md) — createRequire(import.meta.url) يُفشل esbuild CJS build؛ استبدل بـ import مباشر لـ archiver
+- [CAEOS Zod Defaults](caeos-zod-defaults.md) — .default({}) في Zod يحتاج كائناً كامل الحقول بالقيم الافتراضية لا كائناً فارغاً

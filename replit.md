@@ -1,8 +1,8 @@
 # CAEOS — Constitutional AI Engineering Governance Operating System
 ## v1.2 — Replit Project Memory & State Documentation
 
-**آخر تحديث:** 29 مايو 2026 — Phase 4 مكتمل بالكامل  
-**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع Phase 0-4 مُنجزة ✅
+**آخر تحديث:** 29 مايو 2026 — Phase 5 مكتمل بالكامل  
+**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع Phase 0-5 مُنجزة ✅
 
 ---
 
@@ -238,11 +238,20 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 - [x] Trust Proxy Fix: `app.set("trust proxy", 1)` لإصلاح تحذيرات rate-limiter
 - [x] MASTER_PLAN.md: خطة موحدة تجمع كل خطط التطوير الثلاث
 
-### المتبقي (Phase 5+ — مخطط مستقبلي):
+### المرحلة الخامسة — مُنجزة ✅ (29 مايو 2026)
+- [x] **CRITICAL: Deployment Build Fix** — حذف `createRequire(import.meta.url)` → `import archiver from "archiver"` — dist/server.cjs يُبنى بنجاح (197 KB)
+- [x] **ElevenLabs Cascade Fix** — Cascade عند أي خطأ (400/401/402/404) بدل quota errors فقط
+- [x] **ElevenLabs Voice Fix** — Daniel (محذوف) → Adam `pNInz6obpgDQGcFmaJgB`
+- [x] **DashScope TTS Native API** — URL صحيح + native CosyVoice endpoint بدل OpenAI-compatible path الخاطئ
+- [x] **Zod defaultMetric Fix** — إصلاح TypeScript type error في ForecastSchema
+- [x] **Constitution Versioning** — جدول DB + 3 endpoints + History Modal + Diff View ملوَّن + Auto-save + Restore
+- [x] **DEVELOPMENT_STATUS_2026.md** — تقرير تطوير شامل + مقترحات ثورية Phase 6-8
+
+### المتبقي (Phase 6+ — مخطط مستقبلي):
 - [ ] Authentication System (JWT + sessions)
 - [ ] Redis Caching للـ AI responses المتكررة
-- [ ] Multi-Model Constitutional Debate (Qwen vs GPT)
+- [ ] Multi-Model Constitutional Debate (Qwen vs GPT vs Claude)
 - [ ] Team Collaboration (WebSocket real-time)
 - [ ] VS Code Extension
 - [ ] Constitution Marketplace
-- [ ] Constitution Versioning (git-like diff)
+- [ ] GitHub App Integration (PR compliance checks)

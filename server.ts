@@ -5,7 +5,10 @@ import { createServer as createViteServer } from "vite";
 import rateLimit from "express-rate-limit";
 import pkg from "pg";
 import { z } from "zod";
-import archiver from "archiver";
+import { createRequire } from "module";
+// archiver is CJS-only; createRequire works in tsx (ESM) and esbuild CJS
+// (esbuild transforms import.meta.url → new URL("file:" + __filename) in CJS output)
+const archiver = createRequire(import.meta.url)("archiver") as typeof import("archiver");
 const { Pool } = pkg;
 
 dotenv.config();
@@ -262,12 +265,13 @@ const ForecastMetric = z.object({
   detailsEn: z.string().default(""),
 }).passthrough();
 
+const defaultMetric = { score: 0, labelAr: "", labelEn: "", status: "stable", detailsAr: "", detailsEn: "" };
 const ForecastSchema = z.object({
-  healthScore: ForecastMetric.default({}),
-  technicalDebt: ForecastMetric.default({}),
-  securityRisk: ForecastMetric.default({}),
-  agentStability: ForecastMetric.default({}),
-  maintainabilityIndex: ForecastMetric.default({}),
+  healthScore: ForecastMetric.default(defaultMetric),
+  technicalDebt: ForecastMetric.default(defaultMetric),
+  securityRisk: ForecastMetric.default(defaultMetric),
+  agentStability: ForecastMetric.default(defaultMetric),
+  maintainabilityIndex: ForecastMetric.default(defaultMetric),
   warningAr: ensureArray(z.string()),
   warningEn: ensureArray(z.string()),
 }).passthrough();
@@ -349,27 +353,39 @@ async function synthDashScope(cleanText: string, voice?: string): Promise<string
   if (!DASHSCOPE_API_KEY) {
     throw new Error("DashScope TTS: API key not configured");
   }
-  // DashScope CosyVoice supports Arabic via eleven_multilingual_v2-compatible endpoint
-  // Use longxiaochun for Arabic/multilingual or alloy as OpenAI-compatible alias
+  // Use DashScope native CosyVoice TTS API (NOT the OpenAI-compatible /audio/speech path)
+  // CosyVoice-v1 supports Arabic and multilingual via its multilingual training
   const selectedVoice = voice || "longxiaochun";
-  const resp = await fetch(`${TTS_DASHSCOPE_BASE}/audio/speech`, {
+  const resp = await fetch("https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/text-to-speech/generation", {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${DASHSCOPE_API_KEY}`,
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      "X-DashScope-Async": "disable"
     },
     body: JSON.stringify({
       model: "cosyvoice-v1",
-      input: cleanText,
-      voice: selectedVoice
+      input: { text: cleanText },
+      parameters: { voice: selectedVoice, format: "mp3", sample_rate: 22050 }
     })
   });
   if (!resp.ok) {
     const errBody = await resp.text();
     throw new Error(`DashScope TTS: ${resp.status} — ${errBody.slice(0, 200)}`);
   }
-  const buffer = await resp.arrayBuffer();
-  return Buffer.from(buffer).toString("base64");
+  const data = await resp.json() as any;
+  const audioData = data?.output?.audio;
+  if (!audioData) {
+    throw new Error(`DashScope TTS: no audio in response — ${JSON.stringify(data).slice(0, 100)}`);
+  }
+  // Response may be a URL or raw base64
+  if (typeof audioData === "string" && audioData.startsWith("http")) {
+    const audioResp = await fetch(audioData);
+    if (!audioResp.ok) throw new Error(`DashScope TTS audio download failed: ${audioResp.status}`);
+    const buffer = await audioResp.arrayBuffer();
+    return Buffer.from(buffer).toString("base64");
+  }
+  return audioData as string;
 }
 
 // Resilient parsing utility designed to handle common JSON syntax issues with generated text (like unescaped newlines/quotes or markdown wrapping)
