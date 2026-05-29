@@ -101,8 +101,10 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 │       ├── SovereignComparison.tsx    (238 سطر — المقارنة المعمارية)
 │       ├── SovereignFinalReport.tsx   (1323 سطر — التقرير النهائي)
 │       ├── SovereignVoiceNarrator.tsx (800+ سطر — الراوي الصوتي)
-│       └── ZenAudioEngine.tsx         (362 سطر — محرك الصوت البيئي)
-├── DEVELOPMENT_PLAN.md               (خطة التطوير الشاملة — محدّثة)
+│       ├── StageLoadingSkeleton.tsx   (جديد — 6 أنواع skeleton loading)
+│       └── ZenAudioEngine.tsx         (جديد — مشغل موسيقى توليدية حقيقية)
+├── DEVELOPMENT_PLAN.md               (خطة التطوير الشاملة — محدّثة Phase 3)
+├── DEVELOPMENT_PLAN_V2.md            (جديد — خطة ثورية Phase 4-7 + تقييم شامل)
 ├── replit.md                          (هذا الملف — الذاكرة والتوثيق)
 └── package.json
 ```
@@ -129,9 +131,15 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 - **ArchitectureGraph:** خريطة D3.js تفاعلية للمعمارية
 - **SovereignAuditor:** مدقق أمني للكود ضد الدستور
 - **SovereignComparison:** مقارنة المعماريات (Monolith vs Cloud-Native vs Conforming)
-- **ZenAudioEngine:** محرك صوت بيئي (Theta, Ocean, Cosmic waves)
+- **ZenAudioEngine (مُرقَّى):** مشغل موسيقى توليدية حقيقية — 5 مقطوعات (بيانو، ماقام شرقي، جاز، أوركسترا، إلكتروني) — مخفي خلف أيقونة ♪ في الهيدر
+- **StageLoadingSkeleton:** 6 أنواع من الـ skeleton animation
 - **API Playground:** ملعب حي لاختبار الـ API
 - **ErrorBoundary:** حماية المكونات من الانهيار
+
+### تصدير المشاريع (مُرقَّى):
+- **ZIP Export:** ملفات الكود + CONSTITUTION.md + README + .caeos
+- **PDF Export:** تقرير HTML احترافي قابل للطباعة (4 أقسام، A4)
+- **GitHub Export:** إنشاء repo + commit كامل عبر Git Trees API
 
 ---
 
@@ -206,8 +214,26 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 - [x] Health endpoint يُظهر حالة DB والمفاتيح
 - [x] تحديث `loadEnvKey()` مع تحذيرات مناسبة
 
-### المتبقي:
-- [ ] **نقل المفاتيح لـ Replit Secrets (أولوية حرجة)**
-- [ ] تصدير PDF + ZIP
-- [ ] AI Streaming (SSE)
-- [ ] GitHub Integration
+### المرحلة الثانية — مُنجزة ✅
+- [x] نقل مفاتيح API لـ Replit Secrets
+- [x] ZIP Export (ملفات الكود + CONSTITUTION.md + .caeos)
+- [x] إصلاح WEAK-004: Scored Voice Matching
+
+### المرحلة الثالثة — مُنجزة ✅
+- [x] AI Streaming SSE (كل المراحل الخمس)
+- [x] Zod Schema Validation (6 endpoints)
+- [x] Loading Skeleton Components (6 variants)
+- [x] PDF Export (HTML print-optimized — بدون Puppeteer)
+- [x] GitHub Repository Creator (Git Trees API)
+- [x] D3 Graph Layer Clustering (5 bands + forceY)
+- [x] موسيقى توليدية حقيقية (5 مقطوعات: بيانو، ماقام، جاز، أوركسترا، إلكتروني)
+- [x] مشغل موسيقى مخفي خلف أيقونة ♪ (popup panel)
+- [x] أزرار تصدير: ZIP + PDF + GitHub في واجهة Blueprint
+
+### المتبقي (Phase 4-7 في DEVELOPMENT_PLAN_V2.md):
+- [ ] Authentication System (JWT)
+- [ ] Redis Caching
+- [ ] Multi-Model Constitutional Debate
+- [ ] Team Collaboration (WebSocket)
+- [ ] VS Code Extension
+- [ ] Constitution Marketplace

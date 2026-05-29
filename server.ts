@@ -5,6 +5,7 @@ import { createServer as createViteServer } from "vite";
 import rateLimit from "express-rate-limit";
 import pkg from "pg";
 import { createRequire } from "module";
+import { z } from "zod";
 const require = createRequire(import.meta.url);
 const archiver = require("archiver");
 const { Pool } = pkg;
@@ -53,13 +54,20 @@ const ttsLimiter = rateLimit({
 let isBackupActive_Internal = false;
 
 // Call Qwen (qwen-max) via DashScope OpenAI-compatible API
-async function callQwen(prompt: string, jsonMode: boolean = true): Promise<string> {
+// When streamToRes is provided, streams SSE tokens directly to the response.
+async function callQwen(
+  prompt: string,
+  jsonMode: boolean = true,
+  streamToRes?: express.Response
+): Promise<string> {
+  const isStream = !!streamToRes;
   const body: any = {
     model: QWEN_MODEL,
     messages: [{ role: "user", content: prompt }],
     max_tokens: 4096,
+    stream: isStream,
   };
-  if (jsonMode) {
+  if (jsonMode && !isStream) {
     body.response_format = { type: "json_object" };
   }
 
@@ -77,12 +85,179 @@ async function callQwen(prompt: string, jsonMode: boolean = true): Promise<strin
     throw new Error(`DashScope API error: ${response.status} - ${errText}`);
   }
 
+  if (isStream && streamToRes) {
+    streamToRes.setHeader("Content-Type", "text/event-stream");
+    streamToRes.setHeader("Cache-Control", "no-cache");
+    streamToRes.setHeader("Connection", "keep-alive");
+    streamToRes.setHeader("X-Accel-Buffering", "no");
+    streamToRes.flushHeaders();
+
+    const reader = (response.body as any).getReader();
+    const decoder = new TextDecoder();
+    let fullText = "";
+    let lineBuffer = "";
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        lineBuffer += decoder.decode(value, { stream: true });
+        const lines = lineBuffer.split("\n");
+        lineBuffer = lines.pop() || "";
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            const d = line.slice(6).trim();
+            if (d === "[DONE]") continue;
+            try {
+              const parsed = JSON.parse(d);
+              const token = parsed.choices?.[0]?.delta?.content;
+              if (token) {
+                fullText += token;
+                streamToRes.write(`data: ${JSON.stringify({ token })}\n\n`);
+              }
+            } catch {}
+          }
+        }
+      }
+    } finally {
+      streamToRes.write("data: [DONE]\n\n");
+      streamToRes.end();
+    }
+    return fullText;
+  }
+
   const data = await response.json() as any;
   return data.choices?.[0]?.message?.content || "{}";
 }
 
 function isQwenAvailable(): boolean {
   return DASHSCOPE_API_KEY.trim() !== "" && !isBackupActive_Internal;
+}
+
+// ─── SSE FALLBACK HELPER ──────────────────────────────────────────────────────
+// Sends fallback data as a simulated SSE stream when Qwen is unavailable.
+function sendSSEFallback(res: express.Response, data: any): void {
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+  const text = JSON.stringify(data);
+  const CHUNK = 60;
+  for (let i = 0; i < text.length; i += CHUNK) {
+    res.write(`data: ${JSON.stringify({ token: text.slice(i, i + CHUNK) })}\n\n`);
+  }
+  res.write("data: [DONE]\n\n");
+  res.end();
+}
+
+// ─── ZOD SCHEMAS — Validate AI Outputs (prevent UI crashes from partial JSON) ─
+const ensureArray = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((v) => (Array.isArray(v) ? v : []), z.array(schema));
+
+const AnalysisSchema = z.object({
+  goal: z.string().default(""),
+  goalAr: z.string().default(""),
+  systemType: z.string().default("Custom System"),
+  systemTypeAr: z.string().default("نظام مخصص"),
+  constraints: ensureArray(z.string()),
+  constraintsAr: ensureArray(z.string()),
+  entities: ensureArray(z.string()),
+  entitiesAr: ensureArray(z.string()),
+  risks: ensureArray(z.string()),
+  risksAr: ensureArray(z.string()),
+  sensitivities: ensureArray(z.string()),
+  sensitivitiesAr: ensureArray(z.string()),
+  voiceSummaryAr: z.string().default(""),
+  voiceSummaryEn: z.string().default(""),
+}).passthrough();
+
+const QuestionsSchema = z.object({
+  questions: ensureArray(
+    z.object({
+      id: z.string().default("q_1"),
+      titleAr: z.string().default(""),
+      titleEn: z.string().default(""),
+      type: z.string().default("technical"),
+      options: ensureArray(z.any()),
+    }).passthrough()
+  ),
+  voiceSummaryAr: z.string().default(""),
+  voiceSummaryEn: z.string().default(""),
+}).passthrough();
+
+const DecisionSchema = z.object({
+  recommendations: ensureArray(
+    z.object({
+      nodeName: z.string().default(""),
+      nodeNameAr: z.string().default(""),
+      questionRef: z.string().default(""),
+      options: ensureArray(z.any()),
+      rationaleAr: z.string().default(""),
+      rationaleEn: z.string().default(""),
+    }).passthrough()
+  ),
+  voiceSummaryAr: z.string().default(""),
+  voiceSummaryEn: z.string().default(""),
+}).passthrough();
+
+const ConstitutionSchema = z.object({
+  laws: ensureArray(
+    z.object({
+      id: z.string().default(""),
+      titleAr: z.string().default(""),
+      titleEn: z.string().default(""),
+      category: z.string().default("architecture"),
+      descriptionAr: z.string().default(""),
+      descriptionEn: z.string().default(""),
+      relevanceAr: z.string().default(""),
+      relevanceEn: z.string().default(""),
+    }).passthrough()
+  ),
+  hash: z.string().default("CAEOS-000000"),
+  voiceSummaryAr: z.string().default(""),
+  voiceSummaryEn: z.string().default(""),
+}).passthrough();
+
+const BlueprintSchema = z.object({
+  folders: ensureArray(z.string()),
+  files: ensureArray(
+    z.object({
+      path: z.string().default(""),
+      snippet: z.string().default(""),
+      purposeAr: z.string().default(""),
+      purposeEn: z.string().default(""),
+    }).passthrough()
+  ),
+  architectureDiagramAscii: z.string().default(""),
+  architectureExplanationAr: z.string().default(""),
+  architectureExplanationEn: z.string().default(""),
+  voiceSummaryAr: z.string().default(""),
+  voiceSummaryEn: z.string().default(""),
+}).passthrough();
+
+const ForecastMetric = z.object({
+  score: z.number().default(0),
+  labelAr: z.string().default(""),
+  labelEn: z.string().default(""),
+  status: z.string().default("stable"),
+  detailsAr: z.string().default(""),
+  detailsEn: z.string().default(""),
+}).passthrough();
+
+const ForecastSchema = z.object({
+  healthScore: ForecastMetric.default({}),
+  technicalDebt: ForecastMetric.default({}),
+  securityRisk: ForecastMetric.default({}),
+  agentStability: ForecastMetric.default({}),
+  maintainabilityIndex: ForecastMetric.default({}),
+  warningAr: ensureArray(z.string()),
+  warningEn: ensureArray(z.string()),
+}).passthrough();
+
+function zodSafe<T>(schema: z.ZodType<T>, data: any): T {
+  const result = schema.safeParse(data);
+  return result.success ? result.data : (data as T);
 }
 
 // ─── TTS HELPER FUNCTIONS (Smart Cascade: Google → ElevenLabs → DashScope) ──
@@ -1159,12 +1334,12 @@ app.post("/api/settings/backup", (req, res) => {
 // 1. INTENT EXTRACTION
 app.post("/api/ai/analyze", aiLimiter, async (req, res) => {
   const { intent } = req.body;
-  if (!intent) {
-    return res.status(400).json({ error: "Intent parameter is required" });
-  }
+  if (!intent) return res.status(400).json({ error: "Intent parameter is required" });
+  const wantStream = req.headers.accept === "text/event-stream";
 
   if (!isQwenAvailable()) {
-    return res.json(getFallbackAnalysisData(intent));
+    const fallback = getFallbackAnalysisData(intent);
+    return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
 
   try {
@@ -1190,24 +1365,30 @@ app.post("/api/ai/analyze", aiLimiter, async (req, res) => {
 
     Raw Intent: "${intent}"`;
 
+    if (wantStream) {
+      await callQwen(prompt, true, res);
+      return;
+    }
     const raw = await callQwen(prompt, true);
     const parsed = resilientJsonParse(raw);
-    res.json({ ...parsed, isBackupMode: false });
+    res.json({ ...zodSafe(AnalysisSchema, parsed), isBackupMode: false });
   } catch (error: any) {
     console.warn("Qwen Analyze Error (triggering sovereign backup process):", error.message || error);
-    res.json(getFallbackAnalysisData(intent));
+    const fallback = getFallbackAnalysisData(intent);
+    if (wantStream && !res.headersSent) return sendSSEFallback(res, { ...fallback, isBackupMode: true });
+    if (!res.headersSent) res.json(fallback);
   }
 });
 
 // 2. DEEP INTERROGATION
 app.post("/api/ai/interrogate", aiLimiter, async (req, res) => {
   const { intent, analysis } = req.body;
-  if (!intent) {
-    return res.status(400).json({ error: "Intent parameter is required" });
-  }
+  if (!intent) return res.status(400).json({ error: "Intent parameter is required" });
+  const wantStream = req.headers.accept === "text/event-stream";
 
   if (!isQwenAvailable()) {
-    return res.json(getFallbackQuestionsData(intent, analysis));
+    const fallback = getFallbackQuestionsData(intent, analysis);
+    return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
 
   try {
@@ -1256,28 +1437,30 @@ app.post("/api/ai/interrogate", aiLimiter, async (req, res) => {
     - Each question MUST have exactly 2 items in its "options" array.
     - "options" MUST always be a JSON array, never a string or object.`;
 
+    if (wantStream) {
+      await callQwen(prompt, true, res);
+      return;
+    }
     const raw = await callQwen(prompt, true);
     const parsed = resilientJsonParse(raw);
-    // Safety: ensure each question always has an options array
-    if (Array.isArray(parsed.questions)) {
-      parsed.questions = parsed.questions.map((q: any) => ({
-        ...q,
-        options: Array.isArray(q.options) ? q.options : []
-      }));
-    }
-    res.json({ ...parsed, isBackupMode: false });
+    const safe = zodSafe(QuestionsSchema, parsed);
+    res.json({ ...safe, isBackupMode: false });
   } catch (error: any) {
     console.warn("Qwen Interrogate error (triggering sovereign backup process):", error.message || error);
-    res.json(getFallbackQuestionsData(intent, analysis));
+    const fallback = getFallbackQuestionsData(intent, analysis);
+    if (wantStream && !res.headersSent) return sendSSEFallback(res, { ...fallback, isBackupMode: true });
+    if (!res.headersSent) res.json(fallback);
   }
 });
 
 // 3. DECISION INTELLIGENCE
 app.post("/api/ai/decision", aiLimiter, async (req, res) => {
   const { intent, answers, analysis, questions } = req.body;
+  const wantStream = req.headers.accept === "text/event-stream";
 
   if (!isQwenAvailable()) {
-    return res.json(getFallbackDecisionData(answers || {}));
+    const fallback = getFallbackDecisionData(answers || {});
+    return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
 
   try {
@@ -1326,28 +1509,30 @@ app.post("/api/ai/decision", aiLimiter, async (req, res) => {
       "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration describing Stage 3 decision council recomendations."
     }`;
 
+    if (wantStream) {
+      await callQwen(prompt, true, res);
+      return;
+    }
     const raw = await callQwen(prompt, true);
     const parsed = resilientJsonParse(raw);
-    // Safety: ensure each recommendation always has an options array
-    if (Array.isArray(parsed.recommendations)) {
-      parsed.recommendations = parsed.recommendations.map((r: any) => ({
-        ...r,
-        options: Array.isArray(r.options) ? r.options : []
-      }));
-    }
-    res.json({ ...parsed, isBackupMode: false });
+    const safe = zodSafe(DecisionSchema, parsed);
+    res.json({ ...safe, isBackupMode: false });
   } catch (error: any) {
     console.warn("Qwen Decision Matrix error (activating resilient simulation layer):", error.message || error);
-    res.json(getFallbackDecisionData(answers || {}));
+    const fallback = getFallbackDecisionData(answers || {});
+    if (wantStream && !res.headersSent) return sendSSEFallback(res, { ...fallback, isBackupMode: true });
+    if (!res.headersSent) res.json(fallback);
   }
 });
 
 // 4. CONSTITUTION
 app.post("/api/ai/constitution", aiLimiter, async (req, res) => {
   const { intent, decisions, answers, analysis, questions } = req.body;
+  const wantStream = req.headers.accept === "text/event-stream";
 
   if (!isQwenAvailable()) {
-    return res.json(getFallbackConstitutionData());
+    const fallback = getFallbackConstitutionData();
+    return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
 
   try {
@@ -1382,21 +1567,29 @@ app.post("/api/ai/constitution", aiLimiter, async (req, res) => {
       "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration explaining Stage 4 Constitution laws."
     }`;
 
+    if (wantStream) {
+      await callQwen(prompt, true, res);
+      return;
+    }
     const raw = await callQwen(prompt, true);
     const parsed = resilientJsonParse(raw);
-    res.json({ ...parsed, isBackupMode: false });
+    res.json({ ...zodSafe(ConstitutionSchema, parsed), isBackupMode: false });
   } catch (error: any) {
     console.warn("Qwen Constitution generation error (activating resilient simulation layer):", error.message || error);
-    res.json(getFallbackConstitutionData());
+    const fallback = getFallbackConstitutionData();
+    if (wantStream && !res.headersSent) return sendSSEFallback(res, { ...fallback, isBackupMode: true });
+    if (!res.headersSent) res.json(fallback);
   }
 });
 
 // 5. TECHNICAL BLUEPRINT
 app.post("/api/ai/blueprint", aiLimiter, async (req, res) => {
   const { intent, decisions, constitution, answers, analysis, questions } = req.body;
+  const wantStream = req.headers.accept === "text/event-stream";
 
   if (!isQwenAvailable()) {
-    return res.json(getFallbackBlueprintData());
+    const fallback = getFallbackBlueprintData();
+    return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
 
   try {
@@ -1465,21 +1658,29 @@ app.post("/api/ai/blueprint", aiLimiter, async (req, res) => {
     Decisions: ${JSON.stringify(decisions)}
     Constitution: ${JSON.stringify(constitution)}`;
 
+    if (wantStream) {
+      await callQwen(prompt, true, res);
+      return;
+    }
     const raw = await callQwen(prompt, true);
     const parsed = resilientJsonParse(raw);
-    res.json({ ...parsed, isBackupMode: false });
+    res.json({ ...zodSafe(BlueprintSchema, parsed), isBackupMode: false });
   } catch (error: any) {
     console.warn("Qwen Blueprint error (activating resilient simulation layer):", error.message || error);
-    res.json(getFallbackBlueprintData());
+    const fallback = getFallbackBlueprintData();
+    if (wantStream && !res.headersSent) return sendSSEFallback(res, { ...fallback, isBackupMode: true });
+    if (!res.headersSent) res.json(fallback);
   }
 });
 
 // 6. SOVEREIGN FORECAST
 app.post("/api/ai/forecast", aiLimiter, async (req, res) => {
   const { intent, decisions, blueprint } = req.body;
+  const wantStream = req.headers.accept === "text/event-stream";
 
   if (!isQwenAvailable()) {
-    return res.json(getFallbackForecastData());
+    const fallback = getFallbackForecastData();
+    return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
 
   try {
@@ -1500,12 +1701,18 @@ app.post("/api/ai/forecast", aiLimiter, async (req, res) => {
     Decisions: ${JSON.stringify(decisions)}
     Blueprint configuration: ${JSON.stringify(blueprint)}`;
 
+    if (wantStream) {
+      await callQwen(prompt, true, res);
+      return;
+    }
     const raw = await callQwen(prompt, true);
     const parsed = resilientJsonParse(raw);
-    res.json({ ...parsed, isBackupMode: false });
+    res.json({ ...zodSafe(ForecastSchema, parsed), isBackupMode: false });
   } catch (error: any) {
     console.warn("Qwen Forecast error (activating resilient simulation layer):", error.message || error);
-    res.json(getFallbackForecastData());
+    const fallback = getFallbackForecastData();
+    if (wantStream && !res.headersSent) return sendSSEFallback(res, { ...fallback, isBackupMode: true });
+    if (!res.headersSent) res.json(fallback);
   }
 });
 
@@ -2018,6 +2225,243 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
   } catch (err: any) {
     console.error("[CAEOS] ZIP Export error:", err.message);
     if (!res.headersSent) res.status(500).json({ error: "ZIP export failed" });
+  }
+});
+
+// ----------------------------------------------------
+// EXPORT: PDF (Print-Optimized HTML — no Puppeteer needed)
+// ----------------------------------------------------
+app.post("/api/export/pdf", aiLimiter, async (req, res) => {
+  try {
+    const { constitution, blueprint, forecast, projectName, projectIntent, decisions } = req.body;
+    const html = generatePDFHTML({ constitution, blueprint, forecast, projectName, projectIntent, decisions });
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.send(html);
+  } catch (err: any) {
+    console.error("[CAEOS] PDF Export error:", err.message);
+    if (!res.headersSent) res.status(500).json({ error: "PDF export failed" });
+  }
+});
+
+function generatePDFHTML(data: any): string {
+  const { constitution, blueprint, forecast, projectName, projectIntent, decisions } = data;
+  const name = projectName || "مشروع CAEOS";
+  const date = new Date().toLocaleDateString("ar-SA", { year:"numeric", month:"long", day:"numeric" });
+
+  const laws = (constitution?.laws || []).map((law: any, i: number) => `
+    <div class="law-card">
+      <div class="law-header">
+        <span class="law-num">المادة ${i+1}</span>
+        <span class="law-cat">${law.category||""}</span>
+        <span class="sev sev-${(law.severity||"").toLowerCase()}">${law.severity||""}</span>
+      </div>
+      <h3>${law.titleAr||law.titleEn||""}</h3>
+      <p class="law-en">${law.titleEn||""}</p>
+      <p class="law-body">${law.bodyAr||law.bodyEn||""}</p>
+    </div>`).join("");
+
+  const metrics = [
+    {k:"healthScore",l:"معدل الصحة المعمارية",e:"💚"},
+    {k:"securityRisk",l:"مخاطر الأمان",e:"🛡️"},
+    {k:"technicalDebt",l:"الديون التقنية",e:"⚠️"},
+    {k:"agentStability",l:"استقرار الوكلاء",e:"🤖"},
+    {k:"maintainabilityIndex",l:"مؤشر الصيانة",e:"🔧"}
+  ].map(m => {
+    const v = forecast?.[m.k]; if (!v) return "";
+    return `<div class="metric"><div class="mh">${m.e} ${m.l}</div>
+      <div class="mbar"><div class="mfill" style="width:${v.score||0}%"></div></div>
+      <div class="mscore">${v.score||0}%</div>
+      <p class="mdesc">${v.descriptionAr||v.descriptionEn||""}</p></div>`;
+  }).join("");
+
+  const decCards = (decisions||[]).map((d: any) => `
+    <div class="dc"><div class="dc-cat">${d.categoryAr||d.categoryEn||""}</div>
+    <div class="dc-rec">${d.recommendationAr||d.recommendationEn||""}</div>
+    <div class="dc-just">${d.justificationAr||d.justificationEn||""}</div></div>`).join("");
+
+  const folders = (blueprint?.folders||[]).map((f:string)=>`<li class="fi">📁 ${f}</li>`).join("");
+  const files = (blueprint?.files||[]).slice(0,14).map((f:any)=>`<li class="fi">📄 <b>${f.path}</b> — ${f.purposeAr||f.purposeEn||""}</li>`).join("");
+
+  return `<!DOCTYPE html><html dir="rtl" lang="ar"><head>
+<meta charset="UTF-8"><title>CAEOS — ${name}</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:#fff;color:#1a1a2e;font-size:10.5pt;line-height:1.7}
+@page{size:A4;margin:18mm 14mm}
+@media print{.np{display:none!important}body{font-size:9pt}}
+.cover{min-height:100vh;background:linear-gradient(135deg,#040712,#0a1628 50%,#05200f);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:60px 40px;page-break-after:always}
+.cbadge{background:#10b98120;border:1px solid #10b981;color:#6ee7b7;font-size:8.5pt;padding:4px 14px;border-radius:20px;letter-spacing:2px;text-transform:uppercase;margin-bottom:28px}
+.ctitle{font-size:30pt;font-weight:900;margin-bottom:8px}.ctitle span{color:#10b981}
+.csub{font-size:12pt;color:#94a3b8;margin-bottom:36px}
+.cbox{background:#ffffff10;border:1px solid #ffffff20;border-radius:12px;padding:20px 40px;margin-bottom:28px}
+.cbox h2{font-size:17pt;color:#10b981;margin-bottom:6px}.cbox p{color:#cbd5e1;font-size:10pt}
+.cmeta{font-size:8.5pt;color:#64748b;letter-spacing:1px}
+.chash{font-family:monospace;font-size:7.5pt;color:#10b981;margin-top:8px;opacity:.7}
+.section{padding:36px 0;page-break-before:always}
+.section:first-of-type{page-break-before:auto}
+.sh{display:flex;align-items:center;gap:10px;border-bottom:2px solid #10b981;padding-bottom:12px;margin-bottom:22px}
+.sn{background:#10b981;color:#000;font-weight:900;font-size:8.5pt;padding:3px 10px;border-radius:4px;font-family:monospace}
+.st{font-size:15pt;font-weight:800;color:#1a1a2e}
+.law-card{border:1px solid #e2e8f0;border-right:4px solid #10b981;padding:14px 16px;margin-bottom:14px;border-radius:6px;background:#f8fafc}
+.law-header{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.law-num{font-family:monospace;font-size:7.5pt;background:#0f172a;color:#10b981;padding:2px 8px;border-radius:3px}
+.law-cat{font-size:7.5pt;color:#64748b}
+.sev{font-size:7.5pt;padding:1px 7px;border-radius:3px}
+.sev-critical{background:#fee2e2;color:#dc2626}.sev-high{background:#fef3c7;color:#d97706}
+.sev-medium{background:#dbeafe;color:#2563eb}.sev-low{background:#dcfce7;color:#16a34a}
+.law-card h3{font-size:12pt;font-weight:700;color:#1e293b;margin-bottom:2px}
+.law-en{font-size:8.5pt;color:#64748b;font-style:italic;margin-bottom:7px}
+.law-body{font-size:9.5pt;color:#334155}
+.dc{padding:12px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:10px;background:#fafafa}
+.dc-cat{font-size:7.5pt;color:#6366f1;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.dc-rec{font-size:10.5pt;font-weight:700;color:#1e293b;margin-bottom:3px}
+.dc-just{font-size:8.5pt;color:#64748b}
+.fi{list-style:none;padding:4px 10px;background:#f1f5f9;border-radius:4px;margin-bottom:3px;font-family:monospace;font-size:8.5pt;color:#1e293b}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.metric{padding:12px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc}
+.mh{font-size:9.5pt;font-weight:700;color:#1e293b;margin-bottom:7px}
+.mbar{background:#e2e8f0;border-radius:4px;height:6px;margin-bottom:5px;overflow:hidden}
+.mfill{height:100%;background:linear-gradient(90deg,#10b981,#059669);border-radius:4px}
+.mscore{font-size:12pt;font-weight:900;color:#10b981;font-family:monospace}
+.mdesc{font-size:8.5pt;color:#64748b;margin-top:3px}
+.footer{text-align:center;padding:28px;border-top:1px solid #e2e8f0;margin-top:36px;color:#94a3b8;font-size:8pt}
+.pbtn{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#10b981;color:#000;border:none;padding:12px 32px;border-radius:8px;font-size:11pt;font-weight:700;cursor:pointer;box-shadow:0 4px 20px rgba(16,185,129,.5);z-index:999}
+pre{background:#1e293b;color:#94a3b8;padding:14px;border-radius:8px;font-size:7pt;overflow:hidden;direction:ltr;text-align:left;white-space:pre-wrap}
+</style></head><body>
+<div class="cover">
+  <div class="cbadge">CAEOS Constitutional AI Engineering OS</div>
+  <h1 class="ctitle">الدستور <span>الهندسي</span></h1>
+  <p class="csub">Constitutional Engineering Governance Document</p>
+  <div class="cbox"><h2>${name}</h2><p>${projectIntent||""}</p></div>
+  <p class="cmeta">${date}</p>
+  <p class="chash">${constitution?.hash||""}</p>
+</div>
+<div class="section">
+  <div class="sh"><span class="sn">01</span><h2 class="st">قرارات المجلس المعماري</h2></div>
+  ${decCards}
+</div>
+<div class="section">
+  <div class="sh"><span class="sn">02</span><h2 class="st">مواد الدستور الهندسي</h2></div>
+  ${laws}
+</div>
+<div class="section">
+  <div class="sh"><span class="sn">03</span><h2 class="st">المخطط التقني والمعمارية</h2></div>
+  <h4 style="margin-bottom:9px;color:#475569;">📁 هيكل المجلدات</h4>
+  <ul style="margin-bottom:18px">${folders}</ul>
+  <h4 style="margin-bottom:9px;color:#475569;">📄 الملفات الأساسية</h4>
+  <ul class="fgrid">${files}</ul>
+  ${blueprint?.architectureDiagramAscii?`<h4 style="margin:18px 0 9px;color:#475569">🗺️ مخطط المعمارية</h4><pre>${blueprint.architectureDiagramAscii}</pre>`:""}
+</div>
+${forecast?`<div class="section">
+  <div class="sh"><span class="sn">04</span><h2 class="st">تقرير الصحة المعمارية</h2></div>
+  <div class="mgrid">${metrics}</div>
+  ${(forecast.warnings||[]).length>0?`<div style="margin-top:18px;padding:12px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px"><h4 style="color:#92400e;margin-bottom:7px">⚠️ تحذيرات أمنية</h4>${(forecast.warnings||[]).map((w:string)=>`<p style="font-size:8.5pt;color:#78350f;margin-bottom:3px">• ${w}</p>`).join("")}</div>`:""}
+</div>`:""}
+<div class="footer">
+  <p><b>CAEOS Constitutional AI Engineering OS</b> — مُولَّد بواسطة ذكاء اصطناعي سيادي</p>
+  <p style="margin-top:4px;font-family:monospace">${constitution?.hash||""} • ${date}</p>
+</div>
+<button class="pbtn np" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+<script>setTimeout(()=>{if(confirm('فتح نافذة الطباعة الآن؟\\nOpen print dialog?'))window.print();},700);</script>
+</body></html>`;
+}
+
+// ----------------------------------------------------
+// EXPORT: GitHub Repository Creator
+// ----------------------------------------------------
+app.post("/api/github/create-repo", aiLimiter, async (req, res) => {
+  try {
+    const { token, repoName, description, constitution, blueprint, projectName, projectIntent } = req.body;
+    if (!token || !repoName) return res.status(400).json({ error: "token and repoName are required" });
+
+    const safeName = repoName.replace(/[^a-zA-Z0-9\-_.]/g, "-").toLowerCase().slice(0, 100);
+    const ghHeaders = {
+      Authorization: `token ${token}`,
+      Accept: "application/vnd.github.v3+json",
+      "Content-Type": "application/json",
+      "User-Agent": "CAEOS-Constitutional-AI"
+    };
+
+    // 1. Create repository
+    const createRes = await fetch("https://api.github.com/user/repos", {
+      method: "POST", headers: ghHeaders,
+      body: JSON.stringify({
+        name: safeName,
+        description: description || `${projectName||"CAEOS Project"} — Generated by CAEOS Constitutional AI Engineering OS`,
+        private: false,
+        auto_init: false
+      })
+    });
+    if (!createRes.ok) {
+      const e: any = await createRes.json().catch(() => ({}));
+      return res.status(createRes.status).json({ error: e.message || "Failed to create repository" });
+    }
+    const repo: any = await createRes.json();
+
+    // 2. Build files
+    const files: {path:string;content:string}[] = [];
+    files.push({ path: "README.md", content: [
+      `# ${projectName||safeName}`, "",
+      `> ${projectIntent||"Generated by CAEOS Constitutional AI Engineering OS"}`, "",
+      `## الدستور الهندسي`,
+      `> Hash: \`${constitution?.hash||"N/A"}\``, "",
+      ...(constitution?.laws||[]).map((law:any,i:number)=>[
+        `### المادة ${i+1}: ${law.titleAr||law.titleEn||""}`,
+        law.bodyAr||law.bodyEn||"", ""
+      ].join("\n")),
+      "---",
+      "*Generated by [CAEOS](https://caeos.replit.app)*"
+    ].join("\n")});
+    files.push({ path: "CONSTITUTION.md", content:
+      `# الدستور الهندسي\n> Hash: \`${constitution?.hash||"N/A"}\`\n\n` +
+      (constitution?.laws||[]).map((law:any,i:number)=>
+        `## المادة ${i+1}: ${law.titleAr||law.titleEn||""}\n${law.bodyAr||law.bodyEn||""}\n`
+      ).join("\n")
+    });
+    for (const file of (blueprint?.files||[]).slice(0,12)) {
+      if (file.path && file.snippet) {
+        files.push({ path: `src/${file.path.replace(/^\//,"").replace(/\.\.\//g,"")}`, content: file.snippet });
+      }
+    }
+
+    // 3. Create blobs
+    const treeItems = await Promise.all(files.map(async (f) => {
+      const br = await fetch(`https://api.github.com/repos/${repo.full_name}/git/blobs`, {
+        method:"POST", headers: ghHeaders,
+        body: JSON.stringify({ content: f.content, encoding:"utf-8" })
+      });
+      const blob: any = await br.json();
+      return { path: f.path, mode:"100644", type:"blob", sha: blob.sha };
+    }));
+
+    // 4. Create tree
+    const treeRes = await fetch(`https://api.github.com/repos/${repo.full_name}/git/trees`, {
+      method:"POST", headers: ghHeaders,
+      body: JSON.stringify({ tree: treeItems })
+    });
+    const tree: any = await treeRes.json();
+
+    // 5. Create commit
+    const commitRes = await fetch(`https://api.github.com/repos/${repo.full_name}/git/commits`, {
+      method:"POST", headers: ghHeaders,
+      body: JSON.stringify({
+        message: `feat: Initial CAEOS constitutional blueprint — ${constitution?.hash||""}`,
+        tree: tree.sha, parents: []
+      })
+    });
+    const commit: any = await commitRes.json();
+
+    // 6. Set branch ref
+    await fetch(`https://api.github.com/repos/${repo.full_name}/git/refs`, {
+      method:"POST", headers: ghHeaders,
+      body: JSON.stringify({ ref:"refs/heads/main", sha: commit.sha })
+    });
+
+    res.json({ success: true, repoUrl: repo.html_url, fullName: repo.full_name, filesCount: files.length });
+  } catch (err: any) {
+    console.error("[CAEOS] GitHub export error:", err.message);
+    if (!res.headersSent) res.status(500).json({ error: err.message||"GitHub export failed" });
   }
 });
 

@@ -246,12 +246,53 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({ blueprint,
       .attr("d", "M0,-5L10,0L0,5")
       .attr("fill", "#10b981");
 
+    // ── Layer banding background (infra view only) ─────────────────
+    const LAYER_BANDS = [
+      { label: "GATEWAY",  labelAr: "البوابة",       color: "#4f46e5", bg: "#1e1b4b", yRatio: 0.10, nodeId: "nginx_proxy" },
+      { label: "CLIENT",   labelAr: "العميل",         color: "#0ea5e9", bg: "#0c253f", yRatio: 0.28, nodeId: "client_viewport" },
+      { label: "SECURITY", labelAr: "الحماية",        color: "#f59e0b", bg: "#2a1800", yRatio: 0.48, nodeId: "safety_gate" },
+      { label: "BACKEND",  labelAr: "الخادم",         color: "#10b981", bg: "#032918", yRatio: 0.67, nodeId: "controller_layer" },
+      { label: "DATABASE", labelAr: "قاعدة البيانات", color: "#d97706", bg: "#1c0f00", yRatio: 0.87, nodeId: "persistent_db" },
+    ];
+
+    if (viewMode === "infra") {
+      const bandH = height / LAYER_BANDS.length;
+      LAYER_BANDS.forEach((band, i) => {
+        // Background rect
+        g.insert("rect", ":first-child")
+          .attr("x", 0).attr("y", i * bandH)
+          .attr("width", width).attr("height", bandH)
+          .attr("fill", band.bg).attr("opacity", 0.55);
+        // Border line
+        if (i > 0) {
+          g.insert("line", ":first-child")
+            .attr("x1", 0).attr("y1", i * bandH)
+            .attr("x2", width).attr("y2", i * bandH)
+            .attr("stroke", band.color).attr("stroke-width", 0.5).attr("opacity", 0.25);
+        }
+        // Layer label
+        g.append("text")
+          .attr("x", 12).attr("y", i * bandH + 16)
+          .attr("fill", band.color).attr("font-size", "8px")
+          .attr("font-family", "JetBrains Mono, monospace")
+          .attr("font-weight", "700").attr("opacity", 0.6)
+          .attr("letter-spacing", "1.5")
+          .text(locale === "ar" ? band.labelAr : band.label);
+      });
+      // Fix y positions for infra nodes to sit in their bands
+      nodes.forEach(n => {
+        const band = LAYER_BANDS.find(b => b.nodeId === n.id);
+        if (band) { n.fy = band.yRatio * height; }
+      });
+    }
+
     // Simulation
     const simulation = d3.forceSimulation<GraphNode>(nodes)
-      .force("link", d3.forceLink<GraphNode, GraphLink>(links).id(d => d.id).distance(130))
-      .force("charge", d3.forceManyBody().strength(-300))
+      .force("link", d3.forceLink<GraphNode, GraphLink>(links).id(d => d.id).distance(viewMode === "infra" ? 200 : 130))
+      .force("charge", d3.forceManyBody().strength(viewMode === "infra" ? -200 : -300))
       .force("center", d3.forceCenter(width / 2, height / 2))
-      .force("collision", d3.forceCollide().radius(40));
+      .force("collision", d3.forceCollide().radius(40))
+      .force("x", viewMode === "infra" ? d3.forceX(width / 2).strength(0.08) : null as any);
 
     // Handle zoom
     const zoom = d3.zoom()

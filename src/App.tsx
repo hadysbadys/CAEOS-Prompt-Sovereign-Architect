@@ -28,7 +28,12 @@ import {
   ThumbsUp,
   ArrowRight,
   Download,
-  PackageOpen
+  PackageOpen,
+  FileDown,
+  Share2,
+  Github,
+  ExternalLink,
+  X
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -119,8 +124,15 @@ export default function App() {
   const [ratifierName, setRatifierName] = useState<string>("");
   const [blueprint, setBlueprint] = useState<TechnicalBlueprint | null>(null);
   const [forecast, setForecast] = useState<SovereignForecast | null>(null);
+  const [streamingText, setStreamingText] = useState<string>("");
   const [copiedFileIndex, setCopiedFileIndex] = useState<number | null>(null);
   const [exportingZip, setExportingZip] = useState<boolean>(false);
+  const [exportingPdf, setExportingPdf] = useState<boolean>(false);
+  const [showGithubModal, setShowGithubModal] = useState<boolean>(false);
+  const [githubToken, setGithubToken] = useState<string>(() => localStorage.getItem("caeos_gh_token") || "");
+  const [githubRepoName, setGithubRepoName] = useState<string>("");
+  const [githubStatus, setGithubStatus] = useState<null | "loading" | "success" | "error">(null);
+  const [githubRepoUrl, setGithubRepoUrl] = useState<string>("");
 
   // Red Team audit chat states
   const [chatMessage, setChatMessage] = useState<string>("");
@@ -165,6 +177,53 @@ export default function App() {
     localStorage.setItem("caeos_settings", JSON.stringify(newSettings));
     if (newSettings.architectSignature) {
       setRatifierName(newSettings.architectSignature);
+    }
+  };
+
+  const exportProjectPdf = async () => {
+    if (!blueprint || !constitution) return;
+    setExportingPdf(true);
+    try {
+      const res = await fetch("/api/export/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectName, projectIntent: getCompiledIntent(), constitution, blueprint, forecast, decisions })
+      });
+      if (!res.ok) throw new Error("PDF export failed");
+      const html = await res.text();
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+    } catch (e) {
+      console.error("PDF export error:", e);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const createGithubRepo = async () => {
+    if (!blueprint || !constitution || !githubToken.trim() || !githubRepoName.trim()) return;
+    setGithubStatus("loading");
+    try {
+      const res = await fetch("/api/github/create-repo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: githubToken.trim(),
+          repoName: githubRepoName.trim(),
+          constitution, blueprint,
+          projectName,
+          projectIntent: getCompiledIntent()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed");
+      localStorage.setItem("caeos_gh_token", githubToken.trim());
+      setGithubRepoUrl(data.repoUrl);
+      setGithubStatus("success");
+    } catch (e: any) {
+      console.error("GitHub create error:", e);
+      setGithubStatus("error");
     }
   };
 
@@ -357,34 +416,82 @@ export default function App() {
     }
   ];
 
+  // ─── T001: Streaming utilities ────────────────────────────────────────────
+  const clientJsonParse = (text: string): any => {
+    if (!text) return {};
+    let cleaned = text.trim();
+    if (cleaned.startsWith("```json")) cleaned = cleaned.slice(7);
+    else if (cleaned.startsWith("```")) cleaned = cleaned.slice(3);
+    if (cleaned.endsWith("```")) cleaned = cleaned.slice(0, -3);
+    cleaned = cleaned.trim();
+    try { return JSON.parse(cleaned); } catch {}
+    const s = cleaned.indexOf("{"), e = cleaned.lastIndexOf("}");
+    if (s !== -1 && e !== -1) { try { return JSON.parse(cleaned.slice(s, e + 1)); } catch {} }
+    return {};
+  };
+
+  const streamAICall = async (
+    endpoint: string,
+    body: any,
+    onToken: (accumulated: string) => void
+  ): Promise<any> => {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+      body: JSON.stringify(body)
+    });
+    if (!res.body) return res.json();
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let fullText = "";
+    let buf = "";
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const d = line.slice(6).trim();
+          if (d === "[DONE]") return clientJsonParse(fullText);
+          try {
+            const { token } = JSON.parse(d);
+            if (token) { fullText += token; onToken(fullText); }
+          } catch {}
+        }
+      }
+    } catch {}
+    return clientJsonParse(fullText);
+  };
+
   // Pipeline execution triggers
   const executeIntentAnalysis = async (selectedIntent: string) => {
     setLoading(true);
+    setStreamingText("");
     setLoadingText(locale === "ar" ? "جاري استخراج النوايا والقيود المعمارية عبر الذكاء الاصطناعي السيادي..." : "Extracting strategic intent and structural laws via sovereign AI...");
     try {
-      const res = await fetch("/api/ai/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: selectedIntent })
-      });
-      const data = await res.json();
+      const data = await streamAICall(
+        "/api/ai/analyze",
+        { intent: selectedIntent },
+        (acc) => setStreamingText(acc)
+      );
       checkBackupStatus(data);
       setAnalysis(data);
+      setStreamingText("");
 
-      // Now query questions
       setLoadingText(locale === "ar" ? "جاري هيكلة شجرة الاستجواب العميق للأسئلة المصيرية..." : "Structuring dynamic decision branches for interrogation...");
-      const qRes = await fetch("/api/ai/interrogate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: selectedIntent, analysis: data })
-      });
-      const qData = await qRes.json();
+      const qData = await streamAICall(
+        "/api/ai/interrogate",
+        { intent: selectedIntent, analysis: data },
+        (acc) => setStreamingText(acc)
+      );
       checkBackupStatus(qData);
       setQuestions(qData.questions || []);
       setQuestionsVoiceSummaryAr(qData.voiceSummaryAr || "");
       setQuestionsVoiceSummaryEn(qData.voiceSummaryEn || "");
-      
-      // Auto-set default answers
+
       const defaults: Record<string, string> = {};
       (qData.questions || []).forEach((q: any) => {
         if (q.options && q.options.length > 0) {
@@ -392,30 +499,25 @@ export default function App() {
         }
       });
       setAnswers(defaults);
-
       setCurrentStep(1);
     } catch (e) {
       console.error(e);
     } finally {
+      setStreamingText("");
       setLoading(false);
     }
   };
 
   const executeDecisionMatrix = async () => {
     setLoading(true);
+    setStreamingText("");
     setLoadingText(locale === "ar" ? "جاري عقد مجلس القرارات الهندسية والمقارنة بالأوزان والمخاطر..." : "Synthesizing comparative tradeoffs and engineering node balances...");
     try {
-      const res = await fetch("/api/ai/decision", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          intent: getCompiledIntent(), 
-          answers,
-          analysis,
-          questions
-        })
-      });
-      const data = await res.json();
+      const data = await streamAICall(
+        "/api/ai/decision",
+        { intent: getCompiledIntent(), answers, analysis, questions },
+        (acc) => setStreamingText(acc)
+      );
       checkBackupStatus(data);
       setDecisions(data.recommendations || []);
       setDecisionsVoiceSummaryAr(data.voiceSummaryAr || "");
@@ -424,35 +526,29 @@ export default function App() {
     } catch (e) {
       console.error(e);
     } finally {
+      setStreamingText("");
       setLoading(false);
     }
   };
 
   const generateConstitution = async () => {
     setLoading(true);
+    setStreamingText("");
     setLoadingText(locale === "ar" ? "جاري صياغة مذكرات الدستور الهندسي الأربعة الصارمة..." : "Drafting the 4 core monumental pillars of your system engineering constitution...");
     try {
-      const res = await fetch("/api/ai/constitution", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          intent: getCompiledIntent(), 
-          decisions,
-          answers,
-          analysis,
-          questions
-        })
-      });
-      const data = await res.json();
+      const data = await streamAICall(
+        "/api/ai/constitution",
+        { intent: getCompiledIntent(), decisions, answers, analysis, questions },
+        (acc) => setStreamingText(acc)
+      );
       checkBackupStatus(data);
       setConstitution(data);
       setCurrentStep(3);
-      
-      // Fire side-by-side comparison in tandem
       fetchAIComparison(data);
     } catch (e) {
       console.error(e);
     } finally {
+      setStreamingText("");
       setLoading(false);
     }
   };
@@ -486,27 +582,26 @@ export default function App() {
   const ratifyAndBuildBlueprint = async () => {
     const authorSign = ratifierName.trim() || settings.architectSignature || "م. سليمان بن صقر (رئيس الحوكمة)";
     setLoading(true);
+    setStreamingText("");
     setLoadingText(locale === "ar" ? "جاري ختم وتعميد القوانين، وتوليد معمارية الملفات والتعليمات البرمجية الحية..." : "Stamping constitutional seal and generating immutable safety file structures...");
     try {
       setRatified(true);
-      // Run Blueprint
-      const bRes = await fetch("/api/ai/blueprint", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: getCompiledIntent(), decisions, constitution })
-      });
-      const bData = await bRes.json();
+
+      const bData = await streamAICall(
+        "/api/ai/blueprint",
+        { intent: getCompiledIntent(), decisions, constitution },
+        (acc) => setStreamingText(acc)
+      );
       checkBackupStatus(bData);
       setBlueprint(bData);
+      setStreamingText("");
 
-      // Run Forecast
       setLoadingText(locale === "ar" ? "جاري حساب معاملات الأمان والديون التقنية واستقرار الـAgents للمستقبل الصامت..." : "Forecasting architectural health score and security integrity vectors...");
-      const fRes = await fetch("/api/ai/forecast", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: getCompiledIntent(), decisions, blueprint: bData })
-      });
-      const fData = await fRes.json();
+      const fData = await streamAICall(
+        "/api/ai/forecast",
+        { intent: getCompiledIntent(), decisions, blueprint: bData },
+        (acc) => setStreamingText(acc)
+      );
       checkBackupStatus(fData);
       setForecast(fData);
 
@@ -563,6 +658,7 @@ export default function App() {
     } catch (e) {
       console.error(e);
     } finally {
+      setStreamingText("");
       setLoading(false);
     }
   };
@@ -739,24 +835,36 @@ export default function App() {
             </div>
           </div>
         )}
-        {/* LOADING BOX OVERLAY (Futuristic & majestic loading dialog) */}
+        {/* LOADING BOX OVERLAY — with live AI streaming display (T001) */}
         {loading && (
-          <div className="fixed inset-0 bg-[#060a12]/90 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center" id="loading_overlay">
-            <div className="max-w-md w-full p-8 rounded-xl border border-emerald-500/20 bg-gradient-to-b from-[#09101f] to-[#04070d] shadow-2xl relative overflow-hidden">
+          <div className="fixed inset-0 bg-[#060a12]/92 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center" id="loading_overlay">
+            <div className="max-w-xl w-full p-7 rounded-xl border border-emerald-500/20 bg-gradient-to-b from-[#09101f] to-[#04070d] shadow-2xl relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-pulse" />
-              <div className="h-16 w-16 mx-auto rounded-full border border-emerald-500/20 flex items-center justify-center text-emerald-400 animate-spin mb-6">
-                <Cpu className="h-8 w-8 text-emerald-500" />
+              <div className="h-14 w-14 mx-auto rounded-full border border-emerald-500/20 flex items-center justify-center text-emerald-400 animate-spin mb-5">
+                <Cpu className="h-7 w-7 text-emerald-500" />
               </div>
-              <h3 className="text-white font-mono text-sm uppercase tracking-widest font-bold mb-2">
-                {locale === "ar" ? "أمر الحوكمة التنفيذي نشط" : "Sovereign Governance Routine"}
+              <h3 className="text-white font-mono text-xs uppercase tracking-widest font-bold mb-2">
+                {locale === "ar" ? "أمر الحوكمة التنفيذي نشط" : "Sovereign Governance Routine Active"}
               </h3>
-              <p className="text-gray-400 text-xs text-center line-clamp-3 leading-relaxed max-w-sm mx-auto">
+              <p className="text-gray-400 text-xs text-center leading-relaxed max-w-sm mx-auto">
                 {loadingText}
               </p>
-              <div className="mt-6 flex justify-center gap-1.5 animate-pulse">
-                <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
-                <span className="h-2 w-2 rounded-full bg-emerald-500/80"></span>
-                <span className="h-2 w-2 rounded-full bg-emerald-500/40"></span>
+
+              {/* Live streaming panel — shows AI tokens as they arrive */}
+              {streamingText && (
+                <div className="mt-4 text-left bg-black/50 border border-emerald-900/40 rounded-lg p-3 max-h-36 overflow-hidden relative" dir="ltr">
+                  <div className="absolute top-0 left-0 right-0 h-5 bg-gradient-to-b from-black/50 to-transparent pointer-events-none z-10 rounded-t-lg" />
+                  <pre className="text-[9px] font-mono text-emerald-300/65 whitespace-pre-wrap break-all leading-relaxed overflow-hidden" style={{ maxHeight: "112px" }}>
+                    {streamingText.length > 900 ? "…" + streamingText.slice(-900) : streamingText}
+                  </pre>
+                  <span className="inline-block w-1.5 h-3 bg-emerald-400 animate-pulse ml-0.5 align-bottom rounded-sm" />
+                </div>
+              )}
+
+              <div className="mt-5 flex justify-center gap-1.5 animate-pulse">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80"></span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/40"></span>
               </div>
             </div>
           </div>
@@ -2146,25 +2254,122 @@ export default function App() {
                       {locale === "ar" ? "هندسية الملفات وتدفق المكونات المصادقة" : "Strict Folder Architecture & Conformed Source Code"}
                     </h3>
                   </div>
-                  <button
-                    onClick={exportProjectZip}
-                    disabled={exportingZip || !blueprint || !constitution}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-400/50 text-emerald-400 hover:text-emerald-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
-                  >
-                    {exportingZip ? (
-                      <>
-                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                        <span>{locale === "ar" ? "جاري التصدير..." : "Exporting..."}</span>
-                      </>
-                    ) : (
-                      <>
-                        <PackageOpen className="h-3.5 w-3.5" />
-                        <span>{locale === "ar" ? "تصدير المشروع ZIP" : "Export ZIP Package"}</span>
-                        <Download className="h-3 w-3 opacity-60" />
-                      </>
-                    )}
-                  </button>
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    {/* ZIP Export */}
+                    <button
+                      onClick={exportProjectZip}
+                      disabled={exportingZip || !blueprint || !constitution}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-400/50 text-emerald-400 hover:text-emerald-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {exportingZip ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <PackageOpen className="h-3.5 w-3.5" />}
+                      <span>{locale === "ar" ? "تصدير ZIP" : "Export ZIP"}</span>
+                    </button>
+                    {/* PDF Export */}
+                    <button
+                      onClick={exportProjectPdf}
+                      disabled={exportingPdf || !blueprint || !constitution}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 hover:border-red-400/50 text-red-400 hover:text-red-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {exportingPdf ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
+                      <span>{locale === "ar" ? "تصدير PDF" : "Export PDF"}</span>
+                    </button>
+                    {/* GitHub Export */}
+                    <button
+                      onClick={() => { setShowGithubModal(true); setGithubStatus(null); setGithubRepoUrl(""); }}
+                      disabled={!blueprint || !constitution}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 hover:border-purple-400/50 text-purple-400 hover:text-purple-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>GitHub</span>
+                    </button>
+                  </div>
                 </div>
+
+                {/* ── GitHub Modal ── */}
+                {showGithubModal && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+                    <div className="bg-[#070d1c] border border-purple-500/30 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2">
+                          <Share2 className="h-4 w-4 text-purple-400" />
+                          <span className="text-sm font-bold text-white font-mono">
+                            {locale === "ar" ? "رفع المشروع على GitHub" : "Push Project to GitHub"}
+                          </span>
+                        </div>
+                        <button onClick={() => setShowGithubModal(false)} className="text-gray-500 hover:text-white cursor-pointer">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      {githubStatus !== "success" ? (
+                        <div className="space-y-3">
+                          <div>
+                            <label className="text-[10px] text-gray-400 font-mono block mb-1">
+                              {locale === "ar" ? "GitHub Personal Access Token (PAT)" : "GitHub Personal Access Token (PAT)"}
+                            </label>
+                            <input
+                              type="password"
+                              value={githubToken}
+                              onChange={e => setGithubToken(e.target.value)}
+                              placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                              className="w-full bg-[#0b1225] border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-gray-300 focus:outline-none focus:border-purple-500/50"
+                            />
+                            <p className="text-[9px] text-gray-600 mt-1">
+                              {locale === "ar" ? "مطلوب صلاحية repo. يُحفظ محلياً فقط." : "Requires repo scope. Saved locally only."}
+                            </p>
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-gray-400 font-mono block mb-1">
+                              {locale === "ar" ? "اسم الـ Repository" : "Repository Name"}
+                            </label>
+                            <input
+                              type="text"
+                              value={githubRepoName}
+                              onChange={e => setGithubRepoName(e.target.value)}
+                              placeholder={`${(projectName || "caeos-project").replace(/\s+/g, "-").toLowerCase()}`}
+                              className="w-full bg-[#0b1225] border border-gray-700 rounded-lg px-3 py-2 text-xs font-mono text-gray-300 focus:outline-none focus:border-purple-500/50"
+                            />
+                          </div>
+                          {githubStatus === "error" && (
+                            <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-2">
+                              {locale === "ar" ? "فشل الإنشاء — تحقق من الـ Token والاتصال" : "Failed — check your token and internet connection"}
+                            </div>
+                          )}
+                          <button
+                            onClick={createGithubRepo}
+                            disabled={!githubToken.trim() || !githubRepoName.trim() || githubStatus === "loading"}
+                            className="w-full py-2.5 rounded-lg bg-purple-500 hover:bg-purple-400 text-black font-bold text-xs font-mono transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
+                          >
+                            {githubStatus === "loading" ? (
+                              <><RefreshCw className="h-3.5 w-3.5 animate-spin" /><span>{locale === "ar" ? "جاري الرفع..." : "Pushing..."}</span></>
+                            ) : (
+                              <><Share2 className="h-3.5 w-3.5" /><span>{locale === "ar" ? "إنشاء Repository وإضافة الملفات" : "Create Repo & Push Files"}</span></>
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-3 text-center">
+                          <div className="text-4xl">✅</div>
+                          <p className="text-sm font-bold text-white">
+                            {locale === "ar" ? "تم الرفع بنجاح!" : "Successfully pushed!"}
+                          </p>
+                          <a
+                            href={githubRepoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-center gap-1.5 w-full py-2 rounded-lg bg-purple-500/15 border border-purple-500/40 text-purple-300 text-xs font-mono hover:bg-purple-500/25 transition-all"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span>{githubRepoUrl}</span>
+                          </a>
+                          <button onClick={() => setShowGithubModal(false)} className="text-xs text-gray-500 hover:text-gray-300 cursor-pointer">
+                            {locale === "ar" ? "إغلاق" : "Close"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Sub bento grids */}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
