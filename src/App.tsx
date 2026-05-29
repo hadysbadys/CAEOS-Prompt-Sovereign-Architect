@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Shield,
   Cpu,
@@ -60,6 +60,37 @@ import { SovereignFinalReport } from "./components/SovereignFinalReport";
 import { SovereignVoiceNarrator } from "./components/SovereignVoiceNarrator";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
+// ── Moved outside component to prevent recreation on every render ──
+const DEFAULT_SETTINGS = {
+  architectSignature: "م. سليمان بن صقر (رئيس الحوكمة السيادية)",
+  cloudProvider: "Google Cloud (GCP)",
+  multiAgentGuard: "High Compliance (أمان جداري صارم)",
+  strictLevel: "95% Egyptian Dialect",
+  latencyToleranceMs: 150,
+  voiceEngine: "Egypt Real-Life Space Pro",
+  narratorSpeed: 1.0,
+  autoPlaySummary: false,
+  theme: "Sovereign Deep",
+  isolationMode: "Serializable Isolation",
+  logRetentionDays: 30,
+  ttsProvider: "auto",
+  googleVoice: "ar-XA-Neural2-B",
+  elevenLabsVoiceId: "onwK4e9ZLuTAKqWW03F9",
+  dashscopeVoice: "alloy",
+  dashscopeApiKeyOverride: "",
+  googleTtsKeyOverride: "",
+  elevenLabsKeyOverride: "",
+  githubTokenOverride: "",
+  hasDashscopeKey: false,
+  hasGoogleTtsKey: false,
+  hasElevenLabsKey: false,
+  hasGithubToken: false,
+};
+
+// ── Toast type ──
+type ToastType = 'success' | 'error' | 'warn' | 'info';
+interface ToastItem { id: number; type: ToastType; msg: string; }
+
 export default function App() {
   // Navigation & Pipeline State
   const [currentStep, setCurrentStep] = useState<number>(0);
@@ -75,35 +106,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'compiler' | 'api'>('compiler');
   const [showSettings, setShowSettings] = useState<boolean>(false);
 
-  // Default configuration variables
-  const DEFAULT_SETTINGS = {
-    architectSignature: "م. سليمان بن صقر (رئيس الحوكمة السيادية)",
-    cloudProvider: "Google Cloud (GCP)",
-    multiAgentGuard: "High Compliance (أمان جداري صارم)",
-    strictLevel: "95% Egyptian Dialect",
-    latencyToleranceMs: 150,
-    voiceEngine: "Egypt Real-Life Space Pro",
-    narratorSpeed: 1.0,
-    autoPlaySummary: false,
-    theme: "Sovereign Deep",
-    isolationMode: "Serializable Isolation",
-    logRetentionDays: 30,
-
-    ttsProvider: "auto",
-    googleVoice: "ar-XA-Neural2-B",
-    elevenLabsVoiceId: "onwK4e9ZLuTAKqWW03F9",
-    dashscopeVoice: "alloy",
-    // API Key overrides — stored in DB, never in localStorage
-    dashscopeApiKeyOverride: "",
-    googleTtsKeyOverride: "",
-    elevenLabsKeyOverride: "",
-    githubTokenOverride: "",
-    // Key status flags from server
-    hasDashscopeKey: false,
-    hasGoogleTtsKey: false,
-    hasElevenLabsKey: false,
-    hasGithubToken: false,
-  };
+  // Toast notifications
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const settingsSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [previousProjects, setPreviousProjects] = useState<any[]>([]);
@@ -181,10 +186,31 @@ export default function App() {
   ]);
   const [auditing, setAuditing] = useState<boolean>(false);
 
+  // ── Toast helper ──
+  const addToast = (type: ToastType, msg: string) => {
+    const id = Date.now() + Math.random();
+    setToasts(prev => [...prev.slice(-4), { id, type, msg }]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4200);
+  };
+
   // Dark mode persistence effect
   useEffect(() => {
     localStorage.setItem("caeos_dark_mode", String(darkMode));
   }, [darkMode]);
+
+  // ── Keyboard shortcuts ──
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowSettings(false);
+        setShowVersionHistory(false);
+        setShowGithubModal(false);
+        setShowCodegenModal(false);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   // Helper to dynamically sense backup activation in the engine
   const checkBackupStatus = (data: any) => {
@@ -213,24 +239,27 @@ export default function App() {
     }
   };
 
-  const updateSettings = async (newSettings: typeof DEFAULT_SETTINGS) => {
+  const updateSettings = (newSettings: typeof DEFAULT_SETTINGS) => {
     setSettings(newSettings);
-    // Save non-key fields to localStorage as backup
+    // Immediate localStorage save for snappy UI
     const { dashscopeApiKeyOverride, googleTtsKeyOverride, elevenLabsKeyOverride, githubTokenOverride, hasDashscopeKey, hasGoogleTtsKey, hasElevenLabsKey, hasGithubToken, ...localSettings } = newSettings;
     localStorage.setItem("caeos_settings", JSON.stringify(localSettings));
     if (newSettings.architectSignature) {
       setRatifierName(newSettings.architectSignature);
     }
-    // Save all settings (including key overrides) to DB
-    try {
-      await fetch("/api/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newSettings),
-      });
-    } catch (e) {
-      console.warn("Settings DB save failed:", e);
-    }
+    // Debounced DB save — 800ms after last change (prevents spam on keystroke)
+    if (settingsSaveTimerRef.current) clearTimeout(settingsSaveTimerRef.current);
+    settingsSaveTimerRef.current = setTimeout(async () => {
+      try {
+        await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newSettings),
+        });
+      } catch (e) {
+        console.warn("Settings DB save failed:", e);
+      }
+    }, 800);
   };
 
   const loadSettingsFromDB = async () => {
@@ -260,8 +289,10 @@ export default function App() {
       const blob = new Blob([html], { type: "text/html;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank");
+      addToast('success', locale === "ar" ? "تم فتح التقرير في تبويب جديد ✓" : "Report opened in new tab ✓");
     } catch (e) {
       console.error("PDF export error:", e);
+      addToast('error', locale === "ar" ? "فشل تصدير PDF — تحقق من الاتصال" : "PDF export failed — check connection");
     } finally {
       setExportingPdf(false);
     }
@@ -287,9 +318,11 @@ export default function App() {
       localStorage.setItem("caeos_gh_token", githubToken.trim());
       setGithubRepoUrl(data.repoUrl);
       setGithubStatus("success");
+      addToast('success', locale === "ar" ? "تم إنشاء الـ Repository بنجاح 🎉" : "GitHub repo created successfully 🎉");
     } catch (e: any) {
       console.error("GitHub create error:", e);
       setGithubStatus("error");
+      addToast('error', locale === "ar" ? `فشل إنشاء الـ Repo: ${e?.message || "خطأ غير معروف"}` : `Repo creation failed: ${e?.message || "Unknown error"}`);
     }
   };
 
@@ -319,8 +352,10 @@ export default function App() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+      addToast('success', locale === "ar" ? "تم تحميل الـ ZIP بنجاح ✓" : "ZIP downloaded successfully ✓");
     } catch (e) {
       console.error("ZIP export error:", e);
+      addToast('error', locale === "ar" ? "فشل تصدير ZIP — حاول مجدداً" : "ZIP export failed — please retry");
     } finally {
       setExportingZip(false);
     }
@@ -604,8 +639,10 @@ export default function App() {
       setDecisionsVoiceSummaryAr(data.voiceSummaryAr || "");
       setDecisionsVoiceSummaryEn(data.voiceSummaryEn || "");
       setCurrentStep(2);
+      addToast('success', locale === "ar" ? "✓ مجلس القرارات اكتمل — التوصيات جاهزة" : "✓ Decision council complete — recommendations ready");
     } catch (e) {
       console.error(e);
+      addToast('error', locale === "ar" ? "فشل مجلس القرارات — تحقق من الاتصال" : "Decision matrix failed — check connection");
     } finally {
       setStreamingText("");
       setLoading(false);
@@ -626,8 +663,10 @@ export default function App() {
       setConstitution(data);
       setCurrentStep(3);
       fetchAIComparison(data);
+      addToast('success', locale === "ar" ? "✓ الدستور الهندسي اكتمل — 4 قوانين صارمة" : "✓ Engineering constitution complete — 4 laws sealed");
     } catch (e) {
       console.error(e);
+      addToast('error', locale === "ar" ? "فشل توليد الدستور — تحقق من الاتصال" : "Constitution generation failed — check connection");
     } finally {
       setStreamingText("");
       setLoading(false);
@@ -731,6 +770,7 @@ export default function App() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ folders: bData.folders, files: bData.files, diagramAscii: bData.architectureDiagramAscii, explanationAr: bData.architectureExplanationAr, explanationEn: bData.architectureExplanationEn })
           }).catch(() => {});
+          addToast('success', locale === "ar" ? `✓ تم حفظ "${projName}" في قاعدة البيانات` : `✓ "${projName}" saved to database`);
         }
       } catch (_dbErr) {
         // DB save failure is non-fatal — localStorage still works as backup
@@ -741,8 +781,10 @@ export default function App() {
       localStorage.setItem("caeos_projects_registry", JSON.stringify(updatedList));
 
       setCurrentStep(4);
+      addToast('success', locale === "ar" ? "🎉 خط الأنابيب اكتمل — Blueprint + Forecast جاهزَين" : "🎉 Pipeline complete — Blueprint + Forecast ready");
     } catch (e) {
       console.error(e);
+      addToast('error', locale === "ar" ? "فشل توليد الـ Blueprint — تحقق من الاتصال" : "Blueprint generation failed — check connection");
     } finally {
       setStreamingText("");
       setLoading(false);
@@ -1413,11 +1455,11 @@ export default function App() {
                     id="btn_analyze_intent"
                     onClick={() => {
                       if (!projectName.trim()) {
-                        alert(locale === "ar" ? "يرجى كتابة اسم المشروع أولاً." : "Please type your project name first.");
+                        addToast('warn', locale === "ar" ? "يرجى كتابة اسم المشروع أولاً." : "Please type your project name first.");
                         return;
                       }
                       if (!rawIntent.trim()) {
-                        alert(locale === "ar" ? "يرجى كتابة وصف فكرة مشروعك أولاً." : "Please type your project description first.");
+                        addToast('warn', locale === "ar" ? "يرجى كتابة وصف فكرة مشروعك أولاً." : "Please type your project description first.");
                         return;
                       }
                       executeIntentAnalysis(getCompiledIntent());
@@ -2794,7 +2836,7 @@ export default function App() {
                     setSettings(DEFAULT_SETTINGS);
                     setRatifierName(DEFAULT_SETTINGS.architectSignature);
                     setShowSettings(false);
-                    alert(locale === "ar" ? "تمت عملية التصفير بنجاح." : "System reset complete.");
+                    addToast('success', locale === "ar" ? "تمت عملية التصفير بنجاح." : "System reset complete.");
                   }
                 }} className="px-5 py-2 rounded-lg bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-black text-xs font-mono font-bold border border-red-500/30 transition-all flex items-center gap-2 cursor-pointer">
                   <Trash2 className="h-3.5 w-3.5" />
@@ -2964,6 +3006,32 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* ─── TOAST NOTIFICATIONS ─── */}
+      <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-2 pointer-events-none" style={{ maxWidth: "360px" }}>
+        {toasts.map(t => (
+          <div
+            key={t.id}
+            className={`pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl border shadow-2xl text-xs font-mono backdrop-blur-md transition-all animate-in slide-in-from-right duration-300 ${
+              t.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-300' :
+              t.type === 'error'   ? 'bg-red-950/90 border-red-500/40 text-red-300' :
+              t.type === 'warn'    ? 'bg-amber-950/90 border-amber-500/40 text-amber-300' :
+                                     'bg-blue-950/90 border-blue-500/40 text-blue-300'
+            }`}
+          >
+            <span className="text-base leading-none mt-0.5">
+              {t.type === 'success' ? '✓' : t.type === 'error' ? '✕' : t.type === 'warn' ? '⚠' : 'ℹ'}
+            </span>
+            <span className="leading-relaxed flex-1">{t.msg}</span>
+            <button
+              onClick={() => setToasts(prev => prev.filter(x => x.id !== t.id))}
+              className="text-current opacity-50 hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        ))}
+      </div>
 
       {/* FOOTER METADATA BAR */}
       <footer className="border-t border-emerald-950/40 py-6 text-center text-xs text-gray-500 font-mono mt-12 bg-[#04060b]">

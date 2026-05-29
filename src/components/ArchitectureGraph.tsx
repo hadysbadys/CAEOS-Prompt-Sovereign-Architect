@@ -44,6 +44,8 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({ blueprint,
   const [viewMode, setViewMode] = useState<"all" | "infra" | "directory">("all");
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const zoomBehaviorRef = useRef<any>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const initializedRef = useRef<boolean>(false);
 
   // Parse nodes and links based on the blueprint
   const getGraphData = () => {
@@ -320,13 +322,17 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({ blueprint,
       .attr("stroke-dasharray", d => d.animated ? "4 4" : "none")
       .attr("marker-end", d => d.animated ? "url(#arrowhead-animated)" : "url(#arrowhead)");
 
-    // Animate moving dashes for flows
+    // Animate moving dashes for flows — cancel previous rAF before starting new one
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
     const animatedLinks = link.filter(d => !!d.animated);
     let offset = 0;
     function animateDashes() {
       offset = (offset - 0.5) % 12;
       animatedLinks.attr("stroke-dashoffset", offset);
-      requestAnimationFrame(animateDashes);
+      rafIdRef.current = requestAnimationFrame(animateDashes);
     }
     if (animatedLinks.size() > 0) {
       animateDashes();
@@ -464,16 +470,21 @@ export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({ blueprint,
       d.fy = null;
     }
 
-    // Auto-select the first node on loading to serve as instant detail focus
-    if (nodes.length > 0 && !selectedNode) {
+    // Auto-select the first node only once on first init — avoids re-render loop
+    if (nodes.length > 0 && !initializedRef.current) {
+      initializedRef.current = true;
       setSelectedNode(nodes[0]);
     }
 
-    // Cleanup simulation on unmount
+    // Cleanup simulation and animation frame on unmount / re-render
     return () => {
       simulation.stop();
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
     };
-  }, [blueprint, viewMode, locale, selectedNode]);
+  }, [blueprint, viewMode, locale]); // removed selectedNode — it caused infinite re-init loop
 
   // Command handlers
   const handleZoom = (zoomIn: boolean) => {
