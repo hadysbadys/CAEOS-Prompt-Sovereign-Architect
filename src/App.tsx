@@ -40,9 +40,7 @@ import {
   Zap,
   Server,
   History,
-  GitBranch,
-  ChevronDown,
-  ChevronUp
+  GitBranch
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -2878,6 +2876,164 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* ─── CONSTITUTION VERSION HISTORY MODAL ─── */}
+      {showVersionHistory && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(2,4,10,0.92)" }}>
+          <div className="w-full max-w-4xl bg-[#07101f] border border-emerald-900/50 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-emerald-950/40 bg-[#04080f]">
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                  <History className="h-4 w-4 text-emerald-400" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono uppercase text-emerald-400 tracking-widest block">Constitution Versioning System</span>
+                  <h2 className="text-sm font-bold text-white">
+                    {locale === "ar" ? "سجل إصدارات الدستور الهندسي" : "Constitutional Version History"}
+                  </h2>
+                </div>
+              </div>
+              <button onClick={() => { setShowVersionHistory(false); setCompareVersionA(null); setCompareVersionB(null); }} className="text-gray-500 hover:text-white p-1 rounded transition-colors">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 p-6 space-y-6">
+              {loadingVersions ? (
+                <div className="flex flex-col items-center justify-center py-16 space-y-3">
+                  <RefreshCw className="h-6 w-6 text-emerald-400 animate-spin" />
+                  <p className="text-xs text-gray-400 font-mono">{locale === "ar" ? "جاري تحميل السجل..." : "Loading version history..."}</p>
+                </div>
+              ) : constitutionVersions.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 space-y-3 text-center">
+                  <GitBranch className="h-8 w-8 text-gray-600" />
+                  <p className="text-sm font-bold text-gray-400 font-mono">{locale === "ar" ? "لا توجد إصدارات محفوظة بعد" : "No versions saved yet"}</p>
+                  <p className="text-xs text-gray-600 max-w-sm">{locale === "ar" ? "سيتم حفظ إصدار تلقائياً عند اعتماد الدستور في المرحلة الثالثة." : "A version is saved automatically when you ratify the constitution."}</p>
+                </div>
+              ) : (
+                <>
+                  {/* Version List */}
+                  <div>
+                    <h3 className="text-[10px] font-mono uppercase text-emerald-400 tracking-widest mb-3">
+                      {locale === "ar" ? `${constitutionVersions.length} إصدار محفوظ` : `${constitutionVersions.length} saved version(s)`}
+                    </h3>
+                    <div className="space-y-2">
+                      {constitutionVersions.map((v) => {
+                        const isA = compareVersionA?.id === v.id;
+                        const isB = compareVersionB?.id === v.id;
+                        return (
+                          <div key={v.id} className={`flex items-center justify-between p-3 rounded-lg border transition-all ${isA ? "border-emerald-500/50 bg-emerald-500/5" : isB ? "border-blue-500/50 bg-blue-500/5" : "border-emerald-950/40 bg-[#050810]"}`}>
+                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                              <div className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold font-mono shrink-0 ${isA ? "bg-emerald-500 text-black" : isB ? "bg-blue-500 text-black" : "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"}`}>
+                                v{v.version_number}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-mono text-emerald-400 font-bold">
+                                    {v.hash?.slice(0, 16)}…
+                                  </span>
+                                  {v.ratifier && <span className="text-[9px] text-gray-500 font-mono">· {v.ratifier}</span>}
+                                </div>
+                                <div className="text-[9px] text-gray-500 font-mono">
+                                  {new Date(v.created_at).toLocaleString(locale === "ar" ? "ar-EG" : "en-US")}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                onClick={() => setCompareVersionA(isA ? null : v)}
+                                className={`text-[9px] font-mono px-2 py-1 rounded border transition-all ${isA ? "bg-emerald-500 border-emerald-500 text-black" : "border-emerald-950/40 text-gray-400 hover:border-emerald-700/50 hover:text-emerald-400"}`}
+                              >
+                                {locale === "ar" ? (isA ? "✓ أ" : "اختر أ") : (isA ? "✓ A" : "Select A")}
+                              </button>
+                              <button
+                                onClick={() => setCompareVersionB(isB ? null : v)}
+                                className={`text-[9px] font-mono px-2 py-1 rounded border transition-all ${isB ? "bg-blue-500 border-blue-500 text-black" : "border-emerald-950/40 text-gray-400 hover:border-blue-700/50 hover:text-blue-400"}`}
+                              >
+                                {locale === "ar" ? (isB ? "✓ ب" : "اختر ب") : (isB ? "✓ B" : "Select B")}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  if (v.laws) setConstitution({ ...constitution!, laws: typeof v.laws === "string" ? JSON.parse(v.laws) : v.laws, hash: v.hash });
+                                  setShowVersionHistory(false);
+                                }}
+                                className="text-[9px] font-mono px-2 py-1 rounded border border-emerald-950/40 text-gray-400 hover:border-emerald-700/50 hover:text-white transition-all"
+                                title={locale === "ar" ? "استعادة هذا الإصدار" : "Restore this version"}
+                              >
+                                {locale === "ar" ? "استعادة" : "Restore"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Diff View */}
+                  {compareVersionA && compareVersionB && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-4">
+                        <GitBranch className="h-4 w-4 text-emerald-400" />
+                        <h3 className="text-xs font-mono uppercase text-emerald-400 tracking-widest">
+                          {locale === "ar" ? "مقارنة القوانين — التغييرات بين الإصدارين" : "Law Diff — Changes Between Versions"}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-4 mb-3 text-[9px] font-mono">
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> {locale === "ar" ? "إصدار أ" : "Version A"} (v{compareVersionA.version_number})</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500 inline-block" /> {locale === "ar" ? "إصدار ب" : "Version B"} (v{compareVersionB.version_number})</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500 inline-block" /> {locale === "ar" ? "متغيّر" : "Changed"}</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> {locale === "ar" ? "محذوف" : "Removed"}</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> {locale === "ar" ? "جديد" : "Added"}</span>
+                      </div>
+                      <div className="space-y-3">
+                        {computeLawDiff(
+                          typeof compareVersionA.laws === "string" ? JSON.parse(compareVersionA.laws) : (compareVersionA.laws || []),
+                          typeof compareVersionB.laws === "string" ? JSON.parse(compareVersionB.laws) : (compareVersionB.laws || [])
+                        ).map(({ la, lb, changed, added, removed, idx }) => (
+                          <div key={idx} className={`rounded-lg border p-3 space-y-2 ${changed ? "border-yellow-900/50 bg-yellow-500/5" : added ? "border-green-900/50 bg-green-500/5" : removed ? "border-red-900/50 bg-red-500/5" : "border-emerald-950/30 bg-[#050810]"}`}>
+                            <div className="flex items-center gap-2">
+                              <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${changed ? "bg-yellow-500/20 text-yellow-400" : added ? "bg-green-500/20 text-green-400" : removed ? "bg-red-500/20 text-red-400" : "bg-emerald-500/10 text-emerald-400"}`}>
+                                {changed ? (locale === "ar" ? "متغيّر" : "CHANGED") : added ? (locale === "ar" ? "جديد" : "ADDED") : removed ? (locale === "ar" ? "محذوف" : "REMOVED") : (locale === "ar" ? "مطابق" : "SAME")}
+                              </span>
+                              <span className="text-[10px] font-mono text-gray-300">
+                                {locale === "ar" ? (la?.titleAr || lb?.titleAr) : (la?.titleEn || lb?.titleEn)}
+                              </span>
+                            </div>
+                            {changed && (
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="text-[9px] font-mono text-red-300 bg-red-950/20 p-2 rounded border border-red-900/20">
+                                  <div className="text-[8px] text-red-500 mb-1">v{compareVersionA.version_number}</div>
+                                  {locale === "ar" ? la?.descriptionAr : la?.descriptionEn}
+                                </div>
+                                <div className="text-[9px] font-mono text-green-300 bg-green-950/20 p-2 rounded border border-green-900/20">
+                                  <div className="text-[8px] text-green-500 mb-1">v{compareVersionB.version_number}</div>
+                                  {locale === "ar" ? lb?.descriptionAr : lb?.descriptionEn}
+                                </div>
+                              </div>
+                            )}
+                            {!changed && (la || lb) && (
+                              <p className="text-[9px] font-mono text-gray-500 px-1">
+                                {locale === "ar" ? (la?.descriptionAr || lb?.descriptionAr) : (la?.descriptionEn || lb?.descriptionEn)}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {compareVersionA && !compareVersionB && (
+                    <div className="text-center py-6 border border-dashed border-emerald-950/30 rounded-lg">
+                      <p className="text-xs text-gray-500 font-mono">{locale === "ar" ? "اختر إصدار ب للمقارنة" : "Select Version B to compare"}</p>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* FOOTER METADATA BAR */}
       <footer className="border-t border-emerald-950/40 py-6 text-center text-xs text-gray-500 font-mono mt-12 bg-[#04060b]">
