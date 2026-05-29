@@ -108,8 +108,9 @@ async function synthGoogle(cleanText: string, locale: string, voiceName?: string
     });
     if (!resp.ok) {
       const errBody = await resp.text();
-      if (isTTSQuotaError(resp.status, errBody)) {
-        console.warn(`[TTS] Google quota/credit exhausted (${resp.status}) — cascading to ElevenLabs`);
+      // Cascade on quota exhaustion, disabled API, or permission errors — all non-fatal for cascade
+      if (resp.status === 403 || resp.status === 429 || resp.status === 402 || resp.status === 400) {
+        console.warn(`[TTS] Google unavailable (${resp.status}) — cascading to ElevenLabs`);
         return null;
       }
       throw new Error(`Google TTS: ${resp.status} — ${errBody}`);
@@ -2021,9 +2022,85 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
 });
 
 // ----------------------------------------------------
+// DATABASE INITIALIZATION — runs once on every startup
+// ----------------------------------------------------
+async function initializeDatabase() {
+  try {
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS projects (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL,
+        intent TEXT,
+        system_type TEXT,
+        locale TEXT DEFAULT 'ar',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS constitutions (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        laws JSONB,
+        hash TEXT,
+        voice_summary_ar TEXT,
+        voice_summary_en TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS blueprints (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        folders JSONB,
+        files JSONB,
+        diagram_ascii TEXT,
+        explanation_ar TEXT,
+        explanation_en TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS amendments (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        request TEXT,
+        status TEXT,
+        suitability_score INTEGER,
+        decision_ar TEXT,
+        decision_en TEXT,
+        analysis_ar TEXT,
+        security_score INTEGER,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS system_governance_rules_v1 (
+        id VARCHAR(50) PRIMARY KEY,
+        law_code VARCHAR(100) NOT NULL UNIQUE,
+        classification VARCHAR(50) NOT NULL CHECK (classification IN ('architecture','security','quality','governance')),
+        enforced_status BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS sovereign_audit_history_v1 (
+        log_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        signer_id VARCHAR(50) NOT NULL REFERENCES system_governance_rules_v1(id) ON DELETE CASCADE,
+        command_snippet TEXT NOT NULL,
+        system_path VARCHAR(255) NOT NULL,
+        audit_score INT CHECK (audit_score >= 0 AND audit_score <= 100),
+        timestamp TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_audit_score ON sovereign_audit_history_v1(audit_score);
+    `);
+    console.log("[DB] Schema initialized — all tables ready.");
+  } catch (err: any) {
+    console.error("[DB] Schema initialization error:", err.message);
+  }
+}
+
+// ----------------------------------------------------
 // VITE DEV SERVER OR STATIC SERVING IN PRODUCTION
 // ----------------------------------------------------
 async function startServer() {
+  await initializeDatabase();
+
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
