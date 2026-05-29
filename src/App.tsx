@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, Suspense, lazy } from "react";
 import {
   Shield,
   Cpu,
@@ -52,20 +52,24 @@ import {
   SovereignForecast,
   ConstitutionComparison
 } from "./types";
-import { ArchitectureGraph } from "./components/ArchitectureGraph";
+// ── Eager imports (small, critical-path components) ──
 import { ZenAudioEngine } from "./components/ZenAudioEngine";
-import { SovereignAgentGuide } from "./components/SovereignAgentGuide";
-import { SovereignAuditor } from "./components/SovereignAuditor";
-import { SovereignComparison } from "./components/SovereignComparison";
-import { SovereignFinalReport } from "./components/SovereignFinalReport";
-import { SovereignVoiceNarrator } from "./components/SovereignVoiceNarrator";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { StageLoadingSkeleton } from "./components/StageLoadingSkeleton";
 import { OnboardingGuide } from "./components/OnboardingGuide";
-import { VideoModal } from "./components/VideoModal";
-import { TutorialModal } from "./components/TutorialModal";
-import { HealthScoreWidget } from "./components/HealthScoreWidget";
-import { AIAdvisor } from "./components/AIAdvisor";
-import { DriftDetector } from "./components/DriftDetector";
+
+// ── Lazy imports (heavy components — loaded on demand) ──
+const ArchitectureGraph   = lazy(() => import("./components/ArchitectureGraph").then(m => ({ default: m.ArchitectureGraph })));
+const SovereignAgentGuide = lazy(() => import("./components/SovereignAgentGuide").then(m => ({ default: m.SovereignAgentGuide })));
+const SovereignAuditor    = lazy(() => import("./components/SovereignAuditor").then(m => ({ default: m.SovereignAuditor })));
+const SovereignComparison = lazy(() => import("./components/SovereignComparison").then(m => ({ default: m.SovereignComparison })));
+const SovereignFinalReport= lazy(() => import("./components/SovereignFinalReport").then(m => ({ default: m.SovereignFinalReport })));
+const SovereignVoiceNarrator = lazy(() => import("./components/SovereignVoiceNarrator").then(m => ({ default: m.SovereignVoiceNarrator })));
+const VideoModal          = lazy(() => import("./components/VideoModal").then(m => ({ default: m.VideoModal })));
+const TutorialModal       = lazy(() => import("./components/TutorialModal").then(m => ({ default: m.TutorialModal })));
+const HealthScoreWidget   = lazy(() => import("./components/HealthScoreWidget").then(m => ({ default: m.HealthScoreWidget })));
+const AIAdvisor           = lazy(() => import("./components/AIAdvisor").then(m => ({ default: m.AIAdvisor })));
+const DriftDetector       = lazy(() => import("./components/DriftDetector").then(m => ({ default: m.DriftDetector })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -981,7 +985,7 @@ export default function App() {
       className="min-h-screen bg-[#070b13] text-gray-200 antialiased font-sans relative selection:bg-emerald-500/30 selection:text-white"
       id="main_root_container"
       dir={locale === "ar" ? "rtl" : "ltr"}
-      style={!darkMode ? { filter: "invert(0.92) hue-rotate(180deg) saturate(0.85) brightness(1.08)" } : {}}
+      style={!darkMode ? { filter: "invert(1) hue-rotate(180deg) saturate(0.85) brightness(1.04)" } : {}}
     >
       {/* Dynamic Background subtle grid / elements */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.05),transparent_40%)] pointer-events-none" />
@@ -1113,6 +1117,7 @@ export default function App() {
 
       {/* CORE FRAME FOR CONTENT */}
       <main className="max-w-7xl mx-auto px-4 py-8" id="core_main_section">
+      <Suspense fallback={<StageLoadingSkeleton variant="analysis" locale={locale} />}>
         {/* RESILIENT BACKUP ENGAGED BANNER */}
         {aiMode.isBackupActive && (
           <div className="mb-6 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 rounded-lg p-4 flex gap-3 text-xs text-amber-300 font-mono relative overflow-hidden" id="backup_engine_notice">
@@ -1397,13 +1402,17 @@ export default function App() {
             <div className="relative text-center max-w-3xl mx-auto space-y-4">
 
               {/* ── Background Network Video ── */}
-              <div className="absolute inset-x-[-60px] inset-y-[-40px] overflow-hidden rounded-3xl pointer-events-none select-none -z-10">
+              <div
+                className="absolute inset-x-[-60px] inset-y-[-40px] overflow-hidden rounded-3xl pointer-events-none select-none -z-10"
+                style={!darkMode ? { filter: "invert(1) hue-rotate(180deg)" } : {}}
+              >
                 <video
                   src="/videos/bg-network.mp4"
                   autoPlay muted loop playsInline
-                  className="absolute inset-0 w-full h-full object-cover opacity-[0.07] scale-110"
+                  className="absolute inset-0 w-full h-full object-cover scale-110"
+                  style={{ opacity: darkMode ? 0.20 : 0.18 }}
                 />
-                <div className="absolute inset-0 bg-gradient-to-b from-[#04060b]/60 via-transparent to-[#04060b]/80" />
+                <div className={`absolute inset-0 bg-gradient-to-b ${darkMode ? "from-[#04060b]/40 via-transparent to-[#04060b]/60" : "from-white/40 via-transparent to-white/60"}`} />
               </div>
 
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/5 border border-emerald-500/10 text-emerald-400 font-mono text-[11px] mb-2">
@@ -2754,6 +2763,7 @@ export default function App() {
             </div>
           </div>
         )}
+      </Suspense>
       </main>
 
       {/* ─── SETTINGS MODAL ─── */}
@@ -3204,19 +3214,23 @@ export default function App() {
 
       {/* ── CAEOS Promo Video Modal ── */}
       {showVideoModal && (
-        <VideoModal
-          locale={locale}
-          onClose={() => setShowVideoModal(false)}
-          onOpenTutorial={() => { setShowVideoModal(false); setShowTutorialModal(true); }}
-        />
+        <Suspense fallback={<div className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center"><div className="h-8 w-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <VideoModal
+            locale={locale}
+            onClose={() => setShowVideoModal(false)}
+            onOpenTutorial={() => { setShowVideoModal(false); setShowTutorialModal(true); }}
+          />
+        </Suspense>
       )}
 
       {/* ── Tutorial How-to-Use Modal ── */}
       {showTutorialModal && (
-        <TutorialModal
-          locale={locale}
-          onClose={() => setShowTutorialModal(false)}
-        />
+        <Suspense fallback={<div className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center"><div className="h-8 w-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <TutorialModal
+            locale={locale}
+            onClose={() => setShowTutorialModal(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

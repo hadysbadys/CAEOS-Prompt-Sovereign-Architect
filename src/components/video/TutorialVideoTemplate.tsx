@@ -1,18 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useVideoPlayer } from '../../lib/video/hooks';
+import {
+  Play, Pause, SkipForward, SkipBack, RotateCcw,
+  Maximize2, Minimize2, Shield, CheckCircle
+} from 'lucide-react';
 
-const SCENE_DURATIONS = {
-  hook:        2500,
-  input:       6000,
-  analyze:     6000,
-  interrogate: 6000,
-  constitution:6000,
-  blueprint:   6000,
-  outro:       3000,
-};
+// ── Scene durations (ms) ──────────────────────────────────────────────────────
+const SCENE_DURATIONS = [2500, 6000, 6000, 6000, 6000, 6000, 3000];
 
-// ── Scene 1: HOOK ────────────────────────────────────────────────────────────
+// ── Scene 1: HOOK ─────────────────────────────────────────────────────────────
 function TutScene1() {
   const [p, setP] = useState(0);
   useEffect(() => {
@@ -22,25 +18,28 @@ function TutScene1() {
   const steps = ['أدخل فكرتك', 'تحليل الذكاء', 'الاستجواب', 'الدستور', 'البلوبرنت'];
   return (
     <motion.div
-      className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--color-brand-bg)] z-10"
+      className="absolute inset-0 flex flex-col items-center justify-center bg-[#070b13] z-10"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, filter: 'blur(10px)' }}
       transition={{ duration: 0.5 }}
     >
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_60%_at_50%_50%,rgba(16,185,129,0.06),transparent)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_60%_at_50%_50%,rgba(16,185,129,0.07),transparent)]" />
       {p >= 1 && (
         <motion.div className="text-center z-10 px-8"
           initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-          <div className="text-[2vw] font-mono text-emerald-400/70 uppercase tracking-[0.4em] mb-4">
+          <div className="text-[1.8vw] font-mono text-emerald-400/70 uppercase tracking-[0.4em] mb-4">
             دليل الاستخدام الكامل
           </div>
-          <h1 className="text-[9vw] font-black text-white leading-none tracking-tight"
+          <h1 className="text-[8vw] font-black text-white leading-none tracking-tight"
             style={{ textShadow: '0 0 60px rgba(16,185,129,0.3)' }}>
             CAEOS
           </h1>
+          <p className="text-[1.4vw] text-gray-400 mt-3 font-mono">
+            النظام الدستوري لهندسة الذكاء الاصطناعي السيادي
+          </p>
         </motion.div>
       )}
       {p >= 2 && (
-        <motion.div className="flex items-center gap-3 mt-8 z-10"
+        <motion.div className="flex flex-wrap items-center justify-center gap-3 mt-8 z-10"
           initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
           {steps.map((s, i) => (
             <motion.div key={i} className="flex items-center gap-2"
@@ -49,16 +48,16 @@ function TutScene1() {
               <div className="flex items-center justify-center h-[2.2vw] w-[2.2vw] rounded-full border-2 border-emerald-500/60 bg-emerald-500/10 text-emerald-400 text-[1vw] font-bold font-mono">
                 {i + 1}
               </div>
-              <span className="text-[1.2vw] text-gray-300 font-arabic">{s}</span>
-              {i < steps.length - 1 && <div className="w-[3vw] h-px bg-emerald-900/60 mx-1" />}
+              <span className="text-[1.2vw] text-gray-300">{s}</span>
+              {i < steps.length - 1 && <div className="w-[2.5vw] h-px bg-emerald-900/60 mx-1" />}
             </motion.div>
           ))}
         </motion.div>
       )}
       {p >= 3 && (
-        <motion.div className="mt-6 text-[1.3vw] text-gray-500 font-mono z-10"
+        <motion.div className="mt-6 text-[1.2vw] text-gray-500 font-mono z-10"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
-          ← استخدم الأزرار للتنقل بين الخطوات
+          استخدم ← → للتنقل بين المشاهد
         </motion.div>
       )}
     </motion.div>
@@ -86,37 +85,33 @@ function TutScene2() {
   }, [p, cursor]);
   const systemTypes = ['SaaS', 'E-Commerce', 'Healthcare', 'Fintech'];
   return (
-    <motion.div className="absolute inset-0 flex items-center justify-center bg-[var(--color-brand-bg-alt)] z-10"
+    <motion.div className="absolute inset-0 flex items-center justify-center bg-[#04060b] z-10"
       initial={{ opacity: 0, x: '5vw' }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: '-5vw' }}
       transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
       <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:3vw_3vw]" />
       <div className="relative z-10 w-[70vw] max-w-3xl flex gap-[4vw] items-center">
-        {/* Left label */}
         <div className="w-[30%]">
           {p >= 1 && (
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-[5vw] font-black text-emerald-400 font-mono leading-none mb-2">01</div>
-              <div className="text-[2.5vw] font-arabic font-bold text-white mb-3">أدخل فكرتك</div>
+              <div className="text-[2.5vw] font-bold text-white mb-3">أدخل فكرتك</div>
               <div className="text-[1.2vw] text-gray-500 leading-relaxed">
                 صف مشروعك بتفاصيل واضحة — الهدف، المستخدمون، المتطلبات
               </div>
             </motion.div>
           )}
         </div>
-        {/* Right form */}
         <div className="w-[65%]">
           {p >= 1 && (
             <motion.div className="bg-[#080d1a] border border-emerald-900/40 rounded-2xl p-[2vw] space-y-[1.5vw]"
               initial={{ opacity: 0, y: 20, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.6 }}>
-              {/* Name field */}
               <div>
                 <div className="text-[1vw] font-mono text-emerald-400/60 uppercase tracking-widest mb-1">اسم المشروع</div>
                 <div className="bg-[#050810] border border-emerald-900/50 rounded-lg px-[1.2vw] py-[0.7vw] text-[1.3vw] text-emerald-300 font-mono">
                   PropAI Platform
                 </div>
               </div>
-              {/* System type */}
               {p >= 2 && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                   <div className="text-[1vw] font-mono text-emerald-400/60 uppercase tracking-widest mb-2">نوع النظام</div>
@@ -124,14 +119,13 @@ function TutScene2() {
                     {systemTypes.map((t, i) => (
                       <motion.div key={i} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
                         transition={{ delay: i * 0.1 }}
-                        className={`rounded-lg border px-2 py-1.5 text-center text-[1vw] font-mono cursor-pointer transition-all ${i === 0 ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' : 'bg-transparent border-emerald-900/30 text-gray-500'}`}>
+                        className={`rounded-lg border px-2 py-1.5 text-center text-[1vw] font-mono ${i === 0 ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' : 'bg-transparent border-emerald-900/30 text-gray-500'}`}>
                         {t}
                       </motion.div>
                     ))}
                   </div>
                 </motion.div>
               )}
-              {/* Description */}
               {p >= 2 && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                   <div className="text-[1vw] font-mono text-emerald-400/60 uppercase tracking-widest mb-1">وصف المشروع</div>
@@ -141,10 +135,8 @@ function TutScene2() {
                   </div>
                 </motion.div>
               )}
-              {/* Launch button */}
               {cursor > 20 && (
-                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                  className="flex justify-end">
+                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
                   <div className="flex items-center gap-2 px-[1.5vw] py-[0.7vw] rounded-xl bg-emerald-500 text-black text-[1.1vw] font-bold font-mono cursor-pointer shadow-[0_0_30px_rgba(16,185,129,0.4)]">
                     ⚡ ابدأ التحليل الدستوري
                   </div>
@@ -170,18 +162,12 @@ function TutScene3() {
   ];
   const [visible, setVisible] = useState(0);
   useEffect(() => {
-    const ts = [
-      setTimeout(() => setP(1), 200),
-      setTimeout(() => setP(2), 800),
-    ];
+    const ts = [setTimeout(() => setP(1), 200), setTimeout(() => setP(2), 800)];
     return () => ts.forEach(clearTimeout);
   }, []);
   useEffect(() => {
     if (p >= 2) {
-      const interval = setInterval(() => setProg(v => {
-        if (v >= 100) { clearInterval(interval); return 100; }
-        return v + 2;
-      }), 40);
+      const interval = setInterval(() => setProg(v => { if (v >= 100) { clearInterval(interval); return 100; } return v + 2; }), 40);
       return () => clearInterval(interval);
     }
   }, [p]);
@@ -192,7 +178,7 @@ function TutScene3() {
     if (prog >= 92) setVisible(4);
   }, [prog]);
   return (
-    <motion.div className="absolute inset-0 flex items-center justify-center bg-[var(--color-brand-bg)] z-10"
+    <motion.div className="absolute inset-0 flex items-center justify-center bg-[#070b13] z-10"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, filter: 'blur(10px)' }}
       transition={{ duration: 0.6 }}>
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_50%_50%_at_50%_50%,rgba(16,185,129,0.04),transparent)]" />
@@ -201,7 +187,7 @@ function TutScene3() {
           {p >= 1 && (
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-[5vw] font-black text-emerald-400 font-mono leading-none mb-2">02</div>
-              <div className="text-[2.5vw] font-arabic font-bold text-white mb-3">تحليل الذكاء</div>
+              <div className="text-[2.5vw] font-bold text-white mb-3">تحليل الذكاء</div>
               <div className="text-[1.2vw] text-gray-500 mb-4">الذكاء الاصطناعي يستخرج النوايا والمخاطر تلقائياً</div>
               {p >= 2 && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-2">
@@ -227,8 +213,9 @@ function TutScene3() {
               <span className="text-[1.8vw] leading-none mt-1">{item.icon}</span>
               <div>
                 <div className="text-[1.1vw] font-mono text-emerald-400/80 uppercase tracking-widest mb-1">{item.ar}</div>
-                <div className="text-[1.2vw] text-white font-arabic">{item.val}</div>
+                <div className="text-[1.2vw] text-white">{item.val}</div>
               </div>
+              {i < visible && <CheckCircle className="h-[1.2vw] w-[1.2vw] text-emerald-400 ml-auto mt-1 shrink-0" />}
             </motion.div>
           ))}
         </div>
@@ -248,10 +235,7 @@ function TutScene4() {
     { q: 'استراتيجية المصادقة؟', opts: ['JWT ✓', 'Sessions', 'OAuth Only'], rec: 0 },
   ];
   useEffect(() => {
-    const ts = [
-      setTimeout(() => setP(1), 300),
-      setTimeout(() => setP(2), 1200),
-    ];
+    const ts = [setTimeout(() => setP(1), 300), setTimeout(() => setP(2), 1200)];
     return () => ts.forEach(clearTimeout);
   }, []);
   useEffect(() => {
@@ -263,7 +247,7 @@ function TutScene4() {
     }
   }, [p]);
   return (
-    <motion.div className="absolute inset-0 flex items-center justify-center bg-[var(--color-brand-bg-alt)] z-10"
+    <motion.div className="absolute inset-0 flex items-center justify-center bg-[#04060b] z-10"
       initial={{ opacity: 0, x: '5vw' }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: '-5vw' }}
       transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
       <div className="absolute inset-0 bg-[linear-gradient(rgba(168,85,247,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(168,85,247,0.02)_1px,transparent_1px)] bg-[size:3vw_3vw]" />
@@ -272,7 +256,7 @@ function TutScene4() {
           {p >= 1 && (
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-[5vw] font-black text-purple-400 font-mono leading-none mb-2">03</div>
-              <div className="text-[2.5vw] font-arabic font-bold text-white mb-3">الاستجواب</div>
+              <div className="text-[2.5vw] font-bold text-white mb-3">الاستجواب</div>
               <div className="text-[1.2vw] text-gray-500 mb-4">٤ أسئلة تقنية مصيرية مع توصية ذكية</div>
               <div className="flex items-center gap-2">
                 {questions.map((_, i) => (
@@ -292,7 +276,7 @@ function TutScene4() {
                 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.4 }}
                 className="bg-[#080d1a] border border-purple-900/40 rounded-2xl p-[2vw] space-y-[1.5vw]">
-                <div className="text-[1.5vw] font-arabic font-bold text-white">
+                <div className="text-[1.5vw] font-bold text-white">
                   {questions[selectedQ].q}
                 </div>
                 <div className="space-y-[0.8vw]">
@@ -333,23 +317,17 @@ function TutScene5() {
     'الأخطاء تُعاد بـ RFC 7807 ProblemDetails فقط',
   ];
   useEffect(() => {
-    const ts = [
-      setTimeout(() => setP(1), 200),
-      setTimeout(() => setP(2), 900),
-    ];
+    const ts = [setTimeout(() => setP(1), 200), setTimeout(() => setP(2), 900)];
     return () => ts.forEach(clearTimeout);
   }, []);
   useEffect(() => {
     if (p >= 2) {
-      const interval = setInterval(() => setLawsVisible(v => {
-        if (v >= laws.length) { clearInterval(interval); return v; }
-        return v + 1;
-      }), 1000);
+      const interval = setInterval(() => setLawsVisible(v => { if (v >= laws.length) { clearInterval(interval); return v; } return v + 1; }), 1000);
       return () => clearInterval(interval);
     }
   }, [p]);
   return (
-    <motion.div className="absolute inset-0 flex items-center justify-center bg-[var(--color-brand-bg)] z-10"
+    <motion.div className="absolute inset-0 flex items-center justify-center bg-[#070b13] z-10"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.05, filter: 'blur(8px)' }}
       transition={{ duration: 0.6 }}>
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_50%_70%_at_50%_50%,rgba(244,63,94,0.04),transparent)]" />
@@ -358,7 +336,7 @@ function TutScene5() {
           {p >= 1 && (
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-[5vw] font-black text-rose-400 font-mono leading-none mb-2">04</div>
-              <div className="text-[2.5vw] font-arabic font-bold text-white mb-3">الدستور</div>
+              <div className="text-[2.5vw] font-bold text-white mb-3">الدستور</div>
               <div className="text-[1.2vw] text-gray-500 mb-4">٤ قوانين هندسية صارمة غير قابلة للكسر</div>
               {lawsVisible >= 4 && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
@@ -366,7 +344,7 @@ function TutScene5() {
                   <div className="text-[0.9vw] font-mono text-rose-400/60 uppercase tracking-widest">Constitutional Hash</div>
                   <div className="text-[1.1vw] font-mono text-rose-300 font-bold">A9F3-B2C1-7E4D-F820</div>
                   <div className="flex items-center gap-1 text-[0.9vw] text-emerald-400">
-                    <span>✓</span><span>محفوظ في قاعدة البيانات</span>
+                    <CheckCircle className="h-[1vw] w-[1vw]" /><span>محفوظ في قاعدة البيانات</span>
                   </div>
                 </motion.div>
               )}
@@ -380,7 +358,7 @@ function TutScene5() {
               transition={{ duration: 0.5 }}
               className={`flex gap-3 p-[1.2vw] rounded-xl border ${i < lawsVisible ? 'bg-rose-500/6 border-rose-500/25' : 'bg-[#080d1a] border-rose-900/15'}`}>
               <span className="text-rose-500 font-black font-mono text-[1.3vw] shrink-0">Q{i + 1}</span>
-              <span className="text-[1.2vw] text-white font-arabic leading-snug">{law}</span>
+              <span className="text-[1.2vw] text-white leading-snug">{law}</span>
             </motion.div>
           ))}
         </div>
@@ -407,19 +385,12 @@ function TutScene6() {
   ];
   const [filesVisible, setFilesVisible] = useState(0);
   useEffect(() => {
-    const ts = [
-      setTimeout(() => setP(1), 200),
-      setTimeout(() => setP(2), 1000),
-      setTimeout(() => setP(3), 3500),
-    ];
+    const ts = [setTimeout(() => setP(1), 200), setTimeout(() => setP(2), 1000), setTimeout(() => setP(3), 3500)];
     return () => ts.forEach(clearTimeout);
   }, []);
   useEffect(() => {
     if (p >= 2) {
-      const interval = setInterval(() => setFilesVisible(v => {
-        if (v >= files.length) { clearInterval(interval); return v; }
-        return v + 1;
-      }), 200);
+      const interval = setInterval(() => setFilesVisible(v => { if (v >= files.length) { clearInterval(interval); return v; } return v + 1; }), 200);
       return () => clearInterval(interval);
     }
   }, [p]);
@@ -427,9 +398,10 @@ function TutScene6() {
     { icon: '📦', label: 'ZIP Export', col: 'text-teal-400', border: 'border-teal-500/30' },
     { icon: '📄', label: 'PDF Report', col: 'text-red-400', border: 'border-red-500/30' },
     { icon: '🐙', label: 'GitHub Repo', col: 'text-gray-300', border: 'border-gray-500/25' },
+    { icon: '🚀', label: 'Starter ZIP', col: 'text-blue-400', border: 'border-blue-500/30' },
   ];
   return (
-    <motion.div className="absolute inset-0 flex items-center justify-center bg-[var(--color-brand-bg-alt)] z-10"
+    <motion.div className="absolute inset-0 flex items-center justify-center bg-[#04060b] z-10"
       initial={{ opacity: 0, x: '5vw' }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: '-5vw' }}
       transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
       <div className="absolute inset-0 bg-[linear-gradient(rgba(20,184,166,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(20,184,166,0.02)_1px,transparent_1px)] bg-[size:3vw_3vw]" />
@@ -438,14 +410,14 @@ function TutScene6() {
           {p >= 1 && (
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-[5vw] font-black text-teal-400 font-mono leading-none mb-2">05</div>
-              <div className="text-[2.5vw] font-arabic font-bold text-white mb-3">البلوبرنت</div>
+              <div className="text-[2.5vw] font-bold text-white mb-3">البلوبرنت</div>
               <div className="text-[1.2vw] text-gray-500 mb-5">هيكل الملفات الكامل + كود TypeScript جاهز</div>
               {p >= 3 && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-[0.8vw]">
                   {exports.map((e, i) => (
                     <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: i * 0.15 }}
-                      className={`flex items-center gap-2 px-[1.2vw] py-[0.7vw] rounded-xl bg-[#080d1a] border ${e.border} ${e.col} text-[1.1vw] font-mono cursor-pointer hover:scale-105 transition-transform`}>
+                      className={`flex items-center gap-2 px-[1.2vw] py-[0.7vw] rounded-xl bg-[#080d1a] border ${e.border} ${e.col} text-[1.1vw] font-mono`}>
                       <span className="text-[1.4vw]">{e.icon}</span>
                       <span>{e.label}</span>
                     </motion.div>
@@ -493,8 +465,14 @@ function TutScene7() {
     const ts = [200, 900, 1600].map((t, i) => setTimeout(() => setP(i + 1), t));
     return () => ts.forEach(clearTimeout);
   }, []);
+  const features = [
+    { icon: '🏛️', label: 'دستور فولاذي' },
+    { icon: '🤖', label: 'مستشار ذكي' },
+    { icon: '🔍', label: 'كاشف الانحراف' },
+    { icon: '📊', label: 'مؤشر الصحة' },
+  ];
   return (
-    <motion.div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--color-brand-bg)] z-10"
+    <motion.div className="absolute inset-0 flex flex-col items-center justify-center bg-[#070b13] z-10"
       initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
       transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}>
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_50%_50%,rgba(16,185,129,0.08),transparent)]" />
@@ -507,43 +485,109 @@ function TutScene7() {
         </motion.div>
       )}
       {p >= 2 && (
-        <motion.div className="text-[3vw] font-arabic font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300 mt-4 z-10"
+        <motion.div className="text-[2.5vw] font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300 mt-4 z-10"
           initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6 }}>
           الآن دورك — ابنِ نظامك بدستور فولاذي
         </motion.div>
       )}
       {p >= 3 && (
-        <motion.div className="flex items-center gap-4 mt-8 z-10"
+        <motion.div className="flex flex-wrap items-center justify-center gap-3 mt-8 z-10"
           initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          <div className="h-px w-[8vw] bg-gradient-to-r from-transparent to-emerald-500/50" />
-          <div className="px-[2vw] py-[0.8vw] rounded-xl bg-emerald-500 text-black text-[1.3vw] font-bold font-mono shadow-[0_0_30px_rgba(16,185,129,0.5)] cursor-pointer">
+          {features.map((f, i) => (
+            <motion.div key={i} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: i * 0.1, type: 'spring' }}
+              className="flex items-center gap-2 px-[1.5vw] py-[0.7vw] rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[1.1vw] font-mono text-emerald-300">
+              <span>{f.icon}</span><span>{f.label}</span>
+            </motion.div>
+          ))}
+        </motion.div>
+      )}
+      {p >= 3 && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}
+          className="mt-8 z-10">
+          <div className="px-[3vw] py-[1vw] rounded-full bg-emerald-500 text-black text-[1.5vw] font-bold font-mono shadow-[0_0_40px_rgba(16,185,129,0.5)] cursor-pointer flex items-center gap-2">
             ابدأ الآن ←
           </div>
-          <div className="h-px w-[8vw] bg-gradient-to-l from-transparent to-emerald-500/50" />
         </motion.div>
       )}
     </motion.div>
   );
 }
 
-// ── Main Component ────────────────────────────────────────────────────────────
+// ── SCENE METADATA ────────────────────────────────────────────────────────────
+const SCENE_META = [
+  { label: 'Hook',          labelAr: 'البداية',     color: '#10b981' },
+  { label: 'Input',         labelAr: 'الإدخال',     color: '#3b82f6' },
+  { label: 'AI Analyze',    labelAr: 'التحليل',     color: '#10b981' },
+  { label: 'Interrogation', labelAr: 'الاستجواب',   color: '#a855f7' },
+  { label: 'Constitution',  labelAr: 'الدستور',     color: '#f43f5e' },
+  { label: 'Blueprint',     labelAr: 'البلوبرنت',   color: '#14b8a6' },
+  { label: 'Outro',         labelAr: 'الختام',      color: '#10b981' },
+];
+
+// ── Main Component ─────────────────────────────────────────────────────────────
 export default function TutorialVideoTemplate() {
-  const { currentScene } = useVideoPlayer({ durations: SCENE_DURATIONS });
+  const [currentScene, setCurrentScene] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [elapsed, setElapsed] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const progressRef = useRef<NodeJS.Timeout | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const totalScenes = SCENE_DURATIONS.length;
+  const duration = SCENE_DURATIONS[currentScene];
+  const meta = SCENE_META[currentScene];
+
+  const clearTimers = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (progressRef.current) clearInterval(progressRef.current);
+  };
+
+  const goTo = (idx: number) => {
+    clearTimers();
+    setElapsed(0);
+    setCurrentScene(idx);
+    setPlaying(true);
+  };
+
+  const goNext = () => goTo((currentScene + 1) % totalScenes);
+  const goPrev = () => goTo(currentScene === 0 ? totalScenes - 1 : currentScene - 1);
+
+  useEffect(() => {
+    if (!playing) { clearTimers(); return; }
+    timerRef.current = setTimeout(goNext, duration);
+    progressRef.current = setInterval(() => setElapsed(e => e + 80), 80);
+    return clearTimers;
+  }, [currentScene, playing]);
+
+  // Keyboard
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') goNext();
+      if (e.key === 'ArrowLeft') goPrev();
+      if (e.key === ' ') { e.preventDefault(); setPlaying(p => !p); }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [currentScene]);
+
+  // Fullscreen
+  const toggleFullscreen = () => {
+    if (!fullscreen && containerRef.current?.requestFullscreen) {
+      containerRef.current.requestFullscreen();
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen();
+    }
+    setFullscreen(f => !f);
+  };
+
+  const progressPct = Math.min((elapsed / duration) * 100, 100);
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[var(--color-brand-bg)] font-body">
-      {/* Global background blobs */}
-      <div className="absolute inset-0 pointer-events-none z-0">
-        <motion.div className="absolute w-[60vw] h-[60vw] rounded-full blur-[120px] opacity-[0.06] mix-blend-screen"
-          style={{ background: 'radial-gradient(circle, #10b981, transparent)', left: '-20%', top: '-20%' }}
-          animate={{ x: [0, 80, 0], y: [0, 40, 0] }}
-          transition={{ duration: 20, repeat: Infinity, ease: 'linear' }} />
-        <motion.div className="absolute w-[50vw] h-[50vw] rounded-full blur-[120px] opacity-[0.05] mix-blend-screen right-0 bottom-0"
-          style={{ background: 'radial-gradient(circle, #7c3aed, transparent)' }}
-          animate={{ x: [0, -60, 0], y: [0, -30, 0] }}
-          transition={{ duration: 25, repeat: Infinity, ease: 'linear' }} />
-      </div>
+    <div ref={containerRef} className="relative w-full h-full overflow-hidden bg-[#070b13] select-none font-body" dir="rtl">
 
+      {/* ── Scene layer ─────────────────────────────────────────────────── */}
       <AnimatePresence mode="popLayout">
         {currentScene === 0 && <TutScene1 key="t1" />}
         {currentScene === 1 && <TutScene2 key="t2" />}
@@ -553,6 +597,141 @@ export default function TutorialVideoTemplate() {
         {currentScene === 5 && <TutScene6 key="t6" />}
         {currentScene === 6 && <TutScene7 key="t7" />}
       </AnimatePresence>
+
+      {/* ── Global ambient blobs ─────────────────────────────────────────── */}
+      <div className="absolute inset-0 pointer-events-none z-0">
+        <motion.div className="absolute w-[60vw] h-[60vw] rounded-full blur-[120px] opacity-[0.05] mix-blend-screen"
+          style={{ background: 'radial-gradient(circle, #10b981, transparent)', left: '-20%', top: '-20%' }}
+          animate={{ x: [0, 60, 0], y: [0, 30, 0] }}
+          transition={{ duration: 20, repeat: Infinity, ease: 'linear' }} />
+        <motion.div className="absolute w-[50vw] h-[50vw] rounded-full blur-[120px] opacity-[0.04] mix-blend-screen right-0 bottom-0"
+          style={{ background: 'radial-gradient(circle, #7c3aed, transparent)' }}
+          animate={{ x: [0, -40, 0], y: [0, -20, 0] }}
+          transition={{ duration: 25, repeat: Infinity, ease: 'linear' }} />
+      </div>
+
+      {/* ── TOP: CAEOS brand + scene label ──────────────────────────────── */}
+      <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-[2vw] py-[1vw]">
+        <div className="flex items-center gap-2">
+          <div className="h-[2.5vw] w-[2.5vw] min-h-[22px] min-w-[22px] rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+            <Shield className="h-[1.3vw] w-[1.3vw] min-h-[11px] min-w-[11px] text-emerald-400" />
+          </div>
+          <span className="text-[1.3vw] font-mono font-bold text-emerald-400/80 tracking-widest uppercase min-text-[10px]">CAEOS</span>
+          <span className="text-[0.9vw] font-mono text-emerald-400/40 ml-2 hidden sm:inline">دليل الاستخدام</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <motion.span
+            key={currentScene}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-[1vw] font-mono px-[1vw] py-[0.4vw] rounded-lg"
+            style={{
+              background: meta.color + '15',
+              border: `1px solid ${meta.color}40`,
+              color: meta.color
+            }}
+          >
+            {meta.labelAr}
+          </motion.span>
+
+          <button
+            onClick={toggleFullscreen}
+            className="h-[2.5vw] w-[2.5vw] min-h-[22px] min-w-[22px] rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-gray-400 hover:text-white transition-all"
+          >
+            {fullscreen
+              ? <Minimize2 className="h-[1.1vw] w-[1.1vw] min-h-[10px] min-w-[10px]" />
+              : <Maximize2 className="h-[1.1vw] w-[1.1vw] min-h-[10px] min-w-[10px]" />
+            }
+          </button>
+        </div>
+      </div>
+
+      {/* ── BOTTOM: Full player controls ────────────────────────────────── */}
+      <div className="absolute bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-black/80 to-transparent pt-[3vw] pb-[1.5vw] px-[2vw]">
+
+        {/* Progress bar segments */}
+        <div className="flex gap-1 mb-[1vw]">
+          {SCENE_DURATIONS.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => goTo(i)}
+              className="flex-1 h-[0.35vw] min-h-[3px] rounded-full overflow-hidden bg-white/15 hover:bg-white/25 transition-all cursor-pointer"
+            >
+              <motion.div
+                className="h-full rounded-full"
+                style={{ background: i <= currentScene ? meta.color : 'transparent' }}
+                animate={{ width: i < currentScene ? '100%' : i === currentScene ? `${progressPct}%` : '0%' }}
+                transition={{ duration: 0.08 }}
+              />
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-4">
+          {/* Scene dots + label */}
+          <div className="flex items-center gap-[0.5vw]">
+            {SCENE_META.map((m, i) => (
+              <button
+                key={i}
+                onClick={() => goTo(i)}
+                title={m.labelAr}
+                className="rounded-full transition-all duration-300 cursor-pointer"
+                style={{
+                  width: i === currentScene ? '1.8vw' : '0.5vw',
+                  minWidth: i === currentScene ? 14 : 5,
+                  height: '0.5vw',
+                  minHeight: 5,
+                  background: i === currentScene ? meta.color : i < currentScene ? meta.color + '60' : 'rgba(255,255,255,0.15)'
+                }}
+              />
+            ))}
+            <span className="text-[1vw] font-mono text-gray-500 mr-2 min-text-[9px]">
+              {currentScene + 1}/{totalScenes}
+            </span>
+          </div>
+
+          {/* Play controls */}
+          <div className="flex items-center gap-[0.8vw]">
+            <button
+              onClick={() => { goTo(0); }}
+              className="h-[2.5vw] w-[2.5vw] min-h-[22px] min-w-[22px] rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 flex items-center justify-center text-gray-400 hover:text-white transition-all"
+            >
+              <RotateCcw className="h-[1.1vw] w-[1.1vw] min-h-[10px] min-w-[10px]" />
+            </button>
+
+            <button
+              onClick={goPrev}
+              className="h-[2.8vw] w-[2.8vw] min-h-[24px] min-w-[24px] rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 flex items-center justify-center text-gray-400 hover:text-white transition-all"
+            >
+              <SkipBack className="h-[1.2vw] w-[1.2vw] min-h-[11px] min-w-[11px]" />
+            </button>
+
+            <button
+              onClick={() => setPlaying(p => !p)}
+              className="h-[3.5vw] w-[3.5vw] min-h-[30px] min-w-[30px] rounded-full flex items-center justify-center transition-all shadow-lg"
+              style={{ background: meta.color, boxShadow: `0 0 20px ${meta.color}50` }}
+            >
+              {playing
+                ? <Pause className="h-[1.5vw] w-[1.5vw] min-h-[12px] min-w-[12px] text-black" />
+                : <Play className="h-[1.5vw] w-[1.5vw] min-h-[12px] min-w-[12px] text-black fill-black translate-x-[0.1vw]" />
+              }
+            </button>
+
+            <button
+              onClick={goNext}
+              className="h-[2.8vw] w-[2.8vw] min-h-[24px] min-w-[24px] rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 flex items-center justify-center text-gray-400 hover:text-white transition-all"
+            >
+              <SkipForward className="h-[1.2vw] w-[1.2vw] min-h-[11px] min-w-[11px]" />
+            </button>
+          </div>
+
+          {/* Time indicator */}
+          <div className="text-[1vw] font-mono text-gray-600 min-text-[9px]">
+            {Math.ceil((duration - elapsed) / 1000)}s
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

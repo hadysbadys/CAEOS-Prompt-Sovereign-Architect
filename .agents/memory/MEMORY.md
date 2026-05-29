@@ -1,6 +1,7 @@
-- [CAEOS Dark Mode](dark-mode.md) — يُطبَّق عبر CSS filter على root div، لا Tailwind dark: variants (آمن وغير مُخرِّب)
+- [CAEOS Dark Mode](dark-mode.md) — يُطبَّق عبر CSS filter على root div؛ الصيغة الصحيحة: invert(1) hue-rotate(180deg) لحفظ علاقات الألوان الأصلية (تحسين من invert(0.92))
 - [Rate Limiter Trust Proxy](trust-proxy.md) — Replit proxy يُرسل X-Forwarded-For؛ يجب `app.set("trust proxy", 1)` قبل أي rate-limiter
 - [CAEOS TTS Cascade](caeos-tts-cascade.md) — DashScope يحتاج native API لا OpenAI-compatible؛ ElevenLabs: Adam voice (pNInz6obpgDQGcFmaJgB) بدل Daniel المحذوف
 - [CAEOS Build Fix](caeos-build-fix.md) — createRequire(import.meta.url) يُفشل esbuild CJS build؛ استبدل بـ import مباشر لـ archiver
 - [CAEOS Zod Defaults](caeos-zod-defaults.md) — .default({}) في Zod يحتاج كائناً كامل الحقول بالقيم الافتراضية لا كائناً فارغاً
-- [CAEOS Phase 8A Complete](phase8a-complete.md) — Phase 8A منجزة؛ OnboardingGuide 8 شرائح؛ VideoModal + TutorialModal؛ bg-network.mp4 hero background؛ TypeScript 0 errors
+- [CAEOS Phase 10 Quick Wins](phase10-quickwins.md) — Lazy Loading مُطبَّق على 11 مكوناً ثقيلاً؛ Suspense boundary واحد في main + مودالان منفصلان؛ StageLoadingSkeleton prop هو variant لا type
+- [CAEOS Video Background](video-bg.md) — الفيديو يُعاكَس counter-filter في light mode؛ opacity تحتاج 0.18-0.20 لتكون مرئية؛ gradient overlay يستخدم لون dynamic حسب darkMode

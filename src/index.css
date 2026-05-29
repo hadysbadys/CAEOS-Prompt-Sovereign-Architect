@@ -83,3 +83,16 @@ body {
 }
 .animate-fade-up    { animation: fadeInUp 0.35s ease-out both; }
 .animate-slide-right { animation: slideInRight 0.3s ease-out both; }
+
+/* ── Light mode: counter-invert for media that should stay natural ── */
+/* When the root has the light-mode filter (invert+hue-rotate), images/videos
+   inside .lm-natural will be counter-inverted back to their original appearance */
+.lm-natural {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* ── Light mode body scrollbar override ── */
+@media (prefers-color-scheme: light) {
+  ::-webkit-scrollbar-track { background: #f1f5f9; }
+  ::-webkit-scrollbar-thumb { background: #10b98133; }
+}
