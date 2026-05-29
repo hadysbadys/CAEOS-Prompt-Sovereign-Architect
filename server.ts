@@ -42,14 +42,14 @@ function sanitizeObj(obj: Record<string, any>): Record<string, any> {
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 5000;
 
 
-// ─── AI ENGINE: DashScope / Qwen-Max (Alibaba Cloud) ─────────────────────────
-const DASHSCOPE_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
-const QWEN_MODEL = "qwen-max";
+// ─── AI ENGINE: DashScope / Qwen (Alibaba Cloud — Workspace Endpoint) ─────────
+const DASHSCOPE_BASE_URL = "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+const QWEN_MODEL = "qwen3-max";
 
 // ─── TTS ENGINE KEYS (Server-Side Only — never sent to client) ────────────────
 const TTS_ELEVENLABS_DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB"; // Adam — stable multilingual
-// Fallback: DashScope CosyVoice (international endpoint)
-const TTS_DASHSCOPE_BASE = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+// Fallback: DashScope CosyVoice (workspace endpoint)
+const TTS_DASHSCOPE_BASE = "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
 
 // ─── RUNTIME KEY OVERRIDES (loaded from DB app_settings at startup) ───────────
 let DASHSCOPE_API_KEY: string = process.env.DASHSCOPE_API_KEY || "";
@@ -378,7 +378,7 @@ async function synthDashScope(cleanText: string, voice?: string): Promise<string
   // Use DashScope native CosyVoice TTS API (NOT the OpenAI-compatible /audio/speech path)
   // CosyVoice-v1 supports Arabic and multilingual via its multilingual training
   const selectedVoice = voice || "longxiaochun";
-  const resp = await fetch("https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/text-to-speech/generation", {
+  const resp = await fetch("https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/api/v1/services/aigc/text-to-speech/generation", {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${DASHSCOPE_API_KEY}`,
