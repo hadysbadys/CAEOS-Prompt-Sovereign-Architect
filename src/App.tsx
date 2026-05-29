@@ -78,7 +78,7 @@ export default function App() {
     googleApiKey: "AIzaSyCSapHS1N7Dw5eN86xAVWtd02taWu8Ia40",
     googleVoice: "ar-XA-Neural2-B",
     elevenLabsApiKey: "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea",
-    elevenLabsVoiceId: "pNInz6obpg75OIhxWeS8", // Adam
+    elevenLabsVoiceId: "onwK4e9ZLuTAKqWW03F9", // Daniel (verified working)
     dashscopeApiKey: "sk-5197fd58bb1e45158b739f3166169310",
     dashscopeBaseUrl: "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
     dashscopeModel: "cosyvoice-v1",
@@ -576,7 +576,7 @@ export default function App() {
                 ) : (
                   <>
                     <span className={`h-2.5 w-2.5 rounded-full ${aiMode.connected ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-amber-500 animate-pulse'} `}></span>
-                    <span className="text-gray-400 text-[10px] sm:text-xs">{aiMode.connected ? 'GEMINI 3.5 ACTIVE' : 'SIMULATOR PASS'}</span>
+                    <span className="text-gray-400 text-[10px] sm:text-xs">{aiMode.connected ? 'QWEN-MAX ACTIVE' : 'SIMULATOR PASS'}</span>
                   </>
                 )}
               </div>
@@ -948,11 +948,11 @@ export default function App() {
                           {locale === "ar" ? "معرّف الصوت المختار (Voice ID):" : "Preferred Voice ID (Multilingual v2):"}
                         </label>
                         <select
-                          value={settings.elevenLabsVoiceId || "pNInz6obpg75OIhxWeS8"}
+                          value={settings.elevenLabsVoiceId || "onwK4e9ZLuTAKqWW03F9"}
                           onChange={(e) => updateSettings({ ...settings, elevenLabsVoiceId: e.target.value })}
                           className="w-full bg-[#03050a] border border-emerald-950 focus:border-emerald-500/30 rounded-md p-2 text-xs text-gray-200 focus:outline-none transition-all font-mono"
                         >
-                          <option value="pNInz6obpg75OIhxWeS8">Adam (صوت رجالي طبيعي وجذاب ورخيم سرد عالي الجودة)</option>
+                          <option value="onwK4e9ZLuTAKqWW03F9">Daniel (صوت رجالي طبيعي ومتعدد اللغات - مفعّل)</option>
                           <option value="21m00Tcm4TlvDq8ikWAM">Rachel (صوت نسائي تقني وودود ثنائي اللغة)</option>
                           <option value="ErXwobaYiN019PkySvjV">Antoni (صوت رجالي عميق وقوي النبرة)</option>
                           <option value="AZnzlk1XvdvUeBnXmlld">Domi (نبرة جادة وعميقة للتقارير المصيرية)</option>

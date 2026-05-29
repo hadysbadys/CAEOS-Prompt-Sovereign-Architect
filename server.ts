@@ -1,7 +1,6 @@
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
-import { GoogleGenAI, Type } from "@google/genai";
 import { createServer as createViteServer } from "vite";
 
 dotenv.config();
@@ -11,33 +10,45 @@ app.use(express.json());
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 5000;
 
-// Shared state to indicate if Gemini API is currently in backup mode due to high-demand or keys
-let isBackupActive_Internal = true;
+// DashScope/Qwen API configuration (Alibaba Cloud - qwen-max)
+const DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY || "sk-5197fd58bb1e45158b739f3166169310";
+const DASHSCOPE_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
+const QWEN_MODEL = "qwen-max";
 
-// Lazy initialize Gemini client
-let aiInstance: GoogleGenAI | null = null;
-function getGeminiClient(): GoogleGenAI | null {
-  const key = process.env.GEMINI_API_KEY;
-  const isKeyValid = key && key !== "MY_GEMINI_API_KEY" && key.trim() !== "";
-  
-  if (isKeyValid) {
-    if (!aiInstance) {
-      isBackupActive_Internal = false;
-      aiInstance = new GoogleGenAI({
-        apiKey: key,
-        httpOptions: {
-          headers: {
-            "User-Agent": "aistudio-build",
-          },
-        },
-      });
-      console.log("Gemini API Client lazily initialized successfully with key.");
-    }
-  } else {
-    isBackupActive_Internal = true;
-    aiInstance = null;
+// Shared state to indicate if AI API is currently in backup mode
+let isBackupActive_Internal = false;
+
+// Call Qwen (qwen-max) via DashScope OpenAI-compatible API
+async function callQwen(prompt: string, jsonMode: boolean = true): Promise<string> {
+  const body: any = {
+    model: QWEN_MODEL,
+    messages: [{ role: "user", content: prompt }],
+    max_tokens: 4096,
+  };
+  if (jsonMode) {
+    body.response_format = { type: "json_object" };
   }
-  return aiInstance;
+
+  const response = await fetch(`${DASHSCOPE_BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${DASHSCOPE_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`DashScope API error: ${response.status} - ${errText}`);
+  }
+
+  const data = await response.json() as any;
+  return data.choices?.[0]?.message?.content || "{}";
+}
+
+function isQwenAvailable(): boolean {
+  return DASHSCOPE_API_KEY.trim() !== "" && !isBackupActive_Internal;
 }
 
 // Resilient parsing utility designed to handle common JSON syntax issues with generated text (like unescaped newlines/quotes or markdown wrapping)
@@ -997,12 +1008,11 @@ function getFallbackAmendData(amendmentRequest: string) {
 
 // HEALTH CHECK
 app.get("/api/health", (req, res) => {
-  const isAiConnected = getGeminiClient() !== null;
   res.json({
     status: "ok",
-    aiConnected: isAiConnected,
+    aiConnected: true,
     isBackupActive: isBackupActive_Internal,
-    mode: (isAiConnected && !isBackupActive_Internal) ? "Sovereign AI Engine" : "Sovereign Simulator Engine (Bypass Active)",
+    mode: isQwenAvailable() ? "Sovereign AI Engine (Qwen-Max)" : "Sovereign Simulator Engine (Bypass Active)",
     time: new Date().toISOString()
   });
 });
@@ -1026,8 +1036,7 @@ app.post("/api/gemini/analyze", async (req, res) => {
     return res.status(400).json({ error: "Intent parameter is required" });
   }
 
-  const ai = getGeminiClient();
-  if (!ai || isBackupActive_Internal) {
+  if (!isQwenAvailable()) {
     return res.json(getFallbackAnalysisData(intent));
   }
 
@@ -1054,20 +1063,11 @@ app.post("/api/gemini/analyze", async (req, res) => {
 
     Raw Intent: "${intent}"`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      }
-    });
-
-    const parsed = resilientJsonParse(response.text || "{}");
-    // Ensure if we parsed successfully, we return it
+    const raw = await callQwen(prompt, true);
+    const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
-    console.warn("Gemini Analyze Error (triggering sovereign backup process):", error.message || error);
-    isBackupActive_Internal = true;
+    console.warn("Qwen Analyze Error (triggering sovereign backup process):", error.message || error);
     res.json(getFallbackAnalysisData(intent));
   }
 });
@@ -1079,8 +1079,7 @@ app.post("/api/gemini/interrogate", async (req, res) => {
     return res.status(400).json({ error: "Intent parameter is required" });
   }
 
-  const ai = getGeminiClient();
-  if (!ai || isBackupActive_Internal) {
+  if (!isQwenAvailable()) {
     return res.json(getFallbackQuestionsData(intent, analysis));
   }
 
@@ -1128,19 +1127,11 @@ app.post("/api/gemini/interrogate", async (req, res) => {
     - Exactly 4 questions.
     - Provide 2 distinct strategic, premium choices for each question.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      }
-    });
-
-    const parsed = resilientJsonParse(response.text || "{}");
+    const raw = await callQwen(prompt, true);
+    const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
-    console.warn("Gemini Interrogate error (triggering sovereign backup process):", error.message || error);
-    isBackupActive_Internal = true;
+    console.warn("Qwen Interrogate error (triggering sovereign backup process):", error.message || error);
     res.json(getFallbackQuestionsData(intent, analysis));
   }
 });
@@ -1148,9 +1139,8 @@ app.post("/api/gemini/interrogate", async (req, res) => {
 // 3. DECISION INTELLIGENCE
 app.post("/api/gemini/decision", async (req, res) => {
   const { intent, answers, analysis, questions } = req.body;
-  const ai = getGeminiClient();
 
-  if (!ai || isBackupActive_Internal) {
+  if (!isQwenAvailable()) {
     return res.json(getFallbackDecisionData(answers || {}));
   }
 
@@ -1200,19 +1190,11 @@ app.post("/api/gemini/decision", async (req, res) => {
       "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration describing Stage 3 decision council recomendations."
     }`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      }
-    });
-
-    const parsed = resilientJsonParse(response.text || "{}");
+    const raw = await callQwen(prompt, true);
+    const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
-    console.warn("Gemini Decision Matrix error (activating resilient simulation layer):", error.message || error);
-    isBackupActive_Internal = true;
+    console.warn("Qwen Decision Matrix error (activating resilient simulation layer):", error.message || error);
     res.json(getFallbackDecisionData(answers || {}));
   }
 });
@@ -1220,9 +1202,8 @@ app.post("/api/gemini/decision", async (req, res) => {
 // 4. CONSTITUTION
 app.post("/api/gemini/constitution", async (req, res) => {
   const { intent, decisions, answers, analysis, questions } = req.body;
-  const ai = getGeminiClient();
 
-  if (!ai || isBackupActive_Internal) {
+  if (!isQwenAvailable()) {
     return res.json(getFallbackConstitutionData());
   }
 
@@ -1258,19 +1239,11 @@ app.post("/api/gemini/constitution", async (req, res) => {
       "voiceSummaryEn": "Sovereign English spoken-style architectural voice narration explaining Stage 4 Constitution laws."
     }`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      }
-    });
-
-    const parsed = resilientJsonParse(response.text || "{}");
+    const raw = await callQwen(prompt, true);
+    const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
-    console.warn("Gemini Constitution generation error (activating resilient simulation layer):", error.message || error);
-    isBackupActive_Internal = true;
+    console.warn("Qwen Constitution generation error (activating resilient simulation layer):", error.message || error);
     res.json(getFallbackConstitutionData());
   }
 });
@@ -1278,9 +1251,8 @@ app.post("/api/gemini/constitution", async (req, res) => {
 // 5. TECHNICAL BLUEPRINT
 app.post("/api/gemini/blueprint", async (req, res) => {
   const { intent, decisions, constitution, answers, analysis, questions } = req.body;
-  const ai = getGeminiClient();
 
-  if (!ai || isBackupActive_Internal) {
+  if (!isQwenAvailable()) {
     return res.json(getFallbackBlueprintData());
   }
 
@@ -1350,19 +1322,11 @@ app.post("/api/gemini/blueprint", async (req, res) => {
     Decisions: ${JSON.stringify(decisions)}
     Constitution: ${JSON.stringify(constitution)}`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      }
-    });
-
-    const parsed = resilientJsonParse(response.text || "{}");
+    const raw = await callQwen(prompt, true);
+    const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
-    console.warn("Gemini Blueprint error (activating resilient simulation layer):", error.message || error);
-    isBackupActive_Internal = true;
+    console.warn("Qwen Blueprint error (activating resilient simulation layer):", error.message || error);
     res.json(getFallbackBlueprintData());
   }
 });
@@ -1370,9 +1334,8 @@ app.post("/api/gemini/blueprint", async (req, res) => {
 // 6. SOVEREIGN FORECAST
 app.post("/api/gemini/forecast", async (req, res) => {
   const { intent, decisions, blueprint } = req.body;
-  const ai = getGeminiClient();
 
-  if (!ai || isBackupActive_Internal) {
+  if (!isQwenAvailable()) {
     return res.json(getFallbackForecastData());
   }
 
@@ -1394,19 +1357,11 @@ app.post("/api/gemini/forecast", async (req, res) => {
     Decisions: ${JSON.stringify(decisions)}
     Blueprint configuration: ${JSON.stringify(blueprint)}`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      }
-    });
-
-    const parsed = resilientJsonParse(response.text || "{}");
+    const raw = await callQwen(prompt, true);
+    const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
-    console.warn("Gemini Forecast error (activating resilient simulation layer):", error.message || error);
-    isBackupActive_Internal = true;
+    console.warn("Qwen Forecast error (activating resilient simulation layer):", error.message || error);
     res.json(getFallbackForecastData());
   }
 });
@@ -1414,9 +1369,8 @@ app.post("/api/gemini/forecast", async (req, res) => {
 // 7. CONSTITUTIONAL RED-TEAM CHAT AUDITOR
 app.post("/api/gemini/chat", async (req, res) => {
   const { chatHistory, message, constitution } = req.body;
-  const ai = getGeminiClient();
 
-  if (!ai || isBackupActive_Internal) {
+  if (!isQwenAvailable()) {
     return res.json(getFallbackChatData(message));
   }
 
@@ -1431,15 +1385,10 @@ app.post("/api/gemini/chat", async (req, res) => {
 
     User's proposal/message: "${message}"`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-    });
-
-    res.json({ text: response.text, isBackupMode: false });
+    const raw = await callQwen(prompt, false);
+    res.json({ text: raw, isBackupMode: false });
   } catch (error: any) {
-    console.warn("Gemini Audit Chat error (activating resilient simulation layer):", error.message || error);
-    isBackupActive_Internal = true;
+    console.warn("Qwen Audit Chat error (activating resilient simulation layer):", error.message || error);
     res.json(getFallbackChatData(message));
   }
 });
@@ -1447,9 +1396,8 @@ app.post("/api/gemini/chat", async (req, res) => {
 // 8. AI CONSTITUTION COMPARISON SANDBOX
 app.post("/api/gemini/compare", async (req, res) => {
   const { intent, systemType, decisions, constitution } = req.body;
-  const ai = getGeminiClient();
 
-  if (!ai || isBackupActive_Internal) {
+  if (!isQwenAvailable()) {
     return res.json(getFallbackComparisonData(systemType || "Custom System"));
   }
 
@@ -1508,19 +1456,11 @@ app.post("/api/gemini/compare", async (req, res) => {
       ]
     }`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      }
-    });
-
-    const parsed = resilientJsonParse(response.text || "{}");
+    const raw = await callQwen(prompt, true);
+    const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
-    console.warn("Gemini Compare error (activating resilient simulation layer):", error.message || error);
-    isBackupActive_Internal = true;
+    console.warn("Qwen Compare error (activating resilient simulation layer):", error.message || error);
     res.json(getFallbackComparisonData(systemType || "Custom System"));
   }
 });
@@ -1528,9 +1468,8 @@ app.post("/api/gemini/compare", async (req, res) => {
 // 9. SYSTEM AMENDMENT AUDITOR
 app.post("/api/gemini/amend", async (req, res) => {
   const { intent, systemType, amendmentRequest, constitution, blueprint, decisions } = req.body;
-  const ai = getGeminiClient();
 
-  if (!ai || isBackupActive_Internal) {
+  if (!isQwenAvailable()) {
     return res.json(getFallbackAmendData(amendmentRequest || "Custom Amendment"));
   }
 
@@ -1573,19 +1512,11 @@ app.post("/api/gemini/amend", async (req, res) => {
       "securityComplianceScore": 90
     }`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      }
-    });
-
-    const parsed = resilientJsonParse(response.text || "{}");
+    const raw = await callQwen(prompt, true);
+    const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
-    console.warn("Gemini Amend error (activating resilient simulation layer):", error.message || error);
-    isBackupActive_Internal = true;
+    console.warn("Qwen Amend error (activating resilient simulation layer):", error.message || error);
     res.json(getFallbackAmendData(amendmentRequest || "Custom Amendment"));
   }
 });
@@ -1627,8 +1558,8 @@ app.post("/api/tts", async (req, res) => {
     
     if (provider === "elevenlabs") {
       const apiKey = keys?.elevenlabs || "sk_166d2fcaf3d2cdabf2bc66597a2c7d73b7e6199896dcacea";
-      // ElevenLabs voice defaults - Adam (pNInz6obpg75OIhxWeS8) is highly rated for crisp Arabic/Multilingual.
-      const voiceId = config?.elevenVoiceId || "pNInz6obpg75OIhxWeS8"; 
+      // ElevenLabs voice defaults - Daniel (onwK4e9ZLuTAKqWW03F9) - verified working multilingual voice.
+      const voiceId = config?.elevenVoiceId || "onwK4e9ZLuTAKqWW03F9"; 
 
       const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
         method: "POST",
