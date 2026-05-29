@@ -1,0 +1,145 @@
+2026-05-29 09:54:30.24
+5831e9bf
+User
+at Module._load (node:internal/modules/cjs/loader:1091:12)
+
+2026-05-29 09:54:30.24
+5831e9bf
+User
+at createRequire (node:internal/modules/cjs/loader:1706:11)
+2026-05-29 09:54:30.24
+5831e9bf
+User
+node:internal/modules/cjs/loader:1706
+2026-05-29 09:54:30.24
+5831e9bf
+User
+at Module._extensions..js (node:internal/modules/cjs/loader:1623:10)
+2026-05-29 09:54:30.24
+5831e9bf
+User
+TypeError [ERR_INVALID_ARG_VALUE]: The argument 'filename' must be a file URL object, file URL string, or absolute path string. Received undefined
+2026-05-29 09:54:30.24
+5831e9bf
+User
+throw new ERR_INVALID_ARG_VALUE('filename', filename, createRequireError);
+2026-05-29 09:54:30.24
+5831e9bf
+User
+at Object.<anonymous> (/home/runner/workspace/dist/server.cjs:34:48)
+2026-05-29 09:54:30.24
+5831e9bf
+User
+at Module.load (node:internal/modules/cjs/loader:1266:32)
+2026-05-29 09:54:30.24
+5831e9bf
+User
+}
+2026-05-29 09:54:30.24
+5831e9bf
+User
+at Module._compile (node:internal/modules/cjs/loader:1521:14)
+2026-05-29 09:54:30.24
+5831e9bf
+User
+^
+2026-05-29 09:54:30.24
+5831e9bf
+User
+at node:internal/main/run_main_module:28:49 {
+2026-05-29 09:54:30.24
+5831e9bf
+User
+at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:164:12)
+2026-05-29 09:54:30.24
+5831e9bf
+User
+code: 'ERR_INVALID_ARG_VALUE'
+2026-05-29 09:54:30.24
+5831e9bf
+User
+Node.js v20.20.0
+2026-05-29 09:54:30.25
+5831e9bf
+System
+command finished with error [node dist/server.cjs]: exit status 1
+2026-05-29 09:54:34.74
+5831e9bf
+User
+at Module.load (node:internal/modules/cjs/loader:1266:32)
+2026-05-29 09:54:34.74
+5831e9bf
+User
+at node:internal/main/run_main_module:28:49 {
+2026-05-29 09:54:34.74
+5831e9bf
+User
+Node.js v20.20.0
+2026-05-29 09:54:34.74
+5831e9bf
+User
+throw new ERR_INVALID_ARG_VALUE('filename', filename, createRequireError);
+2026-05-29 09:54:34.74
+5831e9bf
+User
+at Object.<anonymous> (/home/runner/workspace/dist/server.cjs:34:48)
+2026-05-29 09:54:34.74
+5831e9bf
+User
+}
+2026-05-29 09:54:34.74
+5831e9bf
+User
+at Module._load (node:internal/modules/cjs/loader:1091:12)
+2026-05-29 09:54:34.74
+5831e9bf
+User
+at Module._compile (node:internal/modules/cjs/loader:1521:14)
+2026-05-29 09:54:34.74
+5831e9bf
+User
+code: 'ERR_INVALID_ARG_VALUE'
+2026-05-29 09:54:34.74
+5831e9bf
+User
+at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:164:12)
+2026-05-29 09:54:34.74
+5831e9bf
+User
+at createRequire (node:internal/modules/cjs/loader:1706:11)
+2026-05-29 09:54:34.74
+5831e9bf
+User
+at Module._extensions..js (node:internal/modules/cjs/loader:1623:10)
+2026-05-29 09:54:34.74
+5831e9bf
+User
+TypeError [ERR_INVALID_ARG_VALUE]: The argument 'filename' must be a file URL object, file URL string, or absolute path string. Received undefined
+2026-05-29 09:54:34.74
+5831e9bf
+User
+^
+2026-05-29 09:54:34.74
+5831e9bf
+User
+node:internal/modules/cjs/loader:1706
+2026-05-29 09:54:34.74
+5831e9bf
+System
+command finished with error [node dist/server.cjs]: exit status 1
+2026-05-29 09:54:42.71
+5831e9bf
+User
+at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:164:12)
+2026-05-29 09:54:42.71
+5831e9bf
+User
+at node:internal/main/run_main_module:28:49 {
+2026-05-29 09:54:42.71
+5831e9bf
+User
+at Module._load (node:internal/modules/cjs/loader:1091:12)
+2026-05-29 09:54:42.71
+5831e9bf
+User
+at createRequire (node:internal/modules/cjs/loader:1706:11)

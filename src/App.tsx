@@ -38,7 +38,11 @@ import {
   Moon,
   DollarSign,
   Zap,
-  Server
+  Server,
+  History,
+  GitBranch,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -151,6 +155,13 @@ export default function App() {
   // Cost Estimator
   const [costEstimate, setCostEstimate] = useState<any>(null);
   const [loadingCost, setLoadingCost] = useState<boolean>(false);
+
+  // Constitution Versioning
+  const [constitutionVersions, setConstitutionVersions] = useState<any[]>([]);
+  const [showVersionHistory, setShowVersionHistory] = useState<boolean>(false);
+  const [compareVersionA, setCompareVersionA] = useState<any>(null);
+  const [compareVersionB, setCompareVersionB] = useState<any>(null);
+  const [loadingVersions, setLoadingVersions] = useState<boolean>(false);
 
   // Red Team audit chat states
   const [chatMessage, setChatMessage] = useState<string>("");
@@ -678,6 +689,8 @@ export default function App() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ laws: constitution.laws, hash: constitution.hash, voiceSummaryAr: constitution.voiceSummaryAr, voiceSummaryEn: constitution.voiceSummaryEn })
             }).catch(() => {});
+            // Save as a versioned snapshot
+            saveConstitutionVersion({ dbId: project.id }, constitution, ratifierName).catch(() => {});
           }
           fetch(`/api/projects/${project.id}/blueprint`, {
             method: "POST",
@@ -700,6 +713,60 @@ export default function App() {
       setStreamingText("");
       setLoading(false);
     }
+  };
+
+  // ─── Constitution Versioning Functions ───────────────────────────────────────
+
+  const saveConstitutionVersion = async (proj: any, constitutionData: any, ratifier: string) => {
+    try {
+      await fetch("/api/constitution-versions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: proj?.dbId || null,
+          intentHash: constitutionData.hash,
+          laws: constitutionData.laws,
+          hash: constitutionData.hash,
+          voiceSummaryAr: constitutionData.voiceSummaryAr,
+          voiceSummaryEn: constitutionData.voiceSummaryEn,
+          changeSummaryAr: "إصدار جديد من الدستور الهندسي",
+          changeSummaryEn: "New constitutional engineering version",
+          ratifier: ratifier || null
+        })
+      });
+    } catch (_) {
+      // Non-fatal — versioning failure doesn't block ratification
+    }
+  };
+
+  const fetchConstitutionVersions = async () => {
+    if (!constitution?.hash) return;
+    setLoadingVersions(true);
+    setConstitutionVersions([]);
+    setCompareVersionA(null);
+    setCompareVersionB(null);
+    try {
+      const res = await fetch(`/api/constitution-versions?intentHash=${encodeURIComponent(constitution.hash)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setConstitutionVersions(data.versions || []);
+      }
+    } catch (_) {}
+    setLoadingVersions(false);
+  };
+
+  const computeLawDiff = (lawsA: any[], lawsB: any[]) => {
+    const maxLen = Math.max(lawsA?.length || 0, lawsB?.length || 0);
+    const diffs = [];
+    for (let i = 0; i < maxLen; i++) {
+      const la = lawsA?.[i];
+      const lb = lawsB?.[i];
+      const changed = la && lb && (la.descriptionAr !== lb.descriptionAr || la.titleAr !== lb.titleAr);
+      const added = !la && !!lb;
+      const removed = !!la && !lb;
+      diffs.push({ la, lb, changed, added, removed, idx: i });
+    }
+    return diffs;
   };
 
   const generateCode = async () => {
@@ -2097,9 +2164,19 @@ export default function App() {
                     {locale === "ar" ? "مسودة وثيقة الدستور البرمجي للحرص الفني" : "Tailored Project Coding Guidelines & Laws"}
                   </h3>
                 </div>
-                <div className="text-end">
-                  <span className="text-[10px] uppercase font-mono text-gray-500 leading-none">CONSTITUTION SIG</span>
-                  <span className="block text-xs font-bold text-emerald-400 mt-1 font-mono">{constitution.hash}</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => { setShowVersionHistory(true); fetchConstitutionVersions(); }}
+                    className="flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1.5 rounded-lg border border-emerald-950/50 bg-emerald-500/5 text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-700/50 transition-all"
+                    title={locale === "ar" ? "سجل إصدارات الدستور" : "Constitution Version History"}
+                  >
+                    <History className="h-3 w-3" />
+                    <span>{locale === "ar" ? "الإصدارات" : "History"}</span>
+                  </button>
+                  <div className="text-end">
+                    <span className="text-[10px] uppercase font-mono text-gray-500 leading-none">CONSTITUTION SIG</span>
+                    <span className="block text-xs font-bold text-emerald-400 mt-1 font-mono">{constitution.hash}</span>
+                  </div>
                 </div>
               </div>
 

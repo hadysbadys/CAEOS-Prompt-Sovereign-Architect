@@ -4,10 +4,8 @@ import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
 import rateLimit from "express-rate-limit";
 import pkg from "pg";
-import { createRequire } from "module";
 import { z } from "zod";
-const require = createRequire(import.meta.url);
-const archiver = require("archiver");
+import archiver from "archiver";
 const { Pool } = pkg;
 
 dotenv.config();
@@ -45,11 +43,11 @@ const QWEN_MODEL = "qwen-max";
 // ─── TTS ENGINE KEYS (Server-Side Only — never sent to client) ────────────────
 // Primary 1: Google Cloud TTS (Neural2 Arabic)
 const TTS_GOOGLE_KEY = process.env.GOOGLE_TTS_KEY || "";
-// Primary 2: ElevenLabs Premium TTS (Daniel voice — verified multilingual)
+// Primary 2: ElevenLabs Premium TTS — Adam voice (stable multilingual v2)
 const TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "";
-const TTS_ELEVENLABS_DEFAULT_VOICE = "onwK4e9ZLuTAKqWW03F9"; // Daniel
-// Fallback: DashScope CosyVoice (activates only when both primaries exhaust quota)
-const TTS_DASHSCOPE_BASE = "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+const TTS_ELEVENLABS_DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB"; // Adam — stable multilingual
+// Fallback: DashScope CosyVoice (international endpoint)
+const TTS_DASHSCOPE_BASE = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 
 // ─── POSTGRESQL CONNECTION POOL ───────────────────────────────────────────────
 const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
@@ -319,6 +317,10 @@ async function synthGoogle(cleanText: string, locale: string, voiceName?: string
 }
 
 async function synthElevenLabs(cleanText: string, voiceId?: string): Promise<string | null> {
+  if (!TTS_ELEVENLABS_KEY) {
+    console.warn("[TTS] ElevenLabs key not configured — cascading to DashScope");
+    return null;
+  }
   const vid = voiceId || TTS_ELEVENLABS_DEFAULT_VOICE;
   try {
     const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vid}`, {
@@ -332,30 +334,39 @@ async function synthElevenLabs(cleanText: string, voiceId?: string): Promise<str
     });
     if (!resp.ok) {
       const errBody = await resp.text();
-      if (isTTSQuotaError(resp.status, errBody)) {
-        console.warn(`[TTS] ElevenLabs quota/credit exhausted (${resp.status}) — cascading to DashScope`);
-        return null;
-      }
-      throw new Error(`ElevenLabs TTS: ${resp.status} — ${errBody}`);
+      console.warn(`[TTS] ElevenLabs failed (${resp.status}) — cascading to DashScope. Body: ${errBody.slice(0, 120)}`);
+      return null;
     }
     const buffer = await resp.arrayBuffer();
     return Buffer.from(buffer).toString("base64");
   } catch (err: any) {
-    if (err.message?.includes("ElevenLabs TTS:")) throw err;
     console.warn("[TTS] ElevenLabs network error — cascading:", err.message);
     return null;
   }
 }
 
 async function synthDashScope(cleanText: string, voice?: string): Promise<string> {
+  if (!DASHSCOPE_API_KEY) {
+    throw new Error("DashScope TTS: API key not configured");
+  }
+  // DashScope CosyVoice supports Arabic via eleven_multilingual_v2-compatible endpoint
+  // Use longxiaochun for Arabic/multilingual or alloy as OpenAI-compatible alias
+  const selectedVoice = voice || "longxiaochun";
   const resp = await fetch(`${TTS_DASHSCOPE_BASE}/audio/speech`, {
     method: "POST",
-    headers: { "Authorization": `Bearer ${DASHSCOPE_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "cosyvoice-v1", input: cleanText, voice: voice || "alloy" })
+    headers: {
+      "Authorization": `Bearer ${DASHSCOPE_API_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: "cosyvoice-v1",
+      input: cleanText,
+      voice: selectedVoice
+    })
   });
   if (!resp.ok) {
     const errBody = await resp.text();
-    throw new Error(`DashScope TTS: ${resp.status} — ${errBody}`);
+    throw new Error(`DashScope TTS: ${resp.status} — ${errBody.slice(0, 200)}`);
   }
   const buffer = await resp.arrayBuffer();
   return Buffer.from(buffer).toString("base64");
@@ -2091,6 +2102,88 @@ app.post("/api/projects/:id/constitution", async (req, res) => {
   }
 });
 
+// ─── CONSTITUTION VERSIONING ENDPOINTS ───────────────────────────────────────
+
+// POST /api/constitution-versions — save a new constitution version
+app.post("/api/constitution-versions", async (req, res) => {
+  try {
+    const { projectId, intentHash, laws, hash, voiceSummaryAr, voiceSummaryEn, changeSummaryAr, changeSummaryEn, ratifier } = req.body;
+    if (!laws || !hash) return res.status(400).json({ error: "laws and hash required" });
+
+    // Get next version number for this project/intent
+    const countResult = await db.query(
+      `SELECT COALESCE(MAX(version_number), 0) + 1 AS next_version FROM constitution_versions WHERE project_id = $1 OR project_intent_hash = $2`,
+      [projectId || null, intentHash || hash]
+    );
+    const versionNumber = countResult.rows[0]?.next_version || 1;
+
+    const result = await db.query(
+      `INSERT INTO constitution_versions
+        (project_id, project_intent_hash, version_number, hash, laws, voice_summary_ar, voice_summary_en, change_summary_ar, change_summary_en, ratifier)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING id, version_number, hash, created_at`,
+      [
+        projectId || null,
+        intentHash || hash,
+        versionNumber,
+        hash,
+        JSON.stringify(laws),
+        voiceSummaryAr || null,
+        voiceSummaryEn || null,
+        changeSummaryAr || null,
+        changeSummaryEn || null,
+        ratifier || null
+      ]
+    );
+    res.json({ saved: true, version: result.rows[0] });
+  } catch (err: any) {
+    console.error("[DB] /api/constitution-versions POST error:", err.message);
+    res.status(500).json({ error: "Database write error" });
+  }
+});
+
+// GET /api/constitution-versions?projectId=X&intentHash=Y — list all versions
+app.get("/api/constitution-versions", async (req, res) => {
+  try {
+    const { projectId, intentHash } = req.query as { projectId?: string; intentHash?: string };
+    if (!projectId && !intentHash) return res.status(400).json({ error: "projectId or intentHash required" });
+
+    let query: string;
+    let params: any[];
+
+    if (projectId) {
+      query = `SELECT id, version_number, hash, change_summary_ar, change_summary_en, ratifier, created_at, laws
+               FROM constitution_versions WHERE project_id = $1 ORDER BY version_number DESC`;
+      params = [projectId];
+    } else {
+      query = `SELECT id, version_number, hash, change_summary_ar, change_summary_en, ratifier, created_at, laws
+               FROM constitution_versions WHERE project_intent_hash = $1 ORDER BY version_number DESC`;
+      params = [intentHash];
+    }
+
+    const result = await db.query(query, params);
+    res.json({ versions: result.rows });
+  } catch (err: any) {
+    console.error("[DB] /api/constitution-versions GET error:", err.message);
+    res.status(500).json({ error: "Database read error" });
+  }
+});
+
+// GET /api/constitution-versions/:id — get specific version with full laws
+app.get("/api/constitution-versions/:id", async (req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT * FROM constitution_versions WHERE id = $1`,
+      [req.params.id]
+    );
+    if (result.rowCount === 0) return res.status(404).json({ error: "Version not found" });
+    res.json({ version: result.rows[0] });
+  } catch (err: any) {
+    console.error("[DB] /api/constitution-versions/:id GET error:", err.message);
+    res.status(500).json({ error: "Database read error" });
+  }
+});
+
 // POST /api/projects/:id/blueprint — save blueprint for a project
 app.post("/api/projects/:id/blueprint", async (req, res) => {
   try {
@@ -2910,6 +3003,24 @@ async function initializeDatabase() {
       );
 
       CREATE INDEX IF NOT EXISTS idx_audit_score ON sovereign_audit_history_v1(audit_score);
+
+      CREATE TABLE IF NOT EXISTS constitution_versions (
+        id SERIAL PRIMARY KEY,
+        project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+        project_intent_hash TEXT,
+        version_number INTEGER NOT NULL DEFAULT 1,
+        hash TEXT,
+        laws JSONB,
+        voice_summary_ar TEXT,
+        voice_summary_en TEXT,
+        change_summary_ar TEXT,
+        change_summary_en TEXT,
+        ratifier TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_cv_project_id ON constitution_versions(project_id);
+      CREATE INDEX IF NOT EXISTS idx_cv_intent_hash ON constitution_versions(project_intent_hash);
     `);
     console.log("[DB] Schema initialized — all tables ready.");
   } catch (err: any) {
