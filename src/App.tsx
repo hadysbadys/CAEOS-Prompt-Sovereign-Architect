@@ -63,6 +63,9 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { OnboardingGuide } from "./components/OnboardingGuide";
 import { VideoModal } from "./components/VideoModal";
 import { TutorialModal } from "./components/TutorialModal";
+import { HealthScoreWidget } from "./components/HealthScoreWidget";
+import { AIAdvisor } from "./components/AIAdvisor";
+import { DriftDetector } from "./components/DriftDetector";
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -180,6 +183,9 @@ export default function App() {
   // Video & Tutorial modals
   const [showVideoModal, setShowVideoModal] = useState<boolean>(false);
   const [showTutorialModal, setShowTutorialModal] = useState<boolean>(false);
+
+  // Phase 9: Starter export
+  const [exportingStarter, setExportingStarter] = useState<boolean>(false);
 
   // Constitution Versioning
   const [constitutionVersions, setConstitutionVersions] = useState<any[]>([]);
@@ -2158,6 +2164,20 @@ export default function App() {
               </ErrorBoundary>
             </div>
 
+            {/* ── Phase 9C: AI Architecture Advisor (floating) ── */}
+            {constitution && blueprint && (
+              <div className="lg:col-span-12 flex justify-end pb-2">
+                <ErrorBoundary locale={locale} componentName="AIAdvisor">
+                  <AIAdvisor
+                    constitution={constitution}
+                    blueprint={blueprint}
+                    locale={locale}
+                    projectName={projectName}
+                  />
+                </ErrorBoundary>
+              </div>
+            )}
+
             {/* Left Blueprint Area */}
             <div className="lg:col-span-8 space-y-6">
               {/* Conformance Metrics Dash */}
@@ -2288,6 +2308,23 @@ export default function App() {
                 </div>
               </div>
 
+              {/* ── Phase 9B: Architecture Health Score Widget ── */}
+              <ErrorBoundary locale={locale} componentName="HealthScoreWidget">
+                <HealthScoreWidget
+                  constitution={constitution}
+                  blueprint={blueprint}
+                  forecast={forecast}
+                  locale={locale}
+                />
+              </ErrorBoundary>
+
+              {/* ── Phase 9F: Constitutional Drift Detector ── */}
+              {constitution?.laws?.length > 0 && (
+                <ErrorBoundary locale={locale} componentName="DriftDetector">
+                  <DriftDetector constitution={constitution} locale={locale} />
+                </ErrorBoundary>
+              )}
+
               {/* Dynamic Sovereign Conformance Auditor Dashboard */}
               <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6">
                 <ErrorBoundary locale={locale} componentName="SovereignAuditor">
@@ -2335,6 +2372,38 @@ export default function App() {
                     >
                       <Share2 className="h-3.5 w-3.5" />
                       <span>GitHub</span>
+                    </button>
+
+                    {/* Starter Export Button — Phase 9F */}
+                    <button
+                      onClick={async () => {
+                        if (!blueprint || !constitution) return;
+                        setExportingStarter(true);
+                        try {
+                          const res = await fetch("/api/export/starter", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ projectName, constitution, blueprint, decisions })
+                          });
+                          if (!res.ok) throw new Error("Starter export failed");
+                          const blob = await res.blob();
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `${(projectName || "caeos-project").replace(/\s+/g, "-").toLowerCase()}-starter.zip`;
+                          document.body.appendChild(a); a.click();
+                          document.body.removeChild(a);
+                          URL.revokeObjectURL(url);
+                          addToast('success', locale === "ar" ? "تم تحميل Starter قابل للتشغيل ✓" : "Runnable starter downloaded ✓");
+                        } catch (e) {
+                          addToast('error', locale === "ar" ? "فشل تصدير Starter" : "Starter export failed");
+                        } finally { setExportingStarter(false); }
+                      }}
+                      disabled={exportingStarter || !blueprint || !constitution}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 hover:border-blue-400/50 text-blue-400 hover:text-blue-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {exportingStarter ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Server className="h-3.5 w-3.5" />}
+                      <span>{locale === "ar" ? "🚀 Starter" : "🚀 Starter"}</span>
                     </button>
 
                     {/* Code Generator Button */}
