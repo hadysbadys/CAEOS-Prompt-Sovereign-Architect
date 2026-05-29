@@ -35,6 +35,7 @@ interface AuditFinding {
     evidence: string;
     description: string;
     lineMatch?: string;
+    passed?: boolean;
   }[];
 }
 

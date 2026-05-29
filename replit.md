@@ -1,8 +1,8 @@
 # CAEOS — Constitutional AI Engineering Governance Operating System
 ## v1.2 — Replit Project Memory & State Documentation
 
-**آخر تحديث:** 29 مايو 2026 — Phase 5 مكتمل بالكامل  
-**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع Phase 0-5 مُنجزة ✅
+**آخر تحديث:** 29 مايو 2026 — Phase 6A مكتمل  
+**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع Phase 0-6A مُنجزة ✅
 
 ---
 
@@ -245,13 +245,21 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 - [x] **DashScope TTS Native API** — URL صحيح + native CosyVoice endpoint بدل OpenAI-compatible path الخاطئ
 - [x] **Zod defaultMetric Fix** — إصلاح TypeScript type error في ForecastSchema
 - [x] **Constitution Versioning** — جدول DB + 3 endpoints + History Modal + Diff View ملوَّن + Auto-save + Restore
-- [x] **DEVELOPMENT_STATUS_2026.md** — تقرير تطوير شامل + مقترحات ثورية Phase 6-8
 
-### المتبقي (Phase 6+ — مخطط مستقبلي):
-- [ ] Authentication System (JWT + sessions)
-- [ ] Redis Caching للـ AI responses المتكررة
-- [ ] Multi-Model Constitutional Debate (Qwen vs GPT vs Claude)
-- [ ] Team Collaboration (WebSocket real-time)
-- [ ] VS Code Extension
-- [ ] Constitution Marketplace
-- [ ] GitHub App Integration (PR compliance checks)
+### المرحلة السادسة A — مُنجزة ✅ (29 مايو 2026)
+- [x] **خط Tajawal Arabic** — يُطبَّق على كل المشروع في `index.css` (300/400/500/700/800/900)
+- [x] **هيدر محترف جديد** — h=14 سطر واحد محكم: Shield+CAEOS+v1.0 ← Status Center → Controls
+- [x] **إلغاء Browser TTS نهائياً** — حذف `handlePlayBrowser` كاملاً + `utteranceRef` + `isSupported`
+- [x] **TTS Error Banner** — عرض خطأ قابل للإغلاق بدل Fallback صامت للمتصفح
+- [x] **إزالة Browser من إعدادات TTS** — Grid 4 خيارات: auto/google/elevenlabs/dashscope فقط
+- [x] **زر فيديو توضيحي** — في قسم الهيرو مع Play icon + ExternalLink
+- [x] **CAEOS_STATUS_REPORT_2026.md** — تقرير شامل: تقييم 69/100 + نقاط الضعف + 8 مقترحات ثورية
+- [x] **CAEOS_PLAN_PHASE7.md** — خطة تنفيذية: 6 مراحل (7A-7F) مع تفاصيل تقنية + جدول زمني
+
+### المتبقي (Phase 7 — جاهز للتنفيذ):
+**7A (الأساس):** تقسيم App.tsx → feature modules، React.memo، Vitest tests  
+**7B (ثوري):** Full Code Generation Engine (Blueprint → كود TypeScript قابل للتشغيل)  
+**7C (صوت):** Streaming TTS (< 500ms latency) + TTS Cache Layer  
+**7D (مجتمع):** Constitution Marketplace (مشاركة الدساتير بين المطورين)  
+**7E (تكامل):** GitHub App Integration (PR compliance checks تلقائية)  
+**7F (مستخدمين):** Authentication + Multi-User Projects (Replit Auth)

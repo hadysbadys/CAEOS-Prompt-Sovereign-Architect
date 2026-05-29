@@ -276,12 +276,11 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
-  const [rate, setRate] = useState(1.0); // User speed multiplier
+  const [rate, setRate] = useState(1.0);
   const [progress, setProgress] = useState(0); 
   const [transcriptOpen, setTranscriptOpen] = useState(true);
   const [storytellerOpen, setStorytellerOpen] = useState(false);
   const [currentWordIdx, setCurrentWordIdx] = useState<number>(-1);
-  const [isSupported, setIsSupported] = useState(true);
   
   // Custom Storyteller choice
   const [selectedStorytellerId, setSelectedStorytellerId] = useState<string>(() => {
@@ -294,7 +293,7 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
     return saved !== "false"; // Default to true if not found
   });
 
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const [ttsError, setTtsError] = useState<string | null>(null);
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -304,9 +303,6 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
   const currentStoryteller = STORYTELLERS.find(s => s.id === selectedStorytellerId) || STORYTELLERS[0];
 
   useEffect(() => {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
-      setIsSupported(false);
-    }
     return () => {
       stopPlayback();
     };
@@ -326,9 +322,6 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
   }, [textAr, textEn, locale]);
 
   const stopPlayback = () => {
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
     if (activeAudioRef.current) {
       activeAudioRef.current.pause();
       activeAudioRef.current = null;
@@ -340,78 +333,6 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
     setIsPlaying(false);
     setProgress(0);
     setCurrentWordIdx(-1);
-  };
-
-  const handlePlayBrowser = (speechText: string) => {
-    if (typeof window === "undefined" || !window.speechSynthesis || !speechText) return;
-
-    window.speechSynthesis.cancel();
-    const voiceCleanText = speechText.replace(/\[[^\]]+\]/g, "");
-
-    const utterance = new SpeechSynthesisUtterance(voiceCleanText);
-    utterance.lang = locale === "ar" ? "ar-EG" : "en-US";
-    
-    utterance.pitch = currentStoryteller.pitch;
-    utterance.rate = rate * currentStoryteller.rate;
-
-    // WEAK-004 fix: Scored voice ranking — robust across all OS/browser combinations
-    const voices = window.speechSynthesis.getVoices();
-    const selectBestVoice = (langPrefix: string, wantFemale: boolean): SpeechSynthesisVoice | null => {
-      const pool = voices.filter(v => v.lang.startsWith(langPrefix));
-      if (pool.length === 0) return null;
-
-      const femaleKeywords = ["hoda", "laila", "female", "samantha", "siri", "zira", "susan", "fiona", "karen", "victoria", "moira", "veena", "rishi", "tessa", "nicki", "ava", "allison"];
-      const maleKeywords = ["maged", "naeem", "tarik", "male", "david", "mark", "alex", "daniel", "jorge", "thomas", "fred", "ralph", "lee", "bruce"];
-
-      const score = (v: SpeechSynthesisVoice): number => {
-        const n = v.name.toLowerCase();
-        let s = 0;
-        if (wantFemale) {
-          femaleKeywords.forEach(k => { if (n.includes(k)) s += 10; });
-          maleKeywords.forEach(k => { if (n.includes(k)) s -= 5; });
-        } else {
-          maleKeywords.forEach(k => { if (n.includes(k)) s += 10; });
-          femaleKeywords.forEach(k => { if (n.includes(k)) s -= 5; });
-        }
-        if (v.lang === (langPrefix === "ar" ? "ar-EG" : "en-US")) s += 3;
-        if (v.localService) s += 2;
-        return s;
-      };
-
-      const sorted = [...pool].sort((a, b) => score(b) - score(a));
-      return sorted[0] || null;
-    };
-
-    const wantFemale = currentStoryteller.gender === "female";
-    const bestVoice = selectBestVoice(locale === "ar" ? "ar" : "en", wantFemale);
-    if (bestVoice) utterance.voice = bestVoice;
-
-    utterance.onend = () => {
-      stopPlayback();
-    };
-    utterance.onerror = () => {
-      stopPlayback();
-    };
-
-    utteranceRef.current = utterance;
-    window.speechSynthesis.speak(utterance);
-    setIsPlaying(true);
-
-    let curIndex = 0;
-    const baseWpm = 135; 
-    const speedFactor = rate * currentStoryteller.rate;
-    const intervalMs = (60 * 1000) / (baseWpm * speedFactor); 
-
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      if (curIndex < words.length) {
-        setCurrentWordIdx(curIndex);
-        setProgress(Math.round(((curIndex + 1) / words.length) * 100));
-        curIndex++;
-      } else {
-        stopPlayback();
-      }
-    }, intervalMs);
   };
 
   const playPremiumTTS = async (speechText: string) => {
@@ -489,20 +410,17 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
 
       audio.play();
     } catch (e: any) {
-      console.warn("Premium cloud engine failed, gracefully falling back to offline core speech:", e);
-      handlePlayBrowser(speechText);
+      console.warn("Cloud TTS failed:", e);
+      setTtsError(locale === "ar" ? "فشل محرك الصوت السحابي — تحقق من المفاتيح أو اختر محركاً آخر" : "Cloud TTS failed — check API keys or select another engine");
+      setIsPlaying(false);
     } finally {
       setIsLoadingAudio(false);
     }
   };
 
   const handlePlay = (speechText: string) => {
-    const isPremium = settings?.ttsProvider && settings.ttsProvider !== "browser";
-    if (isPremium) {
-      playPremiumTTS(speechText);
-    } else {
-      handlePlayBrowser(speechText);
-    }
+    setTtsError(null);
+    playPremiumTTS(speechText);
   };
 
   const handlePlayPause = () => {
@@ -537,10 +455,9 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
   ];
 
   const providerLabelMap: Record<string, string> = {
-    browser: locale === "ar" ? "نظام المتصفح المدمج (مجاني ومحلي)" : "Local Browser Synth (Free)",
-    auto: locale === "ar" ? "ذكي تلقائي: Google → ElevenLabs → DashScope" : "Smart Auto: Google → ElevenLabs → DashScope",
+    auto: locale === "ar" ? "تلقائي ذكي: Google → ElevenLabs → DashScope" : "Smart Cascade: Google → ElevenLabs → DashScope",
     google: "Google Cloud TTS (Neural2 Arabic)",
-    elevenlabs: "ElevenLabs AI Premium (Daniel)",
+    elevenlabs: "ElevenLabs AI (Adam Voice)",
     dashscope: "Aliyun DashScope (CosyVoice)"
   };
 
@@ -728,6 +645,15 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* TTS Error Banner */}
+      {ttsError && (
+        <div className="mt-3 flex items-start gap-2 bg-red-950/40 border border-red-500/25 rounded-lg px-3 py-2 text-[10px] font-mono text-red-300">
+          <span className="shrink-0 mt-0.5">⚠</span>
+          <span className="leading-relaxed flex-1">{ttsError}</span>
+          <button onClick={() => setTtsError(null)} className="text-red-400/60 hover:text-red-300 transition-colors shrink-0 cursor-pointer">✕</button>
         </div>
       )}
 

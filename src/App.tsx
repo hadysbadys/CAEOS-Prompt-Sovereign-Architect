@@ -962,76 +962,81 @@ export default function App() {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.05),transparent_40%)] pointer-events-none" />
       <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.005)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.005)_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
 
-      {/* HEADER */}
-      <header className="border-b border-emerald-950/40 bg-[#080d19]/80 backdrop-blur-md sticky top-0 z-50 px-4 py-3" id="app_header">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]">
-              <Shield className="h-5 w-5 animate-pulse" />
+      {/* ─── HEADER ─── */}
+      <header className="border-b border-emerald-950/30 bg-[#06090f]/95 backdrop-blur-xl sticky top-0 z-50" id="app_header">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+
+          {/* LEFT — Brand Identity */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-emerald-500/20 to-teal-600/10 border border-emerald-500/25 flex items-center justify-center shadow-[0_0_16px_rgba(16,185,129,0.12)] shrink-0">
+              <Shield className="h-4 w-4 text-emerald-400" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-mono border border-emerald-500/20 uppercase tracking-widest">CAEOS v1.0</span>
-                <span className="text-[10px] text-gray-500 font-mono">2026 EDITION</span>
+            <div className="leading-none">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[13px] font-bold text-white tracking-tight font-mono">CAEOS</span>
+                <span className="text-[9px] bg-emerald-500/12 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 font-mono font-bold tracking-widest uppercase">v1.0</span>
+                <span className="hidden lg:inline text-[9px] text-gray-600 font-mono uppercase tracking-widest">2026</span>
               </div>
-              <h1 className="text-lg font-bold text-white tracking-tight leading-none mt-1">
-                SOVEREIGN ARCHITECT
-                <span className="text-xs text-gray-400 font-normal block sm:inline sm:ml-2 font-mono text-emerald-400/80">المعماري السيادي لحوكمة الأنظمة</span>
-              </h1>
+              <p className="text-[10px] text-emerald-400/50 mt-0.5 hidden sm:block" style={{fontFamily:"Tajawal,sans-serif", fontWeight:500}}>
+                {locale === "ar" ? "المعماري السيادي لحوكمة الأنظمة" : "Sovereign Engineering Constitution Engine"}
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-col md:flex-row items-center gap-3 w-full sm:w-auto ml-auto">
-            {/* Ambient Relax Focus Sound Device */}
+          {/* CENTER — AI Engine Status (hidden on small screens) */}
+          <div className="hidden md:flex items-center gap-2 flex-1 justify-center max-w-xs">
+            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-mono transition-all ${
+              aiMode.isBackupActive
+                ? "bg-amber-950/30 border-amber-500/30 text-amber-300"
+                : aiMode.connected
+                  ? "bg-emerald-950/30 border-emerald-500/20 text-emerald-300"
+                  : "bg-[#0b1525] border-emerald-950/50 text-gray-400"
+            }`}>
+              <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                aiMode.isBackupActive ? "bg-amber-400 animate-pulse" :
+                aiMode.connected ? "bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.5)]" : "bg-amber-400 animate-pulse"
+              }`} />
+              <span className="font-bold uppercase tracking-wide text-[10px]">
+                {aiMode.isBackupActive ? "RESILIENCE MODE" : aiMode.connected ? "QWEN-MAX ACTIVE" : "SIMULATOR"}
+              </span>
+            </div>
+          </div>
+
+          {/* RIGHT — Controls */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Music Engine */}
             <ZenAudioEngine locale={locale} />
 
-            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-end w-full sm:w-auto">
-              {/* Status indicator */}
-              <div className="flex items-center gap-2 bg-[#0c1426] border border-emerald-950/60 px-3 py-1.5 rounded-md text-xs font-mono">
-                {aiMode.isBackupActive ? (
-                  <>
-                    <span className="h-2 w-2 rounded-full bg-amber-500 animate-[pulse_1.5s_infinite] shadow-[0_0_8px_rgba(245,158,11,0.6)] animate-pulse"></span>
-                    <span className="text-amber-400 font-bold uppercase">Resilience Active</span>
-                  </>
-                ) : (
-                  <>
-                    <span className={`h-2.5 w-2.5 rounded-full ${aiMode.connected ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-amber-500 animate-pulse'} `}></span>
-                    <span className="text-gray-400 text-[10px] sm:text-xs">{aiMode.connected ? 'QWEN-MAX ACTIVE' : 'SIMULATOR PASS'}</span>
-                  </>
-                )}
-              </div>
+            {/* Dark / Light Toggle */}
+            <button
+              id="btn_dark_mode_toggle"
+              onClick={() => setDarkMode(d => !d)}
+              title={darkMode ? (locale === "ar" ? "الوضع الفاتح" : "Light Mode") : (locale === "ar" ? "الوضع الداكن" : "Dark Mode")}
+              className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-emerald-950/40 border border-emerald-900/30 text-emerald-400 flex items-center justify-center transition-all active:scale-95"
+            >
+              {darkMode ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+            </button>
 
-              {/* Dark/Light Mode Toggle */}
-              <button
-                id="btn_dark_mode_toggle"
-                onClick={() => setDarkMode(d => !d)}
-                title={darkMode ? (locale === "ar" ? "تفعيل الوضع الفاتح" : "Switch to Light Mode") : (locale === "ar" ? "تفعيل الوضع الداكن" : "Switch to Dark Mode")}
-                className="bg-[#0b1222] hover:bg-emerald-950/30 border border-emerald-900/40 text-xs text-emerald-400 font-mono px-2.5 py-1.5 rounded-md transition-all active:scale-95 flex items-center gap-1.5"
-              >
-                {darkMode ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">{darkMode ? (locale === "ar" ? "ليلي" : "Dark") : (locale === "ar" ? "نهاري" : "Light")}</span>
-              </button>
+            {/* Language Toggle */}
+            <button
+              id="lang_toggle"
+              onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
+              className="h-8 px-2.5 rounded-lg bg-[#0b1222]/80 hover:bg-emerald-950/40 border border-emerald-900/30 text-emerald-400 text-[10px] font-bold font-mono transition-all active:scale-95 whitespace-nowrap uppercase tracking-wide"
+            >
+              {locale === "ar" ? "EN" : "ع"}
+            </button>
 
-              {/* Language toggle button */}
-              <button
-                id="lang_toggle"
-                onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
-                className="bg-[#0b1222] hover:bg-emerald-950/30 border border-emerald-900/40 text-xs text-emerald-400 font-mono px-3 py-1.5 rounded-md transition-all active:scale-95 whitespace-nowrap"
-              >
-                {locale === "ar" ? "English Context" : "الواجهة العربية"}
-              </button>
-
-              {/* Settings icon button */}
-              <button
-                id="btn_settings_open"
-                onClick={() => setShowSettings(true)}
-                title={locale === "ar" ? "الإعدادات الشاملة" : "System Settings"}
-                className="bg-[#0b1222] hover:bg-emerald-950/30 border border-emerald-900/40 text-xs text-emerald-400 font-mono px-2.5 py-1.5 rounded-md transition-all active:scale-95 flex items-center gap-1.5"
-              >
-                <Settings className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            {/* Settings */}
+            <button
+              id="btn_settings_open"
+              onClick={() => setShowSettings(true)}
+              title={locale === "ar" ? "الإعدادات" : "Settings"}
+              className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-emerald-950/40 border border-emerald-900/30 text-emerald-400 flex items-center justify-center transition-all active:scale-95"
+            >
+              <Settings className="h-3.5 w-3.5" />
+            </button>
           </div>
+
         </div>
       </header>
 
@@ -1371,6 +1376,24 @@ export default function App() {
                   "نظام متكامل يفرض الدساتير الهندسية الصارمة على الـAgents والمطورين قبل كتابة أي سطر كود. يحول رغبتك الخام إلى قرارات مقارنة مدروسة، ملفات حقيقية، توقع دقيق للمخاطر وتدقيق دستوري للمقترحات اللاحقة." : 
                   "Transform raw product descriptions into bulletproof comparative tech choices, strict engineering laws, and immutable architectures. Standardize multi-agent deployments securely."}
               </p>
+
+              {/* Video Demo Button */}
+              <div className="flex items-center justify-center gap-3 pt-2">
+                <a
+                  href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 hover:border-emerald-500/30 text-sm text-gray-300 hover:text-white transition-all group"
+                >
+                  <span className="h-7 w-7 rounded-full bg-emerald-500 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(16,185,129,0.4)] group-hover:scale-110 transition-transform">
+                    <Play className="h-3 w-3 text-black fill-black translate-x-0.5" />
+                  </span>
+                  <span className="font-medium">
+                    {locale === "ar" ? "شاهد الفيديو التوضيحي" : "Watch Demo Video"}
+                  </span>
+                  <ExternalLink className="h-3.5 w-3.5 text-gray-500 group-hover:text-emerald-400 transition-colors" />
+                </a>
+              </div>
             </div>
 
             {/* Main input card and presets panel */}
@@ -2758,10 +2781,10 @@ export default function App() {
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[
-                        { id: "browser", labelAr: "المتصفح المجاني", labelEn: "Browser (Free)" },
+                        { id: "auto", labelAr: "تلقائي ذكي (مُوصى)", labelEn: "Smart Auto (Rec.)" },
                         { id: "google", labelAr: "Google Neural2", labelEn: "Google Neural2" },
                         { id: "elevenlabs", labelAr: "ElevenLabs AI", labelEn: "ElevenLabs AI" },
-                        { id: "dashscope", labelAr: "DashScope CosyVoice", labelEn: "DashScope" }
+                        { id: "dashscope", labelAr: "DashScope Cosy", labelEn: "DashScope Cosy" }
                       ].map(prov => (
                         <button key={prov.id} type="button" onClick={() => updateSettings({ ...settings, ttsProvider: prov.id })}
                           className={`p-2.5 rounded-lg border text-center transition-all cursor-pointer text-xs font-bold font-mono ${settings.ttsProvider === prov.id ? 'bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-500 text-emerald-400' : 'bg-[#050810] border-emerald-950/60 text-gray-400 hover:text-gray-200'}`}>
@@ -2769,6 +2792,9 @@ export default function App() {
                         </button>
                       ))}
                     </div>
+                    <p className="text-[9px] text-gray-600 font-mono mt-1">
+                      {locale === "ar" ? "* صوت المتصفح أُلغي — يُستخدم فقط محركات السحابة الثلاثة (Google → ElevenLabs → DashScope)" : "* Browser TTS removed — cloud engines only: Google → ElevenLabs → DashScope"}
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -1,17 +1,30 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700;800&family=Cairo:wght@400;600;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=JetBrains+Mono:wght@400;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-display: "JetBrains Mono", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-arabic: "Cairo", ui-sans-serif, system-ui, sans-serif;
-  
+  --font-display: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-body: "Tajawal", ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: "Tajawal", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
   --color-brand-emerald: #10b981;
   --color-brand-cyan: #06b6d4;
   --color-brand-purple: #7c3aed;
   --color-brand-gold: #f59e0b;
-  --color-brand-bg: #0a0510;
-  --color-brand-bg-alt: #050208;
+  --color-brand-bg: #070b13;
+  --color-brand-bg-alt: #04060b;
+}
+
+/* ── Global Font: Tajawal for all text ── */
+*, *::before, *::after {
+  font-family: "Tajawal", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Monospace elements keep JetBrains Mono */
+code, pre, kbd, samp,
+.font-mono,
+[class*="font-mono"] {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace !important;
 }
 
 html {
@@ -25,33 +38,48 @@ body {
   padding: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  font-family: "Tajawal", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: #070b13;
+  background: #04060b;
 }
 ::-webkit-scrollbar-thumb {
-  background: #10b98133;
+  background: #10b98122;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #10b98166;
+  background: #10b98155;
 }
 
 .text-gradient {
-  background: linear-gradient(to right, var(--color-brand-emerald), var(--color-brand-cyan));
+  background: linear-gradient(135deg, var(--color-brand-emerald), var(--color-brand-cyan));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
 .text-gradient-purple {
-  background: linear-gradient(to right, var(--color-brand-purple), var(--color-brand-cyan));
+  background: linear-gradient(135deg, var(--color-brand-purple), var(--color-brand-cyan));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
+
+/* ── Smooth animations ── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(16px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.animate-fade-up    { animation: fadeInUp 0.35s ease-out both; }
+.animate-slide-right { animation: slideInRight 0.3s ease-out both; }
