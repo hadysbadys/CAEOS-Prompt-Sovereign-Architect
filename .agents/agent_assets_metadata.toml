@@ -113,3 +113,9 @@ id = "dxw6c49BvAvFCFJ1Bo-W3"
 uri = "file://electron-app/release/CAEOS-v1.8-win.zip"
 type = "unspecified"
 title = "💻 CAEOS Desktop v1.8 — Windows Portable ZIP (157MB)"
+
+[[outputs]]
+id = "O0nv7Bb_-STg_vgJ4cQQS"
+uri = "file://electron-app/release/CAEOS-v1.9-win.zip"
+type = "unspecified"
+title = "💻 CAEOS Desktop v1.9 — Windows (الإصلاح الكامل)"

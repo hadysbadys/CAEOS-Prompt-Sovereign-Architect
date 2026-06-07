@@ -3390,6 +3390,179 @@ Rules:
 });
 
 // ----------------------------------------------------
+// CONSTITUTIONAL DNA EXTRACTOR — استخرج دستور من GitHub/كود
+// ----------------------------------------------------
+app.post("/api/ai/extract-dna", aiLimiter, async (req, res) => {
+  try {
+    const { githubUrl, code, locale = "ar" } = req.body;
+    if (!githubUrl && !code) return res.status(400).json({ error: "githubUrl or code required" });
+
+    const ck = cacheKey("extract-dna", { githubUrl: githubUrl || "", codeSlice: (code || "").slice(0, 200), locale });
+    const cached = cacheGet(ck);
+    if (cached) return res.json(cached);
+
+    let contextBlock = "";
+    if (githubUrl) {
+      const repoPath = githubUrl.replace("https://github.com/", "").replace(/\/$/, "");
+      try {
+        const readmeResp = await fetch(`https://raw.githubusercontent.com/${repoPath}/main/README.md`, { signal: AbortSignal.timeout(5000) });
+        const pkgResp = await fetch(`https://raw.githubusercontent.com/${repoPath}/main/package.json`, { signal: AbortSignal.timeout(5000) });
+        const readme = readmeResp.ok ? (await readmeResp.text()).slice(0, 2000) : "";
+        const pkg = pkgResp.ok ? (await pkgResp.text()).slice(0, 1000) : "";
+        contextBlock = `GitHub Repo: ${githubUrl}\n\nREADME:\n${readme}\n\npackage.json:\n${pkg}`;
+      } catch {
+        contextBlock = `GitHub Repo: ${githubUrl}\n(Could not fetch files — infer from URL only)`;
+      }
+    } else {
+      contextBlock = `Raw Code:\n${(code || "").slice(0, 3000)}`;
+    }
+
+    const prompt = `You are a senior software architect analyzing source code or project documentation to reverse-engineer its implicit engineering constitution.
+
+SOURCE MATERIAL:
+${contextBlock}
+
+Analyze this and extract a comprehensive engineering constitution. Return ONLY this JSON:
+{
+  "detectedIntent": "One-sentence description of the project's engineering purpose (English)",
+  "detectedIntentAr": "One-sentence description in Arabic",
+  "confidence": 85,
+  "detectedStack": ["TypeScript", "React", "PostgreSQL"],
+  "detectedDomain": "SaaS",
+  "detectedDomainAr": "برمجيات كخدمة",
+  "constitution": {
+    "hash": "DNA-EXTRACTED-${Date.now().toString(36).toUpperCase()}",
+    "voiceSummaryAr": "ملخص صوتي للدستور",
+    "voiceSummaryEn": "Voice summary of the constitution",
+    "laws": [
+      {
+        "titleAr": "عنوان القانون",
+        "titleEn": "Law Title",
+        "bodyAr": "نص القانون بالعربية",
+        "bodyEn": "Law body in English",
+        "category": "Architecture",
+        "severity": "HIGH"
+      }
+    ]
+  }
+}
+
+Generate exactly 4 constitutional laws that reflect the ACTUAL architectural patterns, security requirements, and data handling rules implied by the source code or documentation. Be specific and technical.`;
+
+    if (!isAIAvailable()) {
+      const fallback = {
+        detectedIntent: "Software project with standard engineering patterns",
+        detectedIntentAr: "مشروع برمجي بأنماط هندسية قياسية",
+        confidence: 45,
+        detectedStack: ["Node.js", "React"],
+        detectedDomain: "other",
+        detectedDomainAr: "أخرى",
+        constitution: {
+          hash: `DNA-SIM-${Date.now().toString(36).toUpperCase()}`,
+          voiceSummaryAr: "دستور مُستخرَج في وضع المحاكاة — وصِّل الذكاء الاصطناعي لنتائج دقيقة",
+          voiceSummaryEn: "Simulated constitution — connect AI for accurate extraction",
+          laws: [
+            { titleAr: "عزل طبقة البيانات", titleEn: "Data Layer Isolation", bodyAr: "لا يجوز استدعاء قاعدة البيانات مباشرةً من واجهة المستخدم", bodyEn: "Database must never be called directly from UI layer", category: "Architecture", severity: "CRITICAL" },
+            { titleAr: "إدارة الأسرار", titleEn: "Secret Management", bodyAr: "جميع المفاتيح السرية تُحمَّل من environment variables فقط", bodyEn: "All secrets must be loaded from environment variables only", category: "Security", severity: "HIGH" },
+            { titleAr: "معالجة الأخطاء", titleEn: "Error Handling", bodyAr: "كل endpoint يجب أن يُعيد رسالة خطأ موحَّدة", bodyEn: "Every endpoint must return a unified error format", category: "Quality", severity: "MEDIUM" },
+            { titleAr: "حوكمة الإصدارات", titleEn: "Version Governance", bodyAr: "كل تغيير في API يجب أن يكون موثَّقاً ومُصدَّراً", bodyEn: "All API changes must be documented and versioned", category: "Governance", severity: "HIGH" },
+          ]
+        },
+        isBackupMode: true
+      };
+      return res.json(fallback);
+    }
+
+    const raw = await callAI(prompt, true);
+    const parsed = resilientJsonParse(raw);
+    if (parsed?.constitution?.hash?.includes("EXTRACTED")) {
+      parsed.constitution.hash = `DNA-${Date.now().toString(36).toUpperCase()}`;
+    }
+    cacheSet(ck, parsed);
+    res.json({ ...parsed, isBackupMode: false });
+  } catch (err: any) {
+    console.error("[DNA Extractor] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ----------------------------------------------------
+// LEADERBOARD — الترتيب العالمي الدستوري
+// ----------------------------------------------------
+app.get("/api/leaderboard", async (req, res) => {
+  try {
+    const domain = (req.query.domain as string) || "all";
+    const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+    const pool = await getPgPool();
+    if (!pool) {
+      return res.json({ entries: [], total: 0, myRank: null });
+    }
+    const where = domain !== "all" ? `WHERE domain = $1` : "";
+    const params = domain !== "all" ? [domain] : [];
+    const result = await pool.query(
+      `SELECT id, project_name, domain, score, law_count, constitution_hash, created_at,
+       RANK() OVER (ORDER BY score DESC) as rank
+       FROM leaderboard_entries ${where}
+       ORDER BY score DESC LIMIT ${limit}`,
+      params
+    );
+    const entries = result.rows.map((r: any) => ({
+      id: r.id,
+      rank: parseInt(r.rank),
+      projectName: r.project_name,
+      domain: r.domain,
+      score: r.score,
+      lawCount: r.law_count,
+      constitutionHash: r.constitution_hash,
+      publishedAt: r.created_at,
+    }));
+    res.json({ entries, total: entries.length, myRank: null });
+  } catch (err: any) {
+    console.error("[Leaderboard GET] Error:", err.message);
+    res.json({ entries: [], total: 0, myRank: null });
+  }
+});
+
+app.post("/api/leaderboard/submit", async (req, res) => {
+  try {
+    const { projectName, constitution, domain = "other", locale = "ar" } = req.body;
+    if (!projectName || !constitution) return res.status(400).json({ error: "projectName and constitution required" });
+
+    const laws = constitution.laws || [];
+    const lawCount = laws.length;
+    // Compute score: base 50 + 5 per law + severity bonus
+    let score = 50 + lawCount * 5;
+    for (const law of laws) {
+      if (law.severity === "CRITICAL") score += 8;
+      else if (law.severity === "HIGH") score += 5;
+      else if (law.severity === "MEDIUM") score += 2;
+    }
+    score = Math.min(100, score);
+
+    const pool = await getPgPool();
+    if (!pool) return res.status(503).json({ error: "DB not available" });
+
+    const insert = await pool.query(
+      `INSERT INTO leaderboard_entries (project_name, domain, score, law_count, constitution_hash, locale)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [projectName, domain, score, lawCount, constitution.hash || null, locale]
+    );
+    const newId = insert.rows[0].id;
+
+    const rankResult = await pool.query(
+      `SELECT COUNT(*)+1 as rank FROM leaderboard_entries WHERE score > $1`,
+      [score]
+    );
+    const rank = parseInt(rankResult.rows[0].rank) || 1;
+
+    res.json({ id: newId, score, rank, message: "Published to leaderboard" });
+  } catch (err: any) {
+    console.error("[Leaderboard Submit] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ----------------------------------------------------
 // CONSTITUTIONAL JUDGE — يحكم على الكود بناءً على الدستور
 // ----------------------------------------------------
 app.post("/api/ai/judge", aiLimiter, async (req, res) => {
@@ -4851,6 +5024,19 @@ async function initializeDatabase() {
       );
       CREATE INDEX IF NOT EXISTS idx_mkt_domain   ON marketplace_constitutions(domain);
       CREATE INDEX IF NOT EXISTS idx_mkt_featured ON marketplace_constitutions(is_featured);
+
+      CREATE TABLE IF NOT EXISTS leaderboard_entries (
+        id SERIAL PRIMARY KEY,
+        project_name VARCHAR(255) NOT NULL,
+        domain VARCHAR(100) DEFAULT 'other',
+        score INTEGER NOT NULL DEFAULT 0,
+        law_count INTEGER DEFAULT 4,
+        constitution_hash VARCHAR(120),
+        locale VARCHAR(10) DEFAULT 'ar',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_lb_score ON leaderboard_entries(score DESC);
+      CREATE INDEX IF NOT EXISTS idx_lb_domain ON leaderboard_entries(domain);
 
       INSERT INTO marketplace_constitutions (title,description,domain,constitution_hash,laws,author_name,project_name,forks_count,stars_count,is_featured,locale) VALUES
       (

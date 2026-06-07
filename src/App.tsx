@@ -103,6 +103,8 @@ const MarketplacePage     = lazy(() => import("./components/MarketplacePage").th
 const JudgePanel          = lazy(() => import("./components/JudgePanel").then(m => ({ default: m.JudgePanel })));
 const DebatePanel         = lazy(() => import("./components/DebatePanel").then(m => ({ default: m.DebatePanel })));
 const TestGenerator       = lazy(() => import("./components/TestGenerator").then(m => ({ default: m.TestGenerator })));
+const DNAExtractor        = lazy(() => import("./components/DNAExtractor").then(m => ({ default: m.DNAExtractor })));
+const LeaderboardPanel    = lazy(() => import("./components/LeaderboardPanel").then(m => ({ default: m.LeaderboardPanel })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -157,9 +159,11 @@ export default function App() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const [stageElapsed, setStageElapsed] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
-  const [showJudge, setShowJudge]         = useState<boolean>(false);
-  const [showDebate, setShowDebate]       = useState<boolean>(false);
-  const [showTests, setShowTests]         = useState<boolean>(false);
+  const [showJudge, setShowJudge]             = useState<boolean>(false);
+  const [showDebate, setShowDebate]           = useState<boolean>(false);
+  const [showTests, setShowTests]             = useState<boolean>(false);
+  const [showDNA, setShowDNA]                 = useState<boolean>(false);
+  const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
   const [exportingMd, setExportingMd] = useState<boolean>(false);
   const [exportingJson, setExportingJson] = useState<boolean>(false);
   const [copiedLawIdx, setCopiedLawIdx] = useState<number | null>(null);
@@ -3635,6 +3639,37 @@ export default function App() {
             locale={locale}
             addToast={addToast}
             onClose={() => setShowTests(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* ── DNA Extractor Modal ── */}
+      {showDNA && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"><div className="h-8 w-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <DNAExtractor
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowDNA(false)}
+            onConstitutionExtracted={(extractedConstitution, detectedIntent) => {
+              setConstitution(extractedConstitution);
+              setRawIntent(detectedIntent);
+              setCurrentStep(4);
+              setActiveTab("compiler");
+              addToast("success", locale === "ar" ? "🧬 DNA مُحمَّل — الدستور جاهز في المرحلة 4" : "🧬 DNA loaded — constitution ready at Stage 4");
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Leaderboard Panel ── */}
+      {showLeaderboard && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"><div className="h-8 w-8 border-2 border-yellow-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <LeaderboardPanel
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowLeaderboard(false)}
+            constitution={constitution}
+            projectName={projectName}
           />
         </Suspense>
       )}
