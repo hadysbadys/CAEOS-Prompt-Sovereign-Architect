@@ -171,6 +171,12 @@ function FileTreeNode({
     >
       <FileCode className="h-2.5 w-2.5 shrink-0" style={{ color: getLangColor(lang) }} />
       <span className="truncate flex-1">{node.name}</span>
+      {file?.qualityScore && (
+        <span className={`text-[7px] font-bold ml-0.5 ${
+          file.qualityScore >= 8 ? "text-emerald-500" :
+          file.qualityScore >= 6 ? "text-amber-500" : "text-red-500"
+        }`}>★{file.qualityScore}</span>
+      )}
       {statusIcon(file?.status)}
     </button>
   );
@@ -200,6 +206,7 @@ export const AutonomousBuilder: React.FC<Props> = ({
   const [startTime, setStartTime] = useState<number>(0);
   const [elapsed, setElapsed] = useState(0);
   const [downloadReady, setDownloadReady] = useState(false);
+  const [targetLanguage, setTargetLanguage] = useState<string>("typescript");
   const [aiChatOpen, setAiChatOpen] = useState(false);
   const [aiQuestion, setAiQuestion] = useState("");
   const [aiAnswer, setAiAnswer] = useState("");
@@ -263,7 +270,7 @@ export const AutonomousBuilder: React.FC<Props> = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           blueprint, constitution, decisions,
-          intent, projectName, systemType
+          intent, projectName, systemType, targetLanguage
         })
       });
 
@@ -684,6 +691,37 @@ ${[["📄 Files",stats.done],["📝 Lines",stats.lines.toLocaleString()],["⏱ B
                     <span className="text-[10px] font-mono text-gray-400 truncate">{f.path}</span>
                     <span className="text-[8px] font-mono text-gray-700 ml-auto truncate max-w-[140px]">{f.purposeEn}</span>
                   </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Language Selector */}
+            <div className="space-y-2">
+              <p className="text-[10px] font-mono uppercase text-gray-500 tracking-widest">
+                {locale === "ar" ? "لغة البناء المستهدفة" : "Target Build Language"}
+              </p>
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { id: "typescript", label: "TypeScript", emoji: "🔷" },
+                  { id: "python", label: "Python", emoji: "🐍" },
+                  { id: "go", label: "Go", emoji: "🐹" },
+                  { id: "rust", label: "Rust", emoji: "🦀" },
+                ].map(lang => (
+                  <button
+                    key={lang.id}
+                    onClick={() => setTargetLanguage(lang.id)}
+                    className={`flex flex-col items-center gap-1 py-2.5 px-1 rounded-xl border text-[9px] font-mono transition-all cursor-pointer ${
+                      targetLanguage === lang.id
+                        ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.15)]"
+                        : "bg-black/20 border-white/5 text-gray-600 hover:text-gray-400 hover:border-white/15"
+                    }`}
+                  >
+                    <span className="text-base">{lang.emoji}</span>
+                    <span>{lang.label}</span>
+                    {targetLanguage === lang.id && (
+                      <span className="h-1 w-1 rounded-full bg-emerald-500" />
+                    )}
+                  </button>
                 ))}
               </div>
             </div>

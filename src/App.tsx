@@ -112,6 +112,8 @@ const LeaderboardPanel    = lazy(() => import("./components/LeaderboardPanel").t
 const GameMode            = lazy(() => import("./components/GameMode").then(m => ({ default: m.GameMode })));
 const AnalyticsDashboard  = lazy(() => import("./components/AnalyticsDashboard").then(m => ({ default: m.AnalyticsDashboard })));
 const AutonomousBuilder   = lazy(() => import("./components/AutonomousBuilder").then(m => ({ default: m.AutonomousBuilder })));
+const MigrationAssistant  = lazy(() => import("./components/MigrationAssistant").then(m => ({ default: m.MigrationAssistant })));
+const ComplexityGauge     = lazy(() => import("./components/ComplexityGauge").then(m => ({ default: m.ComplexityGauge })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -167,6 +169,10 @@ export default function App() {
   const [stageElapsed, setStageElapsed] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [showBuilder, setShowBuilder]         = useState<boolean>(false);
+  const [showMigration, setShowMigration]     = useState<boolean>(false);
+  const [meetingAgenda, setMeetingAgenda]     = useState<string>("");
+  const [loadingMeeting, setLoadingMeeting]   = useState<boolean>(false);
+  const [showMeetingModal, setShowMeetingModal] = useState<boolean>(false);
   const [showJudge, setShowJudge]             = useState<boolean>(false);
   const [showDebate, setShowDebate]           = useState<boolean>(false);
   const [showTests, setShowTests]             = useState<boolean>(false);
@@ -374,6 +380,26 @@ export default function App() {
   // ── Thin wrappers for hooks with extra local state ────────────────────────
   const generateRoadmap = async () => {
     await _pipelineGenerateRoadmap(setLoadingRoadmap, setRoadmap, setShowRoadmapSection);
+  };
+
+  const generateMeetingAgenda = async () => {
+    if (!constitution) { addToast("error", locale === "ar" ? "يجب إكمال الدستور أولاً" : "Complete constitution first"); return; }
+    setLoadingMeeting(true);
+    try {
+      const res = await fetch("/api/ai/meeting-agenda", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectName, systemType, constitution, blueprint, decisions, locale })
+      });
+      const data = await res.json();
+      setMeetingAgenda(data.agenda || "");
+      setShowMeetingModal(true);
+      addToast("success", locale === "ar" ? "✅ تم توليد جدول الاجتماع!" : "✅ Meeting agenda generated!");
+    } catch (e: any) {
+      addToast("error", e.message);
+    } finally {
+      setLoadingMeeting(false);
+    }
   };
   const validateBlueprint = async () => {
     await _pipelineValidateBlueprint(setLoadingValidation, setBlueprintValidation, setShowValidationSection);
@@ -2294,6 +2320,21 @@ export default function App() {
                   })}
                 </div>
 
+                {/* Constitutional Complexity Score */}
+                {blueprint && (
+                  <div className="pt-4 border-t border-emerald-950/20">
+                    <Suspense fallback={<div className="h-32 rounded-2xl bg-white/2 animate-pulse" />}>
+                      <ComplexityGauge
+                        blueprint={blueprint}
+                        constitution={constitution}
+                        decisions={decisions}
+                        systemType={systemType}
+                        locale={locale}
+                      />
+                    </Suspense>
+                  </div>
+                )}
+
                 {/* Architecture Cost Estimator Widget */}
                 {(loadingCost || costEstimate) && (
                   <div className="pt-4 border-t border-emerald-950/20">
@@ -2755,6 +2796,28 @@ export default function App() {
                     >
                       <Bot className="h-3.5 w-3.5" />
                       <span>{locale === "ar" ? "🤖 ابنِ المشروع" : "🤖 Build Project"}</span>
+                    </button>
+
+                    {/* Migration Assistant Button */}
+                    <button
+                      onClick={() => setShowMigration(true)}
+                      disabled={!constitution}
+                      title={locale === "ar" ? "هاجر الكود القديم للدستور الهندسي" : "Migrate legacy code to constitutional standards"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 hover:border-violet-400/50 text-violet-300 hover:text-violet-200 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <GitBranch className="h-3.5 w-3.5" />
+                      <span>{locale === "ar" ? "🔄 هجرة الكود" : "🔄 Migrate Code"}</span>
+                    </button>
+
+                    {/* Meeting Agenda Button */}
+                    <button
+                      onClick={generateMeetingAgenda}
+                      disabled={loadingMeeting || !constitution}
+                      title={locale === "ar" ? "ولّد جدول اجتماع فريق دستوري" : "Generate constitutional team meeting agenda"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 hover:border-sky-400/50 text-sky-300 hover:text-sky-200 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {loadingMeeting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Calendar className="h-3.5 w-3.5" />}
+                      <span>{locale === "ar" ? "📅 اجتماع الفريق" : "📅 Team Meeting"}</span>
                     </button>
 
                     {/* Code Generator Button */}
@@ -3690,6 +3753,54 @@ export default function App() {
             addToast={addToast}
           />
         </Suspense>
+      )}
+
+      {/* ── Migration Assistant ── */}
+      {showMigration && constitution && (
+        <Suspense fallback={<div className="fixed inset-0 z-[250] bg-black/90 flex items-center justify-center"><div className="h-8 w-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <MigrationAssistant
+            constitution={constitution}
+            locale={locale}
+            onClose={() => setShowMigration(false)}
+            addToast={addToast}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Meeting Agenda Modal ── */}
+      {showMeetingModal && meetingAgenda && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+          <div className="bg-[#05080f] border border-sky-900/40 rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-[0_0_60px_rgba(14,165,233,0.1)] overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-sky-950/40 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
+                  <Calendar className="h-4 w-4 text-sky-400" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-white font-mono">
+                    {locale === "ar" ? "📅 جدول اجتماع الفريق الدستوري" : "📅 Constitutional Team Meeting Agenda"}
+                  </h3>
+                  <p className="text-[10px] text-sky-500/60 font-mono">{projectName}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => { navigator.clipboard.writeText(meetingAgenda); addToast("success", locale === "ar" ? "تم النسخ!" : "Copied!"); }}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/25 text-sky-300 text-[9px] font-mono hover:bg-sky-500/25 transition-all cursor-pointer"
+                >
+                  <Copy className="h-2.5 w-2.5" />
+                  {locale === "ar" ? "نسخ" : "Copy"}
+                </button>
+                <button onClick={() => setShowMeetingModal(false)} className="h-8 w-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-gray-500 hover:text-white transition-all cursor-pointer">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-5">
+              <pre className="text-[11px] font-mono text-gray-300 leading-relaxed whitespace-pre-wrap">{meetingAgenda}</pre>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ── Constitutional Judge Panel ── */}

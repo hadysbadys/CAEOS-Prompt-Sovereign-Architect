@@ -173,3 +173,27 @@ id = "gkZEN_AyOyuORRrOLuJKR"
 uri = "file://CAEOS_DEVPLAN_V6_2026.md"
 type = "text"
 title = "خطة التطوير v6 — 91→95/100"
+
+[[outputs]]
+id = "8FlAM8LaT_XisvszSSP7E"
+uri = "file://CAEOS-v2.2-complete.zip"
+type = "unspecified"
+title = "CAEOS v2.2 — الكود الكامل (54 MB)"
+
+[[outputs]]
+id = "9nCHkaUTQ0ylLisDDvq6c"
+uri = "file://electron-app/release/CAEOS-v2.2-win.zip"
+type = "unspecified"
+title = "CAEOS v2.2 — Windows Portable (151 MB)"
+
+[[outputs]]
+id = "KsoPFojqkj7IRjx2D9UVi"
+uri = "file://CAEOS_REVIEW_V7_2026.md"
+type = "text"
+title = "المراجعة الشاملة v7.0 — 93/100"
+
+[[outputs]]
+id = "0CXzmxS2xnkWAWdiPkJj6"
+uri = "file://CAEOS_DEVPLAN_V7_2026.md"
+type = "text"
+title = "خطة التطوير v7.0 — المسار لـ 100/100"

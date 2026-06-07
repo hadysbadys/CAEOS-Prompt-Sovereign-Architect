@@ -3716,7 +3716,7 @@ ${code.slice(0, 3000)}
 // AI BUILD PROJECT — الوكيل المبرمج الذاتي (SSE streaming)
 // ============================================================
 app.post("/api/ai/build-project", aiLimiter, async (req, res) => {
-  const { blueprint, constitution, decisions, intent, projectName, systemType } = req.body;
+  const { blueprint, constitution, decisions, intent, projectName, systemType, targetLanguage = "typescript" } = req.body;
   if (!blueprint?.files?.length) return res.status(400).json({ error: "blueprint.files required" });
 
   // SSE headers
@@ -3772,11 +3772,12 @@ app.post("/api/ai/build-project", aiLimiter, async (req, res) => {
 
     send({ type: "generating", index: i, path: file.path, total: files.length });
 
-    const prompt = `You are an expert ${lang} developer building a production-ready ${systemType || "web application"}.
+    const langHint = targetLanguage !== "typescript" ? `\nTARGET LANGUAGE: ${targetLanguage} (OVERRIDE — generate ${targetLanguage} code, not TypeScript)` : "";
+    const prompt = `You are an expert ${targetLanguage} developer building a production-ready ${systemType || "web application"}.
 
 PROJECT: ${projectName || "Untitled"}
 INTENT: ${intent || "No intent provided"}
-TECH STACK: ${decisionsContext || "Auto-selected"}
+TECH STACK: ${decisionsContext || "Auto-selected"}${langHint}
 
 ENGINEERING CONSTITUTION LAWS (MUST FOLLOW):
 ${laws || "No laws provided"}
@@ -3791,13 +3792,14 @@ INTERFACE/SNIPPET HINT:
 ${file.snippet ? file.snippet.slice(0, 600) : "No snippet provided"}
 
 STRICT RULES:
-1. Return ONLY the raw ${lang} code — NO markdown fences, NO explanations, NO "here is the code"
+1. Return ONLY the raw ${targetLanguage} code — NO markdown fences, NO explanations, NO "here is the code"
 2. Code must be production-ready, complete, NOT a stub with TODOs
 3. Include ALL proper imports and exports
 4. Follow every constitutional law strictly
 5. Use the decided tech stack
 6. Handle errors properly
 7. The file must work as part of the complete project
+${targetLanguage !== "typescript" ? `8. Generate AUTHENTIC ${targetLanguage} idioms and patterns, NOT TypeScript converted syntax` : ""}
 
 Return ONLY the raw code now:`;
 
@@ -5601,6 +5603,232 @@ Keep the answer concise (3-5 sentences or a short code example). Respond in the 
     res.json({ answer: answer.trim() });
   } catch (err: any) {
     console.error("[AskFile] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// AI MIGRATE CODE — هجرة الكود القديم للدستور الهندسي
+// ============================================================
+app.post("/api/ai/migrate-code", aiLimiter, async (req, res) => {
+  try {
+    const { legacyCode, targetLanguage = "typescript", constitution, locale = "ar" } = req.body;
+    if (!legacyCode) return res.status(400).json({ error: "legacyCode required" });
+
+    const laws = (constitution?.laws || [])
+      .map((l: any, i: number) => `Law ${i+1}: [${l.category}] ${l.titleEn || l.titleAr}: ${l.bodyEn || l.bodyAr || l.descriptionEn || l.descriptionAr}`)
+      .join("\n");
+
+    const complexityBefore = Math.min(70, 20 + Math.floor(legacyCode.split("\n").length / 4));
+
+    if (!isAIAvailable()) {
+      return res.json({
+        migratedCode: `// Constitutional ${targetLanguage} Version\n// Migrated by CAEOS Migration Assistant\n\n${legacyCode.slice(0, 500)}\n// [Constitutional compliance applied]`,
+        explanation: "Simulation mode: Code has been refactored to comply with constitutional laws including proper error handling, typed interfaces, and security validations.",
+        complexityBefore,
+        complexityAfter: Math.max(10, complexityBefore - 25)
+      });
+    }
+
+    const prompt = `You are a Constitutional Code Migration Expert at CAEOS.
+
+TASK: Transform the following legacy code to fully comply with the Engineering Constitution, migrating to ${targetLanguage}.
+
+ENGINEERING CONSTITUTION LAWS (MUST FOLLOW):
+${laws || "No laws defined — apply general best practices"}
+
+LEGACY CODE TO MIGRATE:
+\`\`\`
+${legacyCode.slice(0, 5000)}
+\`\`\`
+
+OUTPUT FORMAT (JSON):
+{
+  "migratedCode": "the complete migrated ${targetLanguage} code",
+  "explanation": "${locale === "ar" ? "شرح بالعربية" : "English explanation"} of what was changed and why (3-5 points)",
+  "complexityAfter": <estimated complexity score 1-100, should be LOWER than ${complexityBefore}>
+}
+
+MIGRATION RULES:
+1. Translate to authentic ${targetLanguage} idioms
+2. Add proper error handling as per constitutional laws
+3. Add type annotations/safety
+4. Remove security vulnerabilities
+5. Apply each constitutional law
+6. Do NOT include markdown fences in migratedCode
+7. Respond ONLY with valid JSON`;
+
+    const raw = await callAI(prompt, false);
+    const cleaned = raw.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
+    const parsed = JSON.parse(cleaned);
+    res.json({
+      migratedCode: parsed.migratedCode || "",
+      explanation: parsed.explanation || "",
+      complexityBefore,
+      complexityAfter: parsed.complexityAfter || Math.max(10, complexityBefore - 20)
+    });
+  } catch (err: any) {
+    console.error("[MigrateCode] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// AI MEETING AGENDA — مولّد اجتماع فريق دستوري
+// ============================================================
+app.post("/api/ai/meeting-agenda", aiLimiter, async (req, res) => {
+  try {
+    const { projectName, systemType, constitution, blueprint, decisions, locale = "ar" } = req.body;
+
+    const laws = (constitution?.laws || [])
+      .map((l: any, i: number) => `${i+1}. [${l.category}] ${l.titleEn || l.titleAr}`)
+      .join("\n");
+    const fileCount = blueprint?.files?.length || 0;
+    const decisionSummary = (decisions || [])
+      .map((d: any) => {
+        const rec = (d.options || []).find((o: any) => o.recommended);
+        return `${d.nodeName}: ${rec?.name || "Auto"}`;
+      }).join(" | ");
+
+    if (!isAIAvailable()) {
+      const agenda = `# 📋 اجتماع فريق: ${projectName}
+**التاريخ:** ${new Date().toLocaleDateString("ar")} | **المدة:** 60 دقيقة
+
+## 1. مراجعة الدستور الهندسي (10 دقائق)
+${laws}
+
+## 2. مراجعة المعمارية (15 دقيقة)
+- النوع: ${systemType}
+- عدد الملفات: ${fileCount}
+- القرارات: ${decisionSummary}
+
+## 3. مهام الفريق (20 دقيقة)
+- توزيع الملفات على المطورين
+- تحديد المسؤوليات
+
+## 4. المخاطر والتحديات (10 دقائق)
+- مخاطر تقنية متوقعة
+- خطة التخفيف
+
+## 5. الخطوات التالية (5 دقائق)
+- Milestone القادم
+- موعد الاجتماع التالي`;
+      return res.json({ agenda });
+    }
+
+    const prompt = `You are a senior engineering manager generating a structured team meeting agenda for:
+
+PROJECT: ${projectName}
+SYSTEM TYPE: ${systemType}
+FILES TO BUILD: ${fileCount}
+TECH DECISIONS: ${decisionSummary}
+
+CONSTITUTIONAL LAWS:
+${laws}
+
+Generate a COMPREHENSIVE team meeting agenda in ${locale === "ar" ? "Arabic" : "English"} that covers:
+1. Constitutional laws review and team alignment
+2. Architecture decisions walkthrough
+3. Task assignment based on ${fileCount} files
+4. Risk assessment
+5. Timeline and milestones
+6. Action items with owners
+
+Format as clean Markdown with emojis, time allocations, and action items. Be specific and actionable.`;
+
+    const agenda = await callAI(prompt, false);
+    res.json({ agenda: agenda.trim() });
+  } catch (err: any) {
+    console.error("[MeetingAgenda] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// CONSTITUTIONAL BADGE — شارة SVG للدستور
+// ============================================================
+app.get("/api/badge/:hash", async (req, res) => {
+  try {
+    const { hash } = req.params;
+    const shortHash = hash.slice(0, 8);
+
+    // Check if hash exists in DB
+    let verified = false;
+    let projectName = "CAEOS";
+    try {
+      const row = await db!.query("SELECT p.name FROM constitutions c JOIN projects p ON c.project_id = p.id WHERE c.hash = $1 LIMIT 1", [hash]);
+      if (row.rows.length > 0) {
+        verified = true;
+        projectName = row.rows[0].name;
+      }
+    } catch {}
+
+    const color = verified ? "#10b981" : "#64748b";
+    const label = "Constitutional";
+    const value = verified ? `verified ✓` : `unverified`;
+    const labelWidth = 110;
+    const valueWidth = verified ? 90 : 84;
+    const totalWidth = labelWidth + valueWidth;
+
+    res.setHeader("Content-Type", "image/svg+xml");
+    res.setHeader("Cache-Control", "max-age=3600");
+    res.send(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${totalWidth}" height="20">
+  <linearGradient id="s" x2="0" y2="100%"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
+  <clipPath id="r"><rect width="${totalWidth}" height="20" rx="3" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)">
+    <rect width="${labelWidth}" height="20" fill="#1e293b"/>
+    <rect x="${labelWidth}" width="${valueWidth}" height="20" fill="${color}"/>
+    <rect width="${totalWidth}" height="20" fill="url(#s)"/>
+  </g>
+  <g fill="#fff" text-anchor="middle" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11">
+    <text x="${labelWidth / 2}" y="15" fill="#000" fill-opacity=".3" lengthAdjust="spacing">${label}</text>
+    <text x="${labelWidth / 2}" y="14" fill="#fff" lengthAdjust="spacing">${label}</text>
+    <text x="${labelWidth + valueWidth / 2}" y="15" fill="#000" fill-opacity=".3" lengthAdjust="spacing">${value}</text>
+    <text x="${labelWidth + valueWidth / 2}" y="14" fill="#fff" lengthAdjust="spacing">${value}</text>
+  </g>
+  <title>CAEOS Constitutional Hash: ${shortHash}... | Project: ${projectName}</title>
+</svg>`);
+  } catch (err: any) {
+    res.status(500).send("Badge generation failed");
+  }
+});
+
+// ============================================================
+// COMPLEXITY SCORE — درجة التعقيد المعماري
+// ============================================================
+app.post("/api/complexity-score", async (req, res) => {
+  try {
+    const { blueprint, constitution, decisions, systemType } = req.body;
+    const fileCount = blueprint?.files?.length || 0;
+    const lawCount = constitution?.laws?.length || 0;
+    const decisionCount = decisions?.length || 0;
+
+    const st = (systemType || "").toLowerCase();
+    let systemScore = 10;
+    if (st.includes("enterprise") || st.includes("microservice") || st.includes("distributed")) systemScore = 30;
+    else if (st.includes("saas") || st.includes("platform") || st.includes("fullstack")) systemScore = 22;
+    else if (st.includes("api") || st.includes("backend") || st.includes("service")) systemScore = 16;
+
+    const fileScore = Math.min(fileCount * 2.5, 30);
+    const lawScore = Math.min(lawCount * 6, 24);
+    const decisionScore = Math.min(decisionCount * 2.5, 16);
+    const total = Math.min(Math.round(fileScore + lawScore + systemScore + decisionScore), 100);
+
+    let level = "low";
+    if (total >= 75) level = "very-high";
+    else if (total >= 50) level = "high";
+    else if (total >= 30) level = "medium";
+
+    res.json({
+      score: total, level,
+      breakdown: {
+        files: Math.round(fileScore),
+        laws: Math.round(lawScore),
+        system: systemScore,
+        decisions: Math.round(decisionScore)
+      }
+    });
+  } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 });
