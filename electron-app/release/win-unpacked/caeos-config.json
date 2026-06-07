@@ -1,5 +1,5 @@
 {
-  "_comment": "ضع مفاتيح API هنا ثم أعد تشغيل التطبيق / Put your API keys here then restart the app",
+  "_comment": "ضع مفاتيح API هنا ثم أعد تشغيل CAEOS",
   "dashscopeApiKey": "",
   "geminiApiKey": "",
   "elevenLabsKey": "",
