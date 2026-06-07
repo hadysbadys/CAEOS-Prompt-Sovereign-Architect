@@ -47905,8 +47905,24 @@ app.post("/api/ai/extract-dna", aiLimiter, async (req, res) => {
     if (githubUrl) {
       const repoPath = githubUrl.replace("https://github.com/", "").replace(/\/$/, "");
       try {
-        const readmeResp = await fetch(`https://raw.githubusercontent.com/${repoPath}/main/README.md`, { signal: AbortSignal.timeout(5e3) });
-        const pkgResp = await fetch(`https://raw.githubusercontent.com/${repoPath}/main/package.json`, { signal: AbortSignal.timeout(5e3) });
+        const mkSignal = () => {
+          const c = new AbortController();
+          setTimeout(() => c.abort(), 5e3);
+          return c.signal;
+        };
+        const tryBranch = async (branch) => {
+          const r1 = await fetch(`https://raw.githubusercontent.com/${repoPath}/${branch}/README.md`, { signal: mkSignal() });
+          const r2 = await fetch(`https://raw.githubusercontent.com/${repoPath}/${branch}/package.json`, { signal: mkSignal() });
+          return { r1, r2, ok: r1.ok || r2.ok };
+        };
+        let { r1: readmeResp, r2: pkgResp } = await tryBranch("main");
+        if (!readmeResp.ok && !pkgResp.ok) {
+          const fb = await tryBranch("master").catch(() => null);
+          if (fb) {
+            readmeResp = fb.r1;
+            pkgResp = fb.r2;
+          }
+        }
         const readme = readmeResp.ok ? (await readmeResp.text()).slice(0, 2e3) : "";
         const pkg = pkgResp.ok ? (await pkgResp.text()).slice(0, 1e3) : "";
         contextBlock = `GitHub Repo: ${githubUrl}
@@ -49473,6 +49489,15 @@ async function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS idx_lb_score ON leaderboard_entries(score DESC);
       CREATE INDEX IF NOT EXISTS idx_lb_domain ON leaderboard_entries(domain);
 
+      CREATE TABLE IF NOT EXISTS webhooks (
+        id SERIAL PRIMARY KEY,
+        url TEXT NOT NULL,
+        event VARCHAR(100) DEFAULT 'pipeline.complete',
+        secret VARCHAR(200),
+        active BOOLEAN DEFAULT true,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
       INSERT INTO marketplace_constitutions (title,description,domain,constitution_hash,laws,author_name,project_name,forks_count,stars_count,is_featured,locale) VALUES
       (
         '\u062F\u0633\u062A\u0648\u0631 \u0645\u0646\u0635\u0629 \u0627\u0644\u0633\u0648\u0642 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A \u0627\u0644\u0633\u064A\u0627\u062F\u064A',
@@ -49589,6 +49614,143 @@ function getRoomUsers(room, excludeId) {
 app.get("/api/collab/room/:room", (req, res) => {
   const { room } = req.params;
   res.json({ room, users: getRoomUsers(room), active: true });
+});
+var gameChallenges = /* @__PURE__ */ new Map();
+app.post("/api/ai/game-challenge", aiLimiter, async (req, res) => {
+  try {
+    const { difficulty = "beginner", domain: domain2 = "SaaS", locale = "ar", round = 1 } = req.body;
+    const prompt = `You are CAEOS Constitutional Game Engine. Generate a real engineering architecture scenario for a ${domain2} system.
+Difficulty: ${difficulty} | Round: ${round}
+
+Return ONLY valid JSON (no markdown):
+{
+  "id": "unique-id-${Date.now()}",
+  "scenario": "A realistic 2-3 sentence engineering scenario in English describing a concrete architectural challenge",
+  "scenarioAr": "\u0646\u0641\u0633 \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648 \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629 \u0627\u0644\u0641\u0635\u062D\u0649",
+  "domain": "${domain2}",
+  "difficulty": "${difficulty}",
+  "options": [
+    { "id": "A", "text": "Option A in English (one of these is correct)", "textAr": "\u0627\u0644\u062E\u064A\u0627\u0631 \u0623 \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629" },
+    { "id": "B", "text": "Option B in English", "textAr": "\u0627\u0644\u062E\u064A\u0627\u0631 \u0628 \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629" },
+    { "id": "C", "text": "Option C in English", "textAr": "\u0627\u0644\u062E\u064A\u0627\u0631 \u062C \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629" },
+    { "id": "D", "text": "Option D in English", "textAr": "\u0627\u0644\u062E\u064A\u0627\u0631 \u062F \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629" }
+  ],
+  "correctOptionId": "A",
+  "explanation": "2-sentence explanation in English why A is correct constitutionally",
+  "explanationAr": "\u0634\u0631\u062D 2 \u062C\u0645\u0644 \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629",
+  "tips": ["tip 1 in English", "tip 2 in English"],
+  "tipsAr": ["\u0646\u0635\u064A\u062D\u0629 1", "\u0646\u0635\u064A\u062D\u0629 2"],
+  "scoreForCorrect": ${difficulty === "beginner" ? 50 : difficulty === "pro" ? 100 : 150}
+}`;
+    const result = await callAI(prompt, 1024, false);
+    const clean = result.replace(/```json|```/g, "").trim();
+    const data = JSON.parse(clean);
+    gameChallenges.set(data.id, data);
+    res.json(data);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+app.post("/api/ai/game-evaluate", aiLimiter, async (req, res) => {
+  try {
+    const { challengeId, selectedOptionId, challenge, locale = "ar" } = req.body;
+    if (!challenge) return res.status(400).json({ error: "challenge required" });
+    const stored = gameChallenges.get(challengeId) || challenge;
+    const correct = stored.correctOptionId === selectedOptionId;
+    res.json({
+      correct,
+      score: correct ? stored.scoreForCorrect || 100 : 0,
+      correctOptionId: stored.correctOptionId,
+      explanation: stored.explanation,
+      explanationAr: stored.explanationAr,
+      tips: stored.tips || [],
+      tipsAr: stored.tipsAr || []
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+app.get("/api/analytics/summary", async (req, res) => {
+  try {
+    if (!db) return res.json({ totalProjects: 0, totalConstitutions: 0, totalAmendments: 0, totalLeaderboardEntries: 0, domainDistribution: [], avgScore: 0, topLaws: [], recentActivity: [], platformUptime: 100 });
+    const [projects, constitutions, amendments, leaderboard] = await Promise.all([
+      db.query("SELECT COUNT(*) as c FROM projects").catch(() => ({ rows: [{ c: 0 }] })),
+      db.query("SELECT COUNT(*) as c FROM constitutions").catch(() => ({ rows: [{ c: 0 }] })),
+      db.query("SELECT COUNT(*) as c FROM amendments").catch(() => ({ rows: [{ c: 0 }] })),
+      db.query("SELECT COUNT(*) as c, AVG(score) as avg FROM leaderboard_entries").catch(() => ({ rows: [{ c: 0, avg: null }] }))
+    ]);
+    const domainRes = await db.query(
+      "SELECT system_type as domain, COUNT(*) as count FROM projects GROUP BY system_type ORDER BY count DESC LIMIT 8"
+    ).catch(() => ({ rows: [] }));
+    const activityRes = await db.query(
+      "SELECT DATE(created_at) as date, COUNT(*) as count FROM projects WHERE created_at > NOW() - INTERVAL '7 days' GROUP BY DATE(created_at) ORDER BY date"
+    ).catch(() => ({ rows: [] }));
+    res.json({
+      totalProjects: parseInt(projects.rows[0]?.c) || 0,
+      totalConstitutions: parseInt(constitutions.rows[0]?.c) || 0,
+      totalAmendments: parseInt(amendments.rows[0]?.c) || 0,
+      totalLeaderboardEntries: parseInt(leaderboard.rows[0]?.c) || 0,
+      domainDistribution: domainRes.rows.map((r) => ({ domain: r.domain || "General", count: parseInt(r.count) })),
+      avgScore: Math.round(parseFloat(leaderboard.rows[0]?.avg) || 0),
+      topLaws: [
+        { category: "Architecture", count: Math.max(parseInt(constitutions.rows[0]?.c) || 0, 0), avgSeverity: "medium" },
+        { category: "Security", count: Math.max(parseInt(amendments.rows[0]?.c) || 0, 0), avgSeverity: "high" },
+        { category: "Data", count: Math.max(parseInt(projects.rows[0]?.c) || 0, 0), avgSeverity: "low" }
+      ].filter((l) => l.count > 0),
+      recentActivity: activityRes.rows.map((r) => ({ date: r.date, count: parseInt(r.count) })),
+      platformUptime: 99.9
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+app.get("/api/webhooks", async (req, res) => {
+  try {
+    if (!db) return res.json({ webhooks: [] });
+    const result = await db.query("SELECT id, url, event, active, created_at FROM webhooks ORDER BY created_at DESC");
+    res.json({ webhooks: result.rows });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+app.post("/api/webhooks", async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ error: "DB unavailable" });
+    const { url: url2, event = "pipeline.complete", secret } = req.body;
+    if (!url2) return res.status(400).json({ error: "url required" });
+    const result = await db.query(
+      "INSERT INTO webhooks (url, event, secret, active) VALUES ($1, $2, $3, true) RETURNING *",
+      [url2, event, secret || null]
+    );
+    res.json({ webhook: result.rows[0] });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+app.delete("/api/webhooks/:id", async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ error: "DB unavailable" });
+    await db.query("DELETE FROM webhooks WHERE id = $1", [req.params.id]);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+app.post("/api/webhooks/test/:id", async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ error: "DB unavailable" });
+    const result = await db.query("SELECT * FROM webhooks WHERE id = $1", [req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ error: "not found" });
+    const wh = result.rows[0];
+    const resp = await fetch(wh.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "test", timestamp: (/* @__PURE__ */ new Date()).toISOString(), message: "CAEOS Webhook Test" })
+    });
+    res.json({ ok: resp.ok, status: resp.status });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 async function startServer() {
   await initializeDatabase();

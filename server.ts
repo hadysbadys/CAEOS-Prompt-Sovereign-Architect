@@ -3405,8 +3405,17 @@ app.post("/api/ai/extract-dna", aiLimiter, async (req, res) => {
     if (githubUrl) {
       const repoPath = githubUrl.replace("https://github.com/", "").replace(/\/$/, "");
       try {
-        const readmeResp = await fetch(`https://raw.githubusercontent.com/${repoPath}/main/README.md`, { signal: AbortSignal.timeout(5000) });
-        const pkgResp = await fetch(`https://raw.githubusercontent.com/${repoPath}/main/package.json`, { signal: AbortSignal.timeout(5000) });
+        const mkSignal = () => { const c = new AbortController(); setTimeout(() => c.abort(), 5000); return c.signal; };
+        const tryBranch = async (branch: string) => {
+          const r1 = await fetch(`https://raw.githubusercontent.com/${repoPath}/${branch}/README.md`, { signal: mkSignal() });
+          const r2 = await fetch(`https://raw.githubusercontent.com/${repoPath}/${branch}/package.json`, { signal: mkSignal() });
+          return { r1, r2, ok: r1.ok || r2.ok };
+        };
+        let { r1: readmeResp, r2: pkgResp } = await tryBranch("main");
+        if (!readmeResp.ok && !pkgResp.ok) {
+          const fb = await tryBranch("master").catch(() => null);
+          if (fb) { readmeResp = fb.r1; pkgResp = fb.r2; }
+        }
         const readme = readmeResp.ok ? (await readmeResp.text()).slice(0, 2000) : "";
         const pkg = pkgResp.ok ? (await pkgResp.text()).slice(0, 1000) : "";
         contextBlock = `GitHub Repo: ${githubUrl}\n\nREADME:\n${readme}\n\npackage.json:\n${pkg}`;
@@ -5038,6 +5047,15 @@ async function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS idx_lb_score ON leaderboard_entries(score DESC);
       CREATE INDEX IF NOT EXISTS idx_lb_domain ON leaderboard_entries(domain);
 
+      CREATE TABLE IF NOT EXISTS webhooks (
+        id SERIAL PRIMARY KEY,
+        url TEXT NOT NULL,
+        event VARCHAR(100) DEFAULT 'pipeline.complete',
+        secret VARCHAR(200),
+        active BOOLEAN DEFAULT true,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
       INSERT INTO marketplace_constitutions (title,description,domain,constitution_hash,laws,author_name,project_name,forks_count,stars_count,is_featured,locale) VALUES
       (
         'دستور منصة السوق الإلكتروني السيادي',
@@ -5184,6 +5202,175 @@ function getRoomUsers(room: string, excludeId?: string) {
 app.get("/api/collab/room/:room", (req, res) => {
   const { room } = req.params;
   res.json({ room, users: getRoomUsers(room), active: true });
+});
+
+// ============================================================
+// GAME MODE: Constitutional Challenges
+// ============================================================
+const gameChallenges: Map<string, any> = new Map();
+
+app.post("/api/ai/game-challenge", aiLimiter, async (req, res) => {
+  try {
+    const { difficulty = "beginner", domain = "SaaS", locale = "ar", round = 1 } = req.body;
+    const prompt = `You are CAEOS Constitutional Game Engine. Generate a real engineering architecture scenario for a ${domain} system.
+Difficulty: ${difficulty} | Round: ${round}
+
+Return ONLY valid JSON (no markdown):
+{
+  "id": "unique-id-${Date.now()}",
+  "scenario": "A realistic 2-3 sentence engineering scenario in English describing a concrete architectural challenge",
+  "scenarioAr": "نفس السيناريو بالعربية الفصحى",
+  "domain": "${domain}",
+  "difficulty": "${difficulty}",
+  "options": [
+    { "id": "A", "text": "Option A in English (one of these is correct)", "textAr": "الخيار أ بالعربية" },
+    { "id": "B", "text": "Option B in English", "textAr": "الخيار ب بالعربية" },
+    { "id": "C", "text": "Option C in English", "textAr": "الخيار ج بالعربية" },
+    { "id": "D", "text": "Option D in English", "textAr": "الخيار د بالعربية" }
+  ],
+  "correctOptionId": "A",
+  "explanation": "2-sentence explanation in English why A is correct constitutionally",
+  "explanationAr": "شرح 2 جمل بالعربية",
+  "tips": ["tip 1 in English", "tip 2 in English"],
+  "tipsAr": ["نصيحة 1", "نصيحة 2"],
+  "scoreForCorrect": ${difficulty === "beginner" ? 50 : difficulty === "pro" ? 100 : 150}
+}`;
+    const result = await callAI(prompt, 1024, false);
+    const clean = result.replace(/```json|```/g, "").trim();
+    const data = JSON.parse(clean);
+    gameChallenges.set(data.id, data);
+    res.json(data);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/ai/game-evaluate", aiLimiter, async (req, res) => {
+  try {
+    const { challengeId, selectedOptionId, challenge, locale = "ar" } = req.body;
+    if (!challenge) return res.status(400).json({ error: "challenge required" });
+    const stored = gameChallenges.get(challengeId) || challenge;
+    const correct = stored.correctOptionId === selectedOptionId;
+    res.json({
+      correct,
+      score: correct ? (stored.scoreForCorrect || 100) : 0,
+      correctOptionId: stored.correctOptionId,
+      explanation: stored.explanation,
+      explanationAr: stored.explanationAr,
+      tips: stored.tips || [],
+      tipsAr: stored.tipsAr || [],
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ============================================================
+// ANALYTICS: Platform Summary Dashboard
+// ============================================================
+app.get("/api/analytics/summary", async (req, res) => {
+  try {
+    let pool: any;
+    try { pool = await getPgPool(); } catch { pool = null; }
+    if (!pool) return res.json({ totalProjects: 0, totalConstitutions: 0, totalAmendments: 0, totalLeaderboardEntries: 0, domainDistribution: [], avgScore: 0, topLaws: [], recentActivity: [], platformUptime: 100 });
+
+    const [projects, constitutions, amendments, leaderboard] = await Promise.all([
+      pool.query("SELECT COUNT(*) as c FROM projects").catch(() => ({ rows: [{ c: 0 }] })),
+      pool.query("SELECT COUNT(*) as c FROM constitutions").catch(() => ({ rows: [{ c: 0 }] })),
+      pool.query("SELECT COUNT(*) as c FROM amendments").catch(() => ({ rows: [{ c: 0 }] })),
+      pool.query("SELECT COUNT(*) as c, AVG(score) as avg FROM leaderboard_entries").catch(() => ({ rows: [{ c: 0, avg: null }] })),
+    ]);
+
+    const domainRes = await pool.query(
+      "SELECT system_type as domain, COUNT(*) as count FROM projects GROUP BY system_type ORDER BY count DESC LIMIT 8"
+    ).catch(() => ({ rows: [] }));
+
+    const activityRes = await pool.query(
+      "SELECT DATE(created_at) as date, COUNT(*) as count FROM projects WHERE created_at > NOW() - INTERVAL '7 days' GROUP BY DATE(created_at) ORDER BY date"
+    ).catch(() => ({ rows: [] }));
+
+    const totalP = parseInt(projects.rows[0]?.c) || 0;
+    const totalC = parseInt(constitutions.rows[0]?.c) || 0;
+    const totalA = parseInt(amendments.rows[0]?.c) || 0;
+    res.json({
+      totalProjects: totalP,
+      totalConstitutions: totalC,
+      totalAmendments: totalA,
+      totalLeaderboardEntries: parseInt(leaderboard.rows[0]?.c) || 0,
+      domainDistribution: domainRes.rows.map((r: any) => ({ domain: r.domain || "General", count: parseInt(r.count) })),
+      avgScore: Math.round(parseFloat(leaderboard.rows[0]?.avg) || 0),
+      topLaws: [
+        ...(totalC > 0 ? [{ category: "Architecture", count: totalC, avgSeverity: "medium" }] : []),
+        ...(totalA > 0 ? [{ category: "Security", count: totalA, avgSeverity: "high" }] : []),
+        ...(totalP > 0 ? [{ category: "Data", count: totalP, avgSeverity: "low" }] : []),
+      ],
+      recentActivity: activityRes.rows.map((r: any) => ({ date: r.date, count: parseInt(r.count) })),
+      platformUptime: 99.9,
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ============================================================
+// WEBHOOKS: Pipeline Completion Notifications
+// ============================================================
+async function triggerWebhooks(event: string, payload: any) {
+  try {
+    const pool = await getPgPool();
+    const result = await pool.query("SELECT * FROM webhooks WHERE event = $1 AND active = true", [event]);
+    for (const wh of result.rows) {
+      fetch(wh.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(wh.secret ? { "X-CAEOS-Secret": wh.secret } : {}) },
+        body: JSON.stringify({ event, timestamp: new Date().toISOString(), ...payload }),
+      }).catch(() => {});
+    }
+  } catch {}
+}
+
+app.get("/api/webhooks", async (req, res) => {
+  try {
+    const pool = await getPgPool();
+    const result = await pool.query("SELECT id, url, event, active, created_at FROM webhooks ORDER BY created_at DESC");
+    res.json({ webhooks: result.rows });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+app.post("/api/webhooks", async (req, res) => {
+  try {
+    const pool = await getPgPool();
+    const { url, event = "pipeline.complete", secret } = req.body;
+    if (!url) return res.status(400).json({ error: "url required" });
+    const result = await pool.query(
+      "INSERT INTO webhooks (url, event, secret, active) VALUES ($1, $2, $3, true) RETURNING *",
+      [url, event, secret || null]
+    );
+    res.json({ webhook: result.rows[0] });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete("/api/webhooks/:id", async (req, res) => {
+  try {
+    const pool = await getPgPool();
+    await pool.query("DELETE FROM webhooks WHERE id = $1", [req.params.id]);
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+app.post("/api/webhooks/test/:id", async (req, res) => {
+  try {
+    const pool = await getPgPool();
+    const result = await pool.query("SELECT * FROM webhooks WHERE id = $1", [req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ error: "not found" });
+    const wh = result.rows[0];
+    const resp = await fetch(wh.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "test", timestamp: new Date().toISOString(), message: "CAEOS Webhook Test" }),
+    });
+    res.json({ ok: resp.ok, status: resp.status });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 async function startServer() {

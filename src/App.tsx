@@ -61,7 +61,9 @@ import {
   Gavel,
   Swords,
   Dna,
-  Trophy
+  Trophy,
+  Gamepad2,
+  PieChart
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -107,6 +109,8 @@ const DebatePanel         = lazy(() => import("./components/DebatePanel").then(m
 const TestGenerator       = lazy(() => import("./components/TestGenerator").then(m => ({ default: m.TestGenerator })));
 const DNAExtractor        = lazy(() => import("./components/DNAExtractor").then(m => ({ default: m.DNAExtractor })));
 const LeaderboardPanel    = lazy(() => import("./components/LeaderboardPanel").then(m => ({ default: m.LeaderboardPanel })));
+const GameMode            = lazy(() => import("./components/GameMode").then(m => ({ default: m.GameMode })));
+const AnalyticsDashboard  = lazy(() => import("./components/AnalyticsDashboard").then(m => ({ default: m.AnalyticsDashboard })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -166,6 +170,8 @@ export default function App() {
   const [showTests, setShowTests]             = useState<boolean>(false);
   const [showDNA, setShowDNA]                 = useState<boolean>(false);
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
+  const [showGame, setShowGame]               = useState<boolean>(false);
+  const [showAnalytics, setShowAnalytics]     = useState<boolean>(false);
   const [exportingMd, setExportingMd] = useState<boolean>(false);
   const [exportingJson, setExportingJson] = useState<boolean>(false);
   const [copiedLawIdx, setCopiedLawIdx] = useState<number | null>(null);
@@ -779,6 +785,24 @@ export default function App() {
               className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-emerald-950/40 border border-emerald-900/30 text-emerald-400/70 hover:text-emerald-300 flex items-center justify-center transition-all active:scale-95 font-mono text-[12px] font-bold"
             >
               ?
+            </button>
+
+            {/* Analytics */}
+            <button
+              onClick={() => setShowAnalytics(true)}
+              title={locale === "ar" ? "لوحة التحليلات الدستورية" : "Constitutional Analytics"}
+              className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-blue-950/40 border border-blue-900/30 text-blue-400/70 hover:text-blue-300 flex items-center justify-center transition-all active:scale-95"
+            >
+              <PieChart className="h-3.5 w-3.5" />
+            </button>
+
+            {/* Game Mode */}
+            <button
+              onClick={() => setShowGame(true)}
+              title={locale === "ar" ? "الوضع التنافسي الدستوري" : "Constitutional Game Mode"}
+              className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-violet-950/40 border border-violet-900/30 text-violet-400/70 hover:text-violet-300 flex items-center justify-center transition-all active:scale-95"
+            >
+              <Gamepad2 className="h-3.5 w-3.5" />
             </button>
 
             {/* DNA Extractor */}
@@ -3690,6 +3714,27 @@ export default function App() {
             onClose={() => setShowLeaderboard(false)}
             constitution={constitution}
             projectName={projectName}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Game Mode ── */}
+      {showGame && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"><div className="h-8 w-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <GameMode
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowGame(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Analytics Dashboard ── */}
+      {showAnalytics && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"><div className="h-8 w-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <AnalyticsDashboard
+            locale={locale}
+            onClose={() => setShowAnalytics(false)}
           />
         </Suspense>
       )}
