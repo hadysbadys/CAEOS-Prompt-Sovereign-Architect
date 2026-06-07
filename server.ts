@@ -557,7 +557,7 @@ async function synthDashScope(cleanText: string, voice?: string): Promise<string
         "X-DashScope-Async": "disable"
       },
       body: JSON.stringify({
-        model: "cosyvoice-v1",
+        model: "cosyvoice-v2",
         input: { text: cleanText },
         parameters: { voice: selectedVoice, format: "mp3", sample_rate: 22050 }
       })

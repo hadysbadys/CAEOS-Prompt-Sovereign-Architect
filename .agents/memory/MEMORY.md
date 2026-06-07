@@ -16,3 +16,5 @@
 - [CAEOS Gemini AI Engine](gemini-ai-engine.md) — callGemini() مُضاف كـ fallback لـ callQwen؛ يجرب 3 models بالترتيب على 429؛ callAI() هو wrapper المُوصى به في كل endpoints؛ Gemini text gen مختلف عن TTS (quota مستقل)
 - [CAEOS AbortController](caeos-abort-controller.md) — AbortController يُنشأ في بداية كل streamAICall ويُخزَّن في abortControllerRef؛ signal يُمرَّر لـ fetch؛ cancelAIStream() تستدعي abort() وتُصفّر الحالة
 - [CAEOS v1.3 Features](caeos-v13-features.md) — v1.3 أضاف: AbortController+cancel button، elapsed timer، Markdown export button (يربط /api/ai/export-markdown الموجود)، KeyboardShortcutsPanel (K shortcut)، version unification
+- [CAEOS Electron Vite Bug](electron-vite-bug.md) — static import vite في server.ts يُسقط Electron لأن require("vite") يُستدعى عند التحميل؛ الحل: dynamic import داخل if(NODE_ENV !== production)
+- [CAEOS Array Safety](array-safety.md) — analysis.entities/risks/constraints و constitution.laws قد تكون undefined؛ يجب إضافة || [] لكل .map() عليها في App.tsx

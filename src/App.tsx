@@ -2230,7 +2230,7 @@ ${lawsText}
                     <span className="text-[11px] font-bold text-cyan-300 font-mono uppercase tracking-wider">{locale === "ar" ? "الكيانات الهندسية" : "Relational Entities"}</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {(locale === "ar" ? analysis.entitiesAr : analysis.entities).map((entity, i) => (
+                    {(locale === "ar" ? analysis.entitiesAr : analysis.entities || []).map((entity, i) => (
                       <span key={i} className="entity-tag">{entity}</span>
                     ))}
                   </div>
@@ -2245,7 +2245,7 @@ ${lawsText}
                     <span className="text-[11px] font-bold text-red-300 font-mono uppercase tracking-wider">{locale === "ar" ? "مخاطر الأمان" : "Security Risks"}</span>
                   </div>
                   <div className="space-y-1.5">
-                    {(locale === "ar" ? analysis.risksAr : analysis.risks).map((risk, i) => (
+                    {(locale === "ar" ? analysis.risksAr : analysis.risks || []).map((risk, i) => (
                       <div key={i} className="risk-tag text-[11px] text-gray-300 flex items-start gap-2">
                         <span className="text-red-400 font-mono mt-0.5 shrink-0">▸</span>
                         <span>{risk}</span>
@@ -2262,7 +2262,7 @@ ${lawsText}
                   <span>{locale === "ar" ? "القيود المادية المعمارية والضوابط الصارمة" : "Monitored Technical and Compliance Boundaries"}</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {(locale === "ar" ? analysis.constraintsAr : analysis.constraints).map((constraint, i) => (
+                  {(locale === "ar" ? analysis.constraintsAr : analysis.constraints || []).map((constraint, i) => (
                     <div key={i} className="flex items-center gap-2 bg-gray-950/50 p-2.5 rounded border border-yellow-950/10 text-xs text-gray-300">
                       <div className="h-2 w-2 rounded-full bg-yellow-400 shrink-0" />
                       <span>{constraint}</span>
@@ -2563,7 +2563,7 @@ ${lawsText}
               </div>
 
               <div className="space-y-4 pt-4">
-                {constitution.laws.map((law, idx) => {
+                {(constitution.laws || []).map((law, idx) => {
                   const lawConfig = [
                     { cls: 'law-architecture', badge: locale === "ar" ? "المعمارية" : "ARCHITECTURE", icon: "🏗️", color: "text-emerald-400", accent: "border-emerald-400/20 bg-emerald-500/5" },
                     { cls: 'law-security',     badge: locale === "ar" ? "الأمان" : "SECURITY",        icon: "🔐", color: "text-red-400",     accent: "border-red-400/20 bg-red-500/5" },
@@ -2907,7 +2907,7 @@ ${lawsText}
                     <span>Sovereign Blueprint Constraints Indicators</span>
                   </div>
                   <div className="space-y-1 pl-1 text-[11px] text-gray-400 leading-relaxed font-mono">
-                    {(locale === "ar" ? forecast.warningAr : forecast.warningEn).map((warn, wIdx) => (
+                    {(locale === "ar" ? forecast.warningAr : forecast.warningEn || []).map((warn, wIdx) => (
                       <div key={wIdx} className="flex items-start gap-1">
                         <span className="text-yellow-400">•</span>
                         <span>{warn}</span>
