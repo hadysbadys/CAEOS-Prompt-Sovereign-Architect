@@ -217,6 +217,7 @@ function getIcon() {
 }
 
 // ── App Lifecycle ──────────────────────────────────────────────────────────────
+app.setName("CAEOS");
 app.whenReady().then(async () => {
   serverProcess = startServer();
   await createWindow();

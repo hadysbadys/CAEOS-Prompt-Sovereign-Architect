@@ -5833,6 +5833,178 @@ app.post("/api/complexity-score", async (req, res) => {
   }
 });
 
+// ── SUGGESTION 1: Podcast Script Generator ────────────────────────────────────
+app.post("/api/ai/podcast-script", async (req, res) => {
+  try {
+    const { projectName, systemType, constitution, blueprint, decisions, locale } = req.body;
+    const laws = constitution?.laws || [];
+    const files = blueprint?.files || [];
+    const lang = locale === "ar" ? "Arabic (Egyptian dialect)" : "English";
+
+    const prompt = `You are a podcast script writer. Generate a conversational podcast script about this software architecture project.
+Project: "${projectName}" (${systemType})
+Constitutional Laws: ${laws.map((l: any) => l.titleEn || l.titleAr).join(", ")}
+Key Files: ${files.slice(0, 8).map((f: any) => f.path).join(", ")}
+
+Write a podcast dialogue with 6 segments alternating between "host" and "expert".
+Language: ${lang}. Keep each segment 2-3 sentences max.
+
+Return JSON: { "chunks": [ { "speaker": "host"|"expert", "text": "...", "label": "segment topic" }, ... ] }
+Make it engaging, technical but accessible. Focus on the architectural decisions and their implications.`;
+
+    const response = await openai.chat.completions.create({
+      model: "qwen-max",
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" },
+    });
+    const data = JSON.parse(response.choices[0].message.content || "{}");
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── SUGGESTION 4: PR Description Generator ────────────────────────────────────
+app.post("/api/ai/pr-description", async (req, res) => {
+  try {
+    const { constitution, blueprint, projectName, systemType, decisions, locale } = req.body;
+    const laws = constitution?.laws || [];
+    const files = blueprint?.files || [];
+    const lang = locale === "ar" ? "Arabic" : "English";
+
+    const prompt = `Write a professional GitHub Pull Request description for this project in ${lang}.
+Project: "${projectName}" (${systemType})
+Constitutional Laws: ${laws.slice(0, 4).map((l: any, i: number) => `${i + 1}. ${l.titleEn || l.titleAr}: ${(l.descriptionEn || l.descriptionAr || "").slice(0, 100)}`).join("\n")}
+Files Created: ${files.slice(0, 10).map((f: any) => f.path).join(", ")}
+Key Decisions: ${decisions?.slice(0, 3).map((d: any) => d.answer || "").join("; ")}
+
+Format with sections: ## Summary, ## Changes, ## Constitutional Compliance, ## Testing, ## Checklist.
+Use GitHub markdown. Be specific and professional. Include checkboxes in the checklist.`;
+
+    const response = await openai.chat.completions.create({
+      model: "qwen-max",
+      messages: [{ role: "user", content: prompt }],
+    });
+    const prDescription = response.choices[0].message.content || "";
+    res.json({ prDescription });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── SUGGESTION 5: ADR Generator ───────────────────────────────────────────────
+app.post("/api/ai/adr", async (req, res) => {
+  try {
+    const { constitution, blueprint, decisions, projectName, locale } = req.body;
+    const laws = constitution?.laws || [];
+    const lang = locale === "ar" ? "Arabic" : "English";
+
+    const prompt = `Generate Architectural Decision Records (ADRs) for this project in ${lang}.
+Project: "${projectName}"
+Constitutional Laws: ${laws.map((l: any) => `${l.titleEn || l.titleAr}: ${(l.descriptionEn || l.descriptionAr || "").slice(0, 120)}`).join("\n")}
+Decisions made: ${decisions?.slice(0, 4).map((d: any, i: number) => `Q${i + 1}: ${d.answer || ""}`).join("; ")}
+
+Generate 4-5 ADRs. Return JSON:
+{
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "title": "...",
+      "status": "accepted"|"proposed"|"deprecated",
+      "context": "why this decision was needed...",
+      "decision": "what was decided...",
+      "consequences": "what happens as result...",
+      "related_laws": ["law title 1", "law title 2"]
+    }
+  ]
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "qwen-max",
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" },
+    });
+    const data = JSON.parse(response.choices[0].message.content || "{}");
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── SUGGESTION 7: Tech Debt Analyzer ─────────────────────────────────────────
+app.post("/api/ai/tech-debt", async (req, res) => {
+  try {
+    const { constitution, blueprint, projectName, locale } = req.body;
+    const laws = constitution?.laws || [];
+    const files = blueprint?.files || [];
+    const lang = locale === "ar" ? "Arabic" : "English";
+
+    const prompt = `Analyze this software project for potential technical debt in ${lang}.
+Project: "${projectName}"
+Files: ${files.slice(0, 15).map((f: any) => `${f.path} (${f.type || ""})`).join(", ")}
+Constitutional Laws: ${laws.map((l: any) => l.titleEn || l.titleAr).join(", ")}
+
+Identify 5-7 technical debt items. Return JSON:
+{
+  "score": 0-100 (higher = more debt),
+  "summary": "brief summary...",
+  "estimatedDays": number,
+  "items": [
+    {
+      "severity": "critical"|"high"|"medium"|"low",
+      "title": "...",
+      "description": "...",
+      "file": "path/to/file or null",
+      "fix": "recommended fix...",
+      "effort": "1 day"|"2-3 days"|"1 week"
+    }
+  ]
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "qwen-max",
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" },
+    });
+    const data = JSON.parse(response.choices[0].message.content || "{}");
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── SUGGESTION 8: README Auto-Generator ──────────────────────────────────────
+app.post("/api/ai/readme", async (req, res) => {
+  try {
+    const { constitution, blueprint, decisions, projectName, systemType, locale } = req.body;
+    const laws = constitution?.laws || [];
+    const files = blueprint?.files || [];
+    const folders = blueprint?.folders || [];
+    const lang = locale === "ar" ? "Arabic" : "English";
+
+    const prompt = `Write a professional README.md for this software project in ${lang}.
+Project Name: "${projectName}"
+System Type: "${systemType}"
+Constitutional Laws:
+${laws.map((l: any, i: number) => `${i + 1}. ${l.titleEn || l.titleAr}: ${(l.descriptionEn || l.descriptionAr || "").slice(0, 100)}`).join("\n")}
+Project Structure: ${folders.slice(0, 10).map((f: any) => f.path || f).join(", ")}
+Key Files: ${files.slice(0, 8).map((f: any) => f.path).join(", ")}
+Hash: ${constitution?.hash?.slice(0, 16) || "N/A"}
+
+Write a comprehensive README.md with: badges, description, features, installation, usage, architecture, constitutional laws section, contributing, license.
+Use GitHub markdown. Make it professional and well-structured. Include relevant emojis.`;
+
+    const response = await openai.chat.completions.create({
+      model: "qwen-max",
+      messages: [{ role: "user", content: prompt }],
+    });
+    const readme = response.choices[0].message.content || "";
+    res.json({ readme });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 async function startServer() {
   await initializeDatabase();
   await loadKeyOverridesFromDB();

@@ -114,6 +114,13 @@ const AnalyticsDashboard  = lazy(() => import("./components/AnalyticsDashboard")
 const AutonomousBuilder   = lazy(() => import("./components/AutonomousBuilder").then(m => ({ default: m.AutonomousBuilder })));
 const MigrationAssistant  = lazy(() => import("./components/MigrationAssistant").then(m => ({ default: m.MigrationAssistant })));
 const ComplexityGauge     = lazy(() => import("./components/ComplexityGauge").then(m => ({ default: m.ComplexityGauge })));
+const PodcastPlayer       = lazy(() => import("./components/PodcastPlayer").then(m => ({ default: m.PodcastPlayer })));
+const CertificateModal    = lazy(() => import("./components/CertificateModal").then(m => ({ default: m.CertificateModal })));
+const TimelineView        = lazy(() => import("./components/TimelineView").then(m => ({ default: m.TimelineView })));
+const TechDebtModal       = lazy(() => import("./components/TechDebtModal").then(m => ({ default: m.TechDebtModal })));
+const PRDescModal         = lazy(() => import("./components/PRDescModal").then(m => ({ default: m.PRDescModal })));
+const ADRModal            = lazy(() => import("./components/ADRModal").then(m => ({ default: m.ADRModal })));
+const READMEModal         = lazy(() => import("./components/READMEModal").then(m => ({ default: m.READMEModal })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -180,6 +187,14 @@ export default function App() {
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
   const [showGame, setShowGame]               = useState<boolean>(false);
   const [showAnalytics, setShowAnalytics]     = useState<boolean>(false);
+  const [showPodcast, setShowPodcast]         = useState<boolean>(false);
+  const [showCertificate, setShowCertificate] = useState<boolean>(false);
+  const [showTimeline, setShowTimeline]       = useState<boolean>(false);
+  const [showTechDebt, setShowTechDebt]       = useState<boolean>(false);
+  const [showPRDesc, setShowPRDesc]           = useState<boolean>(false);
+  const [showADR, setShowADR]                 = useState<boolean>(false);
+  const [showREADME, setShowREADME]           = useState<boolean>(false);
+  const [pwaInstallPrompt, setPwaInstallPrompt] = useState<any>(null);
   const [exportingMd, setExportingMd] = useState<boolean>(false);
   const [exportingJson, setExportingJson] = useState<boolean>(false);
   const [copiedLawIdx, setCopiedLawIdx] = useState<number | null>(null);
@@ -425,6 +440,16 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("caeos_dark_mode", String(darkMode));
   }, [darkMode]);
+
+  // PWA Install Prompt — Suggestion 8
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setPwaInstallPrompt(e);
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
 
   // ── Pipeline State: Check for saved session on mount ──
   useEffect(() => {
@@ -2875,8 +2900,126 @@ export default function App() {
                         <><BookOpen className="h-3.5 w-3.5" /><span>{locale === "ar" ? "📓 Obsidian" : "📓 Obsidian"}</span></>
                       )}
                     </button>
+
+                    {/* ── الاقتراحات الثمانية ─────────────────────── */}
+
+                    {/* 1: Podcast Generator */}
+                    <button
+                      onClick={() => setShowPodcast(true)}
+                      disabled={!constitution || !blueprint}
+                      title={locale === "ar" ? "بودكاست صوتي من المعمارية" : "Generate Architecture Podcast"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-400/50 text-emerald-400 hover:text-emerald-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span>🎙</span>
+                      <span>{locale === "ar" ? "بودكاست" : "Podcast"}</span>
+                    </button>
+
+                    {/* 2: Certificate */}
+                    <button
+                      onClick={() => setShowCertificate(true)}
+                      disabled={!constitution}
+                      title={locale === "ar" ? "شهادة الامتثال الدستوري" : "Constitutional Compliance Certificate"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 hover:border-amber-400/50 text-amber-400 hover:text-amber-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span>🏆</span>
+                      <span>{locale === "ar" ? "الشهادة" : "Certificate"}</span>
+                    </button>
+
+                    {/* 3: Timeline / Gantt */}
+                    <button
+                      onClick={() => setShowTimeline(true)}
+                      disabled={!blueprint}
+                      title={locale === "ar" ? "الجدول الزمني للمشروع" : "Project Timeline / Gantt"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 hover:border-cyan-400/50 text-cyan-400 hover:text-cyan-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span>📅</span>
+                      <span>{locale === "ar" ? "الجانت" : "Gantt"}</span>
+                    </button>
+
+                    {/* 4: Tech Debt */}
+                    <button
+                      onClick={() => setShowTechDebt(true)}
+                      disabled={!blueprint || !constitution}
+                      title={locale === "ar" ? "محلل الديون التقنية" : "Tech Debt Analyzer"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 hover:border-orange-400/50 text-orange-400 hover:text-orange-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span>🔍</span>
+                      <span>{locale === "ar" ? "الديون" : "Tech Debt"}</span>
+                    </button>
+
+                    {/* 5: PR Description */}
+                    <button
+                      onClick={() => setShowPRDesc(true)}
+                      disabled={!constitution || !blueprint}
+                      title={locale === "ar" ? "وصف Pull Request للـ GitHub" : "GitHub PR Description"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 border border-pink-500/30 hover:border-pink-400/50 text-pink-400 hover:text-pink-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span>📋</span>
+                      <span>PR Desc</span>
+                    </button>
+
+                    {/* 6: ADR */}
+                    <button
+                      onClick={() => setShowADR(true)}
+                      disabled={!constitution}
+                      title={locale === "ar" ? "سجلات القرارات المعمارية" : "Architectural Decision Records"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 hover:border-teal-400/50 text-teal-400 hover:text-teal-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span>📖</span>
+                      <span>ADR</span>
+                    </button>
+
+                    {/* 7: README Generator */}
+                    <button
+                      onClick={() => setShowREADME(true)}
+                      disabled={!constitution || !blueprint}
+                      title={locale === "ar" ? "ولّد README.md احترافي" : "Generate Professional README"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/30 hover:border-violet-400/50 text-violet-400 hover:text-violet-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <span>📝</span>
+                      <span>README</span>
+                    </button>
+
+                    {/* 8: PWA Install */}
+                    {pwaInstallPrompt && (
+                      <button
+                        onClick={async () => {
+                          pwaInstallPrompt.prompt();
+                          const { outcome } = await pwaInstallPrompt.userChoice;
+                          if (outcome === "accepted") {
+                            addToast("success", locale === "ar" ? "✅ تم تثبيت التطبيق!" : "✅ App installed!");
+                            setPwaInstallPrompt(null);
+                          }
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-500/20 border border-indigo-500/50 text-indigo-300 text-[11px] font-mono font-bold animate-pulse hover:animate-none hover:bg-indigo-500/30 transition-all cursor-pointer"
+                      >
+                        <span>📱</span>
+                        <span>{locale === "ar" ? "تثبيت التطبيق" : "Install App"}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
+
+                {/* ── Timeline Modal (inline) ── */}
+                {showTimeline && blueprint && (
+                  <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+                    <div className="bg-[#05080f] border border-cyan-900/40 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-[0_0_60px_rgba(6,182,212,0.08)]">
+                      <div className="flex items-center justify-between px-5 py-4 border-b border-cyan-950/40 shrink-0">
+                        <span className="text-sm font-black text-white font-mono">
+                          {locale === "ar" ? "📅 الجدول الزمني للمشروع" : "📅 Project Timeline / Gantt"}
+                        </span>
+                        <button onClick={() => setShowTimeline(false)} className="h-8 w-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-gray-500 hover:text-white transition-all cursor-pointer">
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                      </div>
+                      <div className="flex-1 overflow-auto p-5">
+                        <Suspense fallback={<div className="text-center py-10 text-gray-600 font-mono text-xs">Loading...</div>}>
+                          <TimelineView blueprint={blueprint} constitution={constitution} decisions={answers} projectName={projectName} locale={locale} />
+                        </Suspense>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* ── Code Generator Modal ── */}
                 {showCodegenModal && codegenResult && (
@@ -4065,6 +4208,101 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* ══════ الاقتراحات الثمانية — Modals ══════ */}
+
+      {/* 1: Podcast Player */}
+      {showPodcast && constitution && blueprint && (
+        <Suspense fallback={null}>
+          <PodcastPlayer
+            constitution={constitution}
+            blueprint={blueprint}
+            projectName={projectName}
+            systemType={systemType}
+            decisions={Object.entries(answers).map(([k, v]) => ({ question: k, answer: v }))}
+            locale={locale}
+            onClose={() => setShowPodcast(false)}
+            addToast={addToast}
+          />
+        </Suspense>
+      )}
+
+      {/* 2: Certificate */}
+      {showCertificate && constitution && (
+        <Suspense fallback={null}>
+          <CertificateModal
+            constitution={constitution}
+            blueprint={blueprint}
+            projectName={projectName}
+            systemType={systemType}
+            locale={locale}
+            onClose={() => setShowCertificate(false)}
+            addToast={addToast}
+          />
+        </Suspense>
+      )}
+
+      {/* 4: Tech Debt */}
+      {showTechDebt && (
+        <Suspense fallback={null}>
+          <TechDebtModal
+            constitution={constitution}
+            blueprint={blueprint}
+            projectName={projectName}
+            locale={locale}
+            onClose={() => setShowTechDebt(false)}
+            addToast={addToast}
+          />
+        </Suspense>
+      )}
+
+      {/* 5: PR Description */}
+      {showPRDesc && (
+        <Suspense fallback={null}>
+          <PRDescModal
+            constitution={constitution}
+            blueprint={blueprint}
+            projectName={projectName}
+            systemType={systemType}
+            decisions={Object.entries(answers).map(([k, v]) => ({ question: k, answer: v }))}
+            locale={locale}
+            onClose={() => setShowPRDesc(false)}
+            addToast={addToast}
+          />
+        </Suspense>
+      )}
+
+      {/* 6: ADR */}
+      {showADR && (
+        <Suspense fallback={null}>
+          <ADRModal
+            constitution={constitution}
+            blueprint={blueprint}
+            decisions={Object.entries(answers).map(([k, v]) => ({ question: k, answer: v }))}
+            projectName={projectName}
+            locale={locale}
+            onClose={() => setShowADR(false)}
+            addToast={addToast}
+          />
+        </Suspense>
+      )}
+
+      {/* 7: README */}
+      {showREADME && (
+        <Suspense fallback={null}>
+          <READMEModal
+            constitution={constitution}
+            blueprint={blueprint}
+            decisions={Object.entries(answers).map(([k, v]) => ({ question: k, answer: v }))}
+            projectName={projectName}
+            systemType={systemType}
+            locale={locale}
+            onClose={() => setShowREADME(false)}
+            addToast={addToast}
+          />
+        </Suspense>
+      )}
+
     </div>
   );
 }
