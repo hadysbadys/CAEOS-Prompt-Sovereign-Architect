@@ -27074,9 +27074,6 @@ var rateLimit = (passedOptions) => {
 };
 var rate_limit_default = rateLimit;
 
-// server.ts
-var import_pg = __toESM(require("pg"), 1);
-
 // node_modules/zod/v4/classic/external.js
 var external_exports = {};
 __export(external_exports, {
@@ -42308,7 +42305,26 @@ function zipSync(data, opts) {
 }
 
 // server.ts
-var { Pool } = import_pg.default;
+var _pgPool = null;
+async function getPgPool() {
+  if (_pgPool) return _pgPool;
+  try {
+    const pg = await import("pg");
+    const Pool = pg.default?.Pool ?? pg.Pool;
+    if (!Pool) throw new Error("pg.Pool not found");
+    const pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 5e3
+    });
+    pool.on("error", (err2) => console.error("[CAEOS] PostgreSQL pool error:", err2.message));
+    _pgPool = pool;
+    return _pgPool;
+  } catch (e) {
+    console.warn("[CAEOS] pg not available:", e.message, "\u2014 DB features disabled (Electron/offline mode)");
+    return null;
+  }
+}
 import_dotenv.default.config();
 var app = (0, import_express.default)();
 app.set("trust proxy", 1);
@@ -42368,15 +42384,12 @@ async function loadKeyOverridesFromDB() {
   }
 }
 var _dbUrl = process.env.DATABASE_URL;
-var db = _dbUrl ? (() => {
-  const p = new Pool({ connectionString: _dbUrl, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 5e3 });
-  p.on("error", (err2) => console.error("[CAEOS] PostgreSQL pool error:", err2.message));
-  return p;
-})() : null;
 if (!_dbUrl) console.warn("[CAEOS] DATABASE_URL not set \u2014 database features disabled (Electron/offline mode)");
 async function dbQuery(sql, params) {
-  if (!db) return { rows: [], rowCount: 0 };
-  return db.query(sql, params);
+  if (!_dbUrl) return { rows: [], rowCount: 0 };
+  const pool = await getPgPool();
+  if (!pool) return { rows: [], rowCount: 0 };
+  return pool.query(sql, params);
 }
 var aiLimiter = rate_limit_default({
   windowMs: 60 * 1e3,
@@ -45293,6 +45306,77 @@ Rules:
     });
   }
 });
+app.post("/api/ai/judge", aiLimiter, async (req, res) => {
+  const { code, constitution } = req.body;
+  if (!code || !constitution) return res.status(400).json({ error: "code and constitution required" });
+  if (!isAIAvailable()) {
+    return res.json({
+      compliant: false,
+      score: 55,
+      verdict: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0627\u0644\u062A\u062D\u0642\u0642 \u2014 \u0645\u062D\u0631\u0643 \u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u063A\u064A\u0631 \u0645\u062A\u0635\u0644",
+      violations: [{
+        law: "Unknown (Simulation Mode)",
+        violation: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u062D\u0644\u064A\u0644 \u0627\u0644\u0643\u0648\u062F \u0628\u062F\u0648\u0646 \u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A",
+        severity: "MEDIUM",
+        suggestion: "\u0642\u0645 \u0628\u062A\u0648\u0635\u064A\u0644 \u0645\u0641\u062A\u0627\u062D DASHSCOPE_API_KEY \u0623\u0648 GEMINI_API_KEY",
+        lineHint: ""
+      }],
+      summary: "\u0648\u0636\u0639 \u0627\u0644\u0645\u062D\u0627\u0643\u0627\u0629 \u2014 \u0644\u0627 \u064A\u0648\u062C\u062F \u062A\u062D\u0644\u064A\u0644 \u062D\u0642\u064A\u0642\u064A"
+    });
+  }
+  try {
+    const laws = (constitution.laws || []).map(
+      (l, i) => `${i + 1}. [${l.category || "General"}] ${l.titleAr || l.titleEn}: ${l.bodyAr || l.bodyEn}`
+    ).join("\n");
+    const prompt = `You are the CAEOS Constitutional Judge. Your job is to analyze code and determine if it violates the engineering constitution's laws.
+
+CONSTITUTION LAWS:
+${laws}
+
+CODE TO JUDGE:
+\`\`\`
+${code.slice(0, 4e3)}
+\`\`\`
+
+Analyze the code against EACH law. Return a JSON object with this EXACT structure (no markdown, no extra text):
+{
+  "compliant": boolean,
+  "score": number (0-100, where 100 = fully compliant),
+  "verdict": "one-line verdict in Arabic",
+  "violations": [
+    {
+      "law": "name of the violated law",
+      "violation": "specific explanation of how the code violates this law (in Arabic)",
+      "severity": "CRITICAL|HIGH|MEDIUM|LOW",
+      "suggestion": "concrete suggestion to fix this violation (in Arabic)",
+      "lineHint": "approximate code snippet or line that shows the violation"
+    }
+  ],
+  "summary": "2-3 sentence Arabic summary of the overall constitutional compliance assessment"
+}
+
+If the code is fully compliant, return violations as empty array [].
+Be precise, specific, and technical. Focus on actual violations, not style preferences.`;
+    const result = await callAI(prompt);
+    let parsed;
+    try {
+      const jsonMatch = result.match(/\{[\s\S]*\}/);
+      parsed = JSON.parse(jsonMatch?.[0] || result);
+    } catch {
+      parsed = {
+        compliant: false,
+        score: 50,
+        verdict: "\u062A\u0639\u0630\u0651\u0631 \u062A\u062D\u0644\u064A\u0644 \u0627\u0644\u0627\u0633\u062A\u062C\u0627\u0628\u0629",
+        violations: [],
+        summary: result.slice(0, 500)
+      };
+    }
+    res.json(parsed);
+  } catch (err2) {
+    console.error("[Judge] Error:", err2.message);
+    res.status(500).json({ error: err2.message });
+  }
+});
 app.post("/api/export/obsidian", async (req, res) => {
   try {
     const { constitution, blueprint, forecast, decisions, analysis, projectName, projectIntent, locale } = req.body;
@@ -46180,8 +46264,110 @@ ${law.bodyAr || law.bodyEn || ""}
     if (!res.headersSent) res.status(500).json({ error: err2.message || "GitHub export failed" });
   }
 });
+app.get("/api/marketplace", async (req, res) => {
+  try {
+    if (!db) return res.json({ constitutions: [] });
+    const { domain: domain2, search } = req.query;
+    let q = `SELECT * FROM marketplace_constitutions`;
+    const params = [];
+    const where = [];
+    if (domain2) {
+      params.push(domain2);
+      where.push(`domain = $${params.length}`);
+    }
+    if (search) {
+      params.push(`%${search}%`);
+      where.push(`(title ILIKE $${params.length} OR description ILIKE $${params.length} OR author_name ILIKE $${params.length})`);
+    }
+    if (where.length) q += ` WHERE ${where.join(" AND ")}`;
+    q += ` ORDER BY is_featured DESC, stars_count DESC, created_at DESC`;
+    const result = await dbQuery(q, params);
+    res.json({ constitutions: result.rows });
+  } catch (err2) {
+    res.status(500).json({ error: err2.message });
+  }
+});
+app.post("/api/marketplace/publish", async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ error: "Database unavailable" });
+    const { title, description, domain: domain2, constitution, author_name, project_name, locale } = req.body;
+    if (!title || !constitution) return res.status(400).json({ error: "title and constitution required" });
+    const laws = constitution?.laws || [];
+    const hash2 = constitution?.hash || `CAEOS-${domain2?.toUpperCase().slice(0, 4) || "GEN"}-${Date.now().toString(36).toUpperCase()}`;
+    const result = await dbQuery(
+      `INSERT INTO marketplace_constitutions (title, description, domain, constitution_hash, laws, author_name, project_name, locale)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [title, description || "", domain2 || "General", hash2, JSON.stringify(laws), author_name || "\u0645\u062C\u0647\u0648\u0644", project_name || "", locale || "ar"]
+    );
+    res.json({ success: true, id: result.rows[0]?.id });
+  } catch (err2) {
+    res.status(500).json({ error: err2.message });
+  }
+});
+app.post("/api/marketplace/fork/:id", async (req, res) => {
+  try {
+    if (!db) return res.json({ success: true });
+    const { id } = req.params;
+    await dbQuery(`UPDATE marketplace_constitutions SET forks_count = forks_count + 1 WHERE id = $1`, [id]);
+    res.json({ success: true });
+  } catch (err2) {
+    res.status(500).json({ error: err2.message });
+  }
+});
+app.post("/api/marketplace/star/:id", async (req, res) => {
+  try {
+    if (!_dbUrl) return res.json({ success: true });
+    const { id } = req.params;
+    await dbQuery(`UPDATE marketplace_constitutions SET stars_count = stars_count + 1 WHERE id = $1`, [id]);
+    res.json({ success: true });
+  } catch (err2) {
+    res.status(500).json({ error: err2.message });
+  }
+});
+app.post("/api/ai/debate", aiLimiter, async (req, res) => {
+  try {
+    const { intent = "", recommendations = [] } = req.body;
+    const recSummary = Array.isArray(recommendations) ? recommendations.map((r) => `${r.nodeName}: ${r.rationaleAr || r.rationaleEn || ""}`).join("; ") : "";
+    const prompt = `\u0623\u0646\u062A \u0645\u062D\u0643\u0651\u0645 \u0641\u064A \u0646\u0642\u0627\u0634 \u0647\u0646\u062F\u0633\u064A \u0628\u064A\u0646 \u062E\u0628\u064A\u0631\u064E\u064A\u0646 \u0645\u0639\u0645\u0627\u0631\u064A\u064E\u0651\u064A\u0646.
+\u0627\u0644\u0645\u0634\u0631\u0648\u0639: ${intent}
+\u0627\u0644\u062A\u0648\u0635\u064A\u0627\u062A \u0627\u0644\u062D\u0627\u0644\u064A\u0629: ${recSummary || "\u063A\u064A\u0631 \u0645\u062D\u062F\u062F\u0629"}
+
+\u0635\u0650\u063A \u0645\u0646\u0627\u0638\u0631\u0629 \u0645\u0639\u0645\u0627\u0631\u064A\u0629 \u0648\u0627\u0642\u0639\u064A\u0629 \u0628\u064A\u0646 \u062E\u064A\u0627\u0631\u064A\u0652\u0646 \u0645\u062E\u062A\u0644\u0641\u064A\u0652\u0646.
+\u0627\u062C\u0639\u0644 \u0643\u0644 \u062E\u0628\u064A\u0631 \u064A\u0642\u062F\u0645 \u062D\u062C\u0629 \u0645\u0642\u0646\u0639\u0629 \u0648\u0648\u0627\u0642\u0639\u064A\u0629.
+
+\u0623\u0639\u062F JSON ONLY:
+{
+  "title": "\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0645\u0646\u0627\u0638\u0631\u0629 \u0628\u0627\u0644\u0639\u0631\u0628\u064A",
+  "question": "\u0627\u0644\u0633\u0624\u0627\u0644 \u0627\u0644\u062C\u0648\u0647\u0631\u064A \u0628\u0627\u0644\u0639\u0631\u0628\u064A",
+  "architectureA": {
+    "name": "\u0627\u0633\u0645 \u0627\u0644\u0645\u0639\u0645\u0627\u0631\u064A\u0629 \u0627\u0644\u0623\u0648\u0644\u0649 (\u0645\u062B\u0627\u0644: Microservices)",
+    "debater": "Phoenix",
+    "argumentAr": "\u062D\u062C\u0629 \u0645\u0642\u0646\u0639\u0629 \u0645\u0646 2-3 \u062C\u0645\u0644 \u0628\u0627\u0644\u0639\u0631\u0628\u064A",
+    "proAr": ["\u0645\u064A\u0632\u0629 1", "\u0645\u064A\u0632\u0629 2", "\u0645\u064A\u0632\u0629 3"],
+    "conAr": ["\u0639\u064A\u0628 1", "\u0639\u064A\u0628 2"]
+  },
+  "architectureB": {
+    "name": "\u0627\u0633\u0645 \u0627\u0644\u0645\u0639\u0645\u0627\u0631\u064A\u0629 \u0627\u0644\u062B\u0627\u0646\u064A\u0629 (\u0645\u062B\u0627\u0644: Monolith)",
+    "debater": "Titan",
+    "argumentAr": "\u062D\u062C\u0629 \u0645\u0642\u0646\u0639\u0629 \u0645\u0646 2-3 \u062C\u0645\u0644 \u0628\u0627\u0644\u0639\u0631\u0628\u064A",
+    "proAr": ["\u0645\u064A\u0632\u0629 1", "\u0645\u064A\u0632\u0629 2", "\u0645\u064A\u0632\u0629 3"],
+    "conAr": ["\u0639\u064A\u0628 1", "\u0639\u064A\u0628 2"]
+  }
+}`;
+    const raw = await callAI(prompt, true);
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = { title: "\u0645\u0646\u0627\u0638\u0631\u0629 \u0627\u0644\u0645\u0639\u0645\u0627\u0631\u064A\u0627\u062A", question: "\u0645\u0627 \u0647\u064A \u0623\u0641\u0636\u0644 \u0645\u0639\u0645\u0627\u0631\u064A\u0629 \u0644\u0645\u0634\u0631\u0648\u0639\u0643\u061F", architectureA: { name: "Microservices", debater: "Phoenix", argumentAr: "\u0627\u0644\u0628\u0646\u064A\u0629 \u0627\u0644\u0645\u0635\u063A\u0631\u0629 \u062A\u062A\u064A\u062D \u0627\u0644\u062A\u0637\u0648\u064A\u0631 \u0627\u0644\u0645\u0633\u062A\u0642\u0644 \u0648\u0627\u0644\u062A\u0648\u0633\u0639 \u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0626\u064A.", proAr: ["\u062A\u0648\u0633\u0639 \u0645\u0633\u062A\u0642\u0644", "\u0646\u0634\u0631 \u0645\u0631\u0646", "\u062A\u0642\u0646\u064A\u0627\u062A \u0645\u062A\u0639\u062F\u062F\u0629"], conAr: ["\u062A\u0639\u0642\u064A\u062F \u0639\u0627\u0644\u064D", "\u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0628\u0646\u064A\u0629 \u0627\u0644\u062A\u062D\u062A\u064A\u0629"] }, architectureB: { name: "Modular Monolith", debater: "Titan", argumentAr: "\u0627\u0644\u0645\u0648\u0646\u0648\u0644\u064A\u062A \u0627\u0644\u0645\u0639\u064A\u0627\u0631\u064A \u064A\u0628\u062F\u0623 \u0628\u0633\u064A\u0637\u0627\u064B \u0648\u064A\u062A\u0637\u0648\u0631 \u0628\u062B\u0642\u0629.", proAr: ["\u0628\u0633\u0627\u0637\u0629 \u0627\u0644\u0646\u0634\u0631", "\u0623\u062F\u0627\u0621 \u0639\u0627\u0644\u064D", "\u062A\u0637\u0648\u064A\u0631 \u0633\u0631\u064A\u0639"], conAr: ["\u0635\u0639\u0648\u0628\u0629 \u0627\u0644\u062A\u0648\u0633\u0639 \u0644\u0627\u062D\u0642\u0627\u064B", "\u0627\u0642\u062A\u0631\u0627\u0646 \u0627\u0644\u0643\u0648\u062F"] } };
+    }
+    res.json(parsed);
+  } catch (err2) {
+    res.status(500).json({ error: err2.message });
+  }
+});
 async function initializeDatabase() {
-  if (!db) {
+  if (!_dbUrl) {
     console.log("[DB] Skipping DB init \u2014 no DATABASE_URL (Electron/offline mode)");
     return;
   }
@@ -46273,6 +46459,62 @@ async function initializeDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_cv_project_id ON constitution_versions(project_id);
       CREATE INDEX IF NOT EXISTS idx_cv_intent_hash ON constitution_versions(project_intent_hash);
+
+      CREATE TABLE IF NOT EXISTS marketplace_constitutions (
+        id SERIAL PRIMARY KEY,
+        title VARCHAR(255) NOT NULL,
+        description TEXT,
+        domain VARCHAR(100) DEFAULT 'General',
+        constitution_hash VARCHAR(120),
+        laws JSONB DEFAULT '[]',
+        author_name VARCHAR(255) DEFAULT '\u0645\u062C\u0647\u0648\u0644',
+        project_name VARCHAR(255),
+        forks_count INTEGER DEFAULT 0,
+        stars_count INTEGER DEFAULT 0,
+        is_featured BOOLEAN DEFAULT FALSE,
+        locale VARCHAR(10) DEFAULT 'ar',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_mkt_domain   ON marketplace_constitutions(domain);
+      CREATE INDEX IF NOT EXISTS idx_mkt_featured ON marketplace_constitutions(is_featured);
+
+      INSERT INTO marketplace_constitutions (title,description,domain,constitution_hash,laws,author_name,project_name,forks_count,stars_count,is_featured,locale) VALUES
+      (
+        '\u062F\u0633\u062A\u0648\u0631 \u0645\u0646\u0635\u0629 \u0627\u0644\u0633\u0648\u0642 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A \u0627\u0644\u0633\u064A\u0627\u062F\u064A',
+        '\u062F\u0633\u062A\u0648\u0631 \u0647\u0646\u062F\u0633\u064A \u0645\u064F\u062E\u062A\u0628\u064E\u0631 \u0644\u0628\u0646\u0627\u0621 \u0645\u0646\u0635\u0627\u062A \u062A\u062C\u0627\u0631\u0629 \u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A\u0629 \u0639\u0627\u0644\u064A\u0629 \u0627\u0644\u0623\u062F\u0627\u0621 \u0645\u0639 \u0641\u0635\u0644 \u0635\u0627\u0631\u0645 \u0628\u064A\u0646 \u0627\u0644\u0645\u062D\u0641\u0638\u0629 \u0648\u0627\u0644\u0645\u062F\u0641\u0648\u0639\u0627\u062A \u0648\u0627\u0644\u0645\u062E\u0632\u0648\u0646.',
+        'Marketplace','CAEOS-MKTPLACE-A1F3',
+        '[{"titleAr":"\u0641\u0635\u0644 \u0627\u0644\u062E\u062F\u0645\u0627\u062A \u0627\u0644\u0645\u0627\u0644\u064A\u0629","titleEn":"Financial Services Isolation","bodyAr":"\u064A\u064F\u062D\u0638\u0631 \u062F\u0645\u062C \u0645\u0646\u0637\u0642 \u0627\u0644\u0645\u062D\u0641\u0638\u0629 \u0645\u0639 \u0645\u0646\u0637\u0642 \u0639\u0631\u0636 \u0627\u0644\u0645\u0646\u062A\u062C\u0627\u062A \u0641\u064A \u0623\u064A \u0637\u0628\u0642\u0629.","bodyEn":"Wallet logic must never be co-located with product display logic.","category":"Architecture","severity":"CRITICAL"},{"titleAr":"\u0642\u0627\u0646\u0648\u0646 \u062B\u0628\u0627\u062A \u0627\u0644\u0645\u062E\u0632\u0648\u0646","titleEn":"Inventory Immutability Law","bodyAr":"\u0643\u0644 \u062A\u0639\u062F\u064A\u0644 \u0639\u0644\u0649 \u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u064A\u062C\u0628 \u0623\u0646 \u064A\u0645\u0631 \u0639\u0628\u0631 Event Queue \u0645\u0639 Audit Log \u0625\u0644\u0632\u0627\u0645\u064A.","bodyEn":"Every inventory mutation must pass through an event queue with mandatory audit log.","category":"Data Integrity","severity":"HIGH"},{"titleAr":"\u062D\u0645\u0627\u064A\u0629 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0634\u062A\u0631\u064A","titleEn":"Buyer Data Protection","bodyAr":"\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062F\u0641\u0639 \u0644\u0627 \u062A\u064F\u062E\u0632\u064E\u0651\u0646 \u0645\u062D\u0644\u064A\u0627\u064B \u0623\u0628\u062F\u0627\u064B \u2014 \u062A\u064F\u0645\u0631\u064E\u0651\u0631 \u0641\u0642\u0637 \u0644\u0644\u0640 Payment Gateway \u0627\u0644\u0645\u0634\u0641\u064E\u0651\u0631.","bodyEn":"Payment data must never be stored locally; passed only to encrypted gateway.","category":"Security","severity":"CRITICAL"},{"titleAr":"\u0648\u0627\u062C\u0647\u0629 \u0627\u0644\u0628\u0627\u0626\u0639 \u0627\u0644\u0645\u0639\u0632\u0648\u0644\u0629","titleEn":"Seller Interface Isolation","bodyAr":"\u0644\u0648\u062D\u0629 \u062A\u062D\u0643\u0645 \u0627\u0644\u0628\u0627\u0626\u0639 \u062A\u0639\u0645\u0644 \u0639\u0644\u0649 subdomain \u0645\u0646\u0641\u0635\u0644 \u0645\u0639 JWT \u0645\u0633\u062A\u0642\u0644.","bodyEn":"Seller dashboard operates on isolated subdomain with independent JWT.","category":"Security","severity":"HIGH"}]',
+        '\u0645. \u0633\u0644\u064A\u0645\u0627\u0646 \u0628\u0646 \u0635\u0642\u0631','SovereignMarket v2.0',47,128,TRUE,'ar'
+      ),
+      (
+        'SaaS Constitutional Framework',
+        'A battle-tested engineering constitution for multi-tenant SaaS platforms with strict data isolation and scalable billing architecture.',
+        'SaaS','CAEOS-SAAS-B7E2',
+        '[{"titleAr":"\u0639\u0632\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0628\u064A\u0646 \u0627\u0644\u0645\u0633\u062A\u0623\u062C\u0631\u064A\u0646","titleEn":"Multi-Tenant Data Isolation","bodyAr":"\u0643\u0644 \u0639\u0645\u0644\u064A\u0629 \u0642\u0631\u0627\u0621\u0629/\u0643\u062A\u0627\u0628\u0629 \u0644\u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u064A\u062C\u0628 \u0623\u0646 \u062A\u062A\u0636\u0645\u0646 tenant_id \u0641\u064A \u0627\u0644\u0640 WHERE clause.","bodyEn":"Every database read/write must include tenant_id in WHERE clause \u2014 no exceptions.","category":"Security","severity":"CRITICAL"},{"titleAr":"\u0642\u0627\u0646\u0648\u0646 \u0627\u0644\u0641\u0648\u062A\u0631\u0629 \u0627\u0644\u0645\u0646\u0641\u0635\u0644\u0629","titleEn":"Billing Separation Law","bodyAr":"\u062E\u062F\u0645\u0629 \u0627\u0644\u0641\u0648\u062A\u0631\u0629 \u0645\u0633\u062A\u0642\u0644\u0629 \u062A\u0645\u0627\u0645\u0627\u064B \u0639\u0646 \u062E\u062F\u0645\u0629 \u0627\u0644\u0645\u0646\u062A\u062C \u2014 \u062A\u062A\u0648\u0627\u0635\u0644\u0627\u0646 \u0641\u0642\u0637 \u0639\u0628\u0631 Events \u0645\u0648\u062B\u064E\u0651\u0642\u0629.","bodyEn":"Billing service is independent from product service \u2014 communication via documented events only.","category":"Architecture","severity":"HIGH"},{"titleAr":"API Rate Limiting \u0627\u0644\u0635\u0627\u0631\u0645","titleEn":"Strict API Rate Limiting","bodyAr":"\u0643\u0644 endpoint \u064A\u062D\u0645\u064A \u0646\u0641\u0633\u0647 \u0628\u0640 per-tenant rate limit \u0645\u0639 sliding window.","bodyEn":"Every endpoint must protect itself with per-tenant rate limiting using sliding window.","category":"Performance","severity":"HIGH"},{"titleAr":"Feature Flags \u0627\u0644\u0625\u0644\u0632\u0627\u0645\u064A\u0629","titleEn":"Mandatory Feature Flags","bodyAr":"\u0623\u064A \u0645\u064A\u0632\u0629 \u062C\u062F\u064A\u062F\u0629 \u062A\u064F\u0637\u0644\u064E\u0642 \u0639\u0628\u0631 Feature Flag \u0641\u0642\u0637 \u2014 \u0644\u0627 big-bang deployment.","bodyEn":"Any new feature is released via Feature Flag only \u2014 no big-bang deployment.","category":"Governance","severity":"MEDIUM"}]',
+        'Arch. Team','CloudSovereign SaaS',89,203,TRUE,'en'
+      ),
+      (
+        '\u062F\u0633\u062A\u0648\u0631 \u0627\u0644\u0646\u0638\u0627\u0645 \u0627\u0644\u0637\u0628\u064A \u0627\u0644\u062D\u0643\u0648\u0645\u064A',
+        '\u062F\u0633\u062A\u0648\u0631 \u0645\u064F\u0639\u062A\u0645\u064E\u062F \u0644\u0628\u0646\u0627\u0621 \u0627\u0644\u0623\u0646\u0638\u0645\u0629 \u0627\u0644\u0637\u0628\u064A\u0629 \u0627\u0644\u062D\u0643\u0648\u0645\u064A\u0629 \u0645\u0639 \u0627\u0645\u062A\u062B\u0627\u0644 \u0643\u0627\u0645\u0644 \u0644\u0645\u0639\u0627\u064A\u064A\u0631 HL7 FHIR \u0648\u062D\u0645\u0627\u064A\u0629 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0631\u0636\u0649.',
+        'Healthcare','CAEOS-HLTH-C4D9',
+        '[{"titleAr":"\u0633\u0631\u064A\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0637\u0628\u064A\u0629 \u0627\u0644\u0645\u0637\u0644\u0642\u0629","titleEn":"Absolute Medical Data Confidentiality","bodyAr":"\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0631\u064A\u0636 \u0644\u0627 \u062A\u062E\u0631\u062C \u0645\u0646 \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0625\u0644\u0627 \u0628\u0639\u062F \u0627\u0644\u062A\u0634\u0641\u064A\u0631 \u0627\u0644\u0643\u0627\u0645\u0644 \u0648\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0627\u0644\u0637\u0627\u0644\u0628 \u0648\u0633\u0628\u0628 \u0627\u0644\u0637\u0644\u0628.","bodyEn":"Patient data only leaves the database fully encrypted with requester identity and reason logged.","category":"Security","severity":"CRITICAL"},{"titleAr":"\u0645\u0639\u064A\u0627\u0631 HL7 FHIR \u0627\u0644\u0625\u0644\u0632\u0627\u0645\u064A","titleEn":"Mandatory HL7 FHIR Standard","bodyAr":"\u0643\u0644 \u062A\u0628\u0627\u062F\u0644 \u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0637\u0628\u064A\u0629 \u064A\u0633\u062A\u062E\u062F\u0645 \u062A\u0646\u0633\u064A\u0642 HL7 FHIR R4 \u062F\u0648\u0646 \u0627\u0633\u062A\u062B\u0646\u0627\u0621.","bodyEn":"All medical data exchange uses HL7 FHIR R4 format without exception.","category":"Compliance","severity":"CRITICAL"},{"titleAr":"\u0642\u0627\u0646\u0648\u0646 \u0627\u0644\u0645\u0633\u0624\u0648\u0644\u064A\u0629 \u0627\u0644\u0633\u0631\u064A\u0631\u064A\u0629","titleEn":"Clinical Accountability Law","bodyAr":"\u0643\u0644 \u0625\u062C\u0631\u0627\u0621 \u0637\u0628\u064A \u064A\u064F\u0633\u062C\u064E\u0651\u0644 \u0641\u064A Audit Trail \u063A\u064A\u0631 \u0642\u0627\u0628\u0644 \u0644\u0644\u062D\u0630\u0641 \u0645\u0639 timestamp \u0648\u0647\u0648\u064A\u0629 \u0627\u0644\u0645\u0633\u0624\u0648\u0644.","bodyEn":"Every clinical action is recorded in an immutable audit trail with timestamp and responsible identity.","category":"Governance","severity":"CRITICAL"}]',
+        '\u062F. \u0645\u062D\u0645\u062F \u0627\u0644\u0642\u062D\u0637\u0627\u0646\u064A','MediGov System',23,67,TRUE,'ar'
+      ),
+      (
+        'Fintech Payment Engine Constitution',
+        'Constitutional framework for high-throughput payment processing with PCI-DSS compliance and real-time fraud detection.',
+        'Fintech','CAEOS-FINT-D2A8',
+        '[{"titleAr":"PCI-DSS \u0627\u0644\u0627\u0645\u062A\u062B\u0627\u0644 \u0627\u0644\u0645\u0637\u0644\u0642","titleEn":"Absolute PCI-DSS Compliance","bodyAr":"\u0644\u0627 \u062A\u064F\u062E\u0632\u064E\u0651\u0646 \u0623\u0631\u0642\u0627\u0645 \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062A \u0623\u0628\u062F\u0627\u064B \u2014 \u064A\u064F\u0633\u062A\u062E\u062F\u064E\u0645 tokenization \u062D\u0635\u0631\u0627\u064B \u0645\u0639 \u0645\u0632\u0648\u0650\u0651\u062F \u0645\u0639\u062A\u0645\u064E\u062F PCI Level 1.","bodyEn":"Card numbers are never stored \u2014 tokenization exclusively with PCI Level 1 certified provider.","category":"Security","severity":"CRITICAL"},{"titleAr":"\u0642\u0627\u0646\u0648\u0646 \u0627\u0643\u062A\u0634\u0627\u0641 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0644 \u0627\u0644\u0641\u0648\u0631\u064A","titleEn":"Real-Time Fraud Detection Law","bodyAr":"\u0643\u0644 \u0645\u0639\u0627\u0645\u0644\u0629 \u062A\u0645\u0631 \u0639\u0628\u0631 Fraud Engine \u0641\u064A \u0623\u0642\u0644 \u0645\u0646 200ms \u0642\u0628\u0644 \u0627\u0644\u062A\u0646\u0641\u064A\u0630.","bodyEn":"Every transaction passes through Fraud Engine in under 200ms before execution.","category":"Performance","severity":"CRITICAL"},{"titleAr":"\u0627\u0644\u062A\u062F\u0642\u064A\u0642 \u0627\u0644\u0645\u0627\u0644\u064A \u0627\u0644\u0634\u0627\u0645\u0644","titleEn":"Comprehensive Financial Audit","bodyAr":"\u0643\u0644 \u062D\u0631\u0643\u0629 \u0645\u0627\u0644\u064A\u0629 \u062A\u064F\u0633\u062C\u064E\u0651\u0644 \u0641\u064A \u0645\u0632\u062F\u0648\u062C: \u0642\u0627\u0639\u062F\u0629 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0634\u063A\u064A\u0644 + \u0633\u062C\u0644 \u0645\u0631\u0627\u062C\u0639\u0629 \u0645\u0646\u0641\u0635\u0644.","bodyEn":"Every financial movement is dual-logged: operational database + separate audit log.","category":"Data Integrity","severity":"HIGH"}]',
+        'FinTech Labs','PaySovereign Engine',61,145,FALSE,'en'
+      ),
+      (
+        '\u062F\u0633\u062A\u0648\u0631 \u0645\u0646\u0635\u0629 \u0627\u0644\u062A\u0639\u0644\u064A\u0645 \u0627\u0644\u0631\u0642\u0645\u064A',
+        '\u062F\u0633\u062A\u0648\u0631 \u0647\u0646\u062F\u0633\u064A \u0645\u062A\u0643\u0627\u0645\u0644 \u0644\u0628\u0646\u0627\u0621 \u0645\u0646\u0635\u0627\u062A \u062A\u0639\u0644\u064A\u0645 \u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A \u0645\u0639 \u062D\u0645\u0627\u064A\u0629 \u0645\u062D\u062A\u0648\u0649 \u0627\u0644\u0645\u0639\u0644\u0645\u064A\u0646 \u0648\u0646\u0638\u0627\u0645 \u062A\u0642\u062F\u064A\u0631 \u0639\u0627\u062F\u0644 \u0648\u0634\u0641\u0627\u0641.',
+        'EdTech','CAEOS-EDTCH-E5B1',
+        '[{"titleAr":"\u062D\u0645\u0627\u064A\u0629 \u0627\u0644\u0645\u0644\u0643\u064A\u0629 \u0627\u0644\u0641\u0643\u0631\u064A\u0629 \u0644\u0644\u0645\u062D\u062A\u0648\u0649","titleEn":"Content IP Protection","bodyAr":"\u0645\u062D\u062A\u0648\u0649 \u0627\u0644\u0645\u0639\u0644\u0645 \u0644\u0627 \u064A\u064F\u0639\u0627\u062F \u062A\u0648\u0632\u064A\u0639\u0647 \u0625\u0644\u0627 \u0628\u0625\u0630\u0646 \u0635\u0631\u064A\u062D \u0645\u064F\u0633\u062C\u064E\u0651\u0644 \u2014 DRM \u0625\u0644\u0632\u0627\u0645\u064A \u0644\u0644\u0641\u064A\u062F\u064A\u0648.","bodyEn":"Teacher content is not redistributed without explicit recorded permission \u2014 DRM mandatory for video.","category":"Governance","severity":"HIGH"},{"titleAr":"\u0642\u0627\u0646\u0648\u0646 \u0627\u0644\u0639\u062F\u0627\u0644\u0629 \u0641\u064A \u0627\u0644\u062A\u0642\u064A\u064A\u0645","titleEn":"Assessment Fairness Law","bodyAr":"\u0646\u0638\u0627\u0645 \u0627\u0644\u062A\u0642\u064A\u064A\u0645 \u064A\u0633\u062A\u062E\u062F\u0645 rubrics \u0645\u0648\u062B\u064E\u0651\u0642\u0629 \u0639\u0644\u0646\u064A\u0627\u064B \u2014 \u0644\u0627 \u062A\u0642\u064A\u064A\u0645 subjectivists \u062F\u0648\u0646 \u0645\u0639\u0627\u064A\u064A\u0631 \u0645\u0643\u062A\u0648\u0628\u0629.","bodyEn":"Assessment system uses publicly documented rubrics \u2014 no subjective scoring without written criteria.","category":"Governance","severity":"MEDIUM"},{"titleAr":"\u0625\u0645\u0643\u0627\u0646\u064A\u0629 \u0627\u0644\u0648\u0635\u0648\u0644 \u0627\u0644\u0634\u0627\u0645\u0644\u0629","titleEn":"Universal Accessibility","bodyAr":"\u0643\u0644 \u0645\u062D\u062A\u0648\u0649 \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0628\u062F\u064A\u0644 \u0646\u0635\u064A \u0648\u062A\u0631\u062C\u0645\u0629 \u2014 \u0645\u0639\u064A\u0627\u0631 WCAG 2.1 AA \u0625\u0644\u0632\u0627\u0645\u064A.","bodyEn":"All content includes text alternative and captions \u2014 WCAG 2.1 AA mandatory.","category":"Architecture","severity":"HIGH"}]',
+        '\u0645. \u0646\u0648\u0631\u0629 \u0627\u0644\u0633\u0644\u064A\u0645\u0627\u0646','EduSovereign Platform',18,44,FALSE,'ar'
+      )
+      ON CONFLICT DO NOTHING;
     `);
     console.log("[DB] Schema initialized \u2014 all tables ready.");
   } catch (err2) {
