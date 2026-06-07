@@ -25,7 +25,6 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var import_express = __toESM(require("express"), 1);
 var import_path = __toESM(require("path"), 1);
 var import_dotenv = __toESM(require("dotenv"), 1);
-var import_vite = require("vite");
 var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
 var import_pg = __toESM(require("pg"), 1);
 var import_zod = require("zod");
@@ -3633,7 +3632,8 @@ async function startServer() {
   await initializeDatabase();
   await loadKeyOverridesFromDB();
   if (process.env.NODE_ENV !== "production") {
-    const vite = await (0, import_vite.createServer)({
+    const { createServer: createViteServer } = await import("vite");
+    const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa"
     });

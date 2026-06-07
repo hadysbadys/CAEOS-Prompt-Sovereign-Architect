@@ -1,7 +1,6 @@
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
-import { createServer as createViteServer } from "vite";
 import rateLimit from "express-rate-limit";
 import pkg from "pg";
 import { z } from "zod";
@@ -3989,6 +3988,8 @@ async function startServer() {
   await loadKeyOverridesFromDB();
 
   if (process.env.NODE_ENV !== "production") {
+    // Dynamic import: keeps Vite OUT of the production/Electron bundle entirely
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
