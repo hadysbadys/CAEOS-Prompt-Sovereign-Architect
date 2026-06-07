@@ -53,7 +53,8 @@ import {
   Upload,
   FileJson,
   Bot,
-  GitPullRequest
+  GitPullRequest,
+  Calendar
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -323,6 +324,22 @@ export default function App() {
     addToast,
   });
 
+  // ── toggleBackupMode — hits /api/settings/backup to toggle simulation mode ──
+  const toggleBackupMode = async (enable: boolean) => {
+    try {
+      const res = await fetch("/api/settings/backup", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enable }),
+      });
+      const data = await res.json();
+      setAiMode(prev => ({ ...prev, isBackupActive: enable, mode: data.mode || prev.mode }));
+      addToast("success", locale === "ar"
+        ? (enable ? "⚙ وضع المحاكاة مُفعَّل" : "⚙ وضع المحاكاة مُعطَّل")
+        : (enable ? "⚙ Simulation mode enabled" : "⚙ Simulation mode disabled")
+      );
+    } catch { addToast("error", "Failed to toggle backup mode"); }
+  };
+
   // ── Thin wrappers for hooks with extra local state ────────────────────────
   const generateRoadmap = async () => {
     await _pipelineGenerateRoadmap(setLoadingRoadmap, setRoadmap, setShowRoadmapSection);
@@ -501,7 +518,7 @@ export default function App() {
       setRatifierName(DEFAULT_SETTINGS.architectSignature);
     }
     // Load key status flags and overrides from DB
-    loadSettingsFromDB();
+    fetch("/api/health").then(r => r.ok ? r.json() : null).catch(() => null);
 
     const storedProjs = localStorage.getItem("caeos_projects_registry");
     let localProjects: any[] = [];

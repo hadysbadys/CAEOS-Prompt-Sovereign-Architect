@@ -3475,7 +3475,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
         ""
       ].join("\n")),
     ].join("\n");
-    files["CONSTITUTION.md"] = strToU8(constitutionMd);;
+    files["CONSTITUTION.md"] = strToU8(constitutionMd);
 
     // ARCHITECTURE.md
     const archMd = [
@@ -3493,7 +3493,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
       "",
       blueprint?.architectureExplanationAr || blueprint?.architectureExplanationEn || "",
     ].join("\n");
-    files["ARCHITECTURE.md"] = strToU8(archMd);;
+    files["ARCHITECTURE.md"] = strToU8(archMd);
 
     // PRD.md
     const prdMd = [
@@ -3512,7 +3512,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
         ""
       ].join("\n")),
     ].join("\n");
-    files["PRD.md"] = strToU8(prdMd);;
+    files["PRD.md"] = strToU8(prdMd);
 
     // SECURITY.md
     const secMd = [
@@ -3530,7 +3530,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
       "",
       ...(forecast?.warnings || []).map((w: string) => `- ⚠️ ${w}`),
     ].join("\n");
-    files["SECURITY.md"] = strToU8(secMd);;
+    files["SECURITY.md"] = strToU8(secMd);
 
     // .caeos fingerprint
     const caeosFp = JSON.stringify({
@@ -3546,7 +3546,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
         severity: law.severity || ""
       }))
     }, null, 2);
-    files[".caeos"] = strToU8(caeosFp);;
+    files[".caeos"] = strToU8(caeosFp);
 
     // Dockerfile
     const dockerfile = [
@@ -3560,7 +3560,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
       'ENV NODE_ENV=production',
       'CMD ["node", "dist/server.js"]',
     ].join("\n");
-    files["Dockerfile"] = strToU8(dockerfile);;
+    files["Dockerfile"] = strToU8(dockerfile);
 
     // docker-compose.yml
     const dockerCompose = [
@@ -3584,7 +3584,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
       "volumes:",
       "  pgdata:",
     ].join("\n");
-    files["docker-compose.yml"] = strToU8(dockerCompose);;
+    files["docker-compose.yml"] = strToU8(dockerCompose);
 
     // .env.example
     const envExample = [
@@ -3605,7 +3605,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
       "GOOGLE_TTS_KEY=",
       "ELEVENLABS_KEY=",
     ].join("\n");
-    files[".env.example"] = strToU8(envExample);;
+    files[".env.example"] = strToU8(envExample);
 
     // GitHub Actions: Constitutional Guard CI
     const ciYaml = [
@@ -3647,7 +3647,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
       `          echo "📜 Constitution Hash: $CAEOS_HASH"`,
       `          echo "🏗️ Project: ${projectName || "sovereign-project"}"`,
     ].join("\n");
-    files[".github/workflows/caeos-guard.yml"] = strToU8(ciYaml);;
+    files[".github/workflows/caeos-guard.yml"] = strToU8(ciYaml);
 
     // README.md
     const readmeMd = [
@@ -3690,7 +3690,7 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
       "---",
       `*Generated: ${new Date().toISOString()} | CAEOS v1.0*`,
     ].join("\n");
-    files["README.md"] = strToU8(readmeMd);;
+    files["README.md"] = strToU8(readmeMd);
 
     // package.json starter
     const pkgJson = JSON.stringify({
@@ -3702,13 +3702,13 @@ app.post("/api/export/zip", aiLimiter, async (req, res) => {
       devDependencies: { typescript: "^5.0.0", tsx: "^4.0.0", "@types/express": "^4.17.21" },
       engines: { node: ">=20.0.0" }
     }, null, 2);
-    files["package.json"] = strToU8(pkgJson);;
+    files["package.json"] = strToU8(pkgJson);
 
     // Source file stubs
     for (const file of (blueprint?.files || [])) {
       if (file.path && file.snippet) {
         const safePath = file.path.replace(/^\//, "").replace(/\.\.\//g, "");
-        files[`src/${safePath}`] = strToU8(file.snippet);;
+        files[`src/${safePath}`] = strToU8(file.snippet);
       }
     }
 
@@ -3999,7 +3999,7 @@ app.post("/api/export/starter", aiLimiter, async (req, res) => {
       "JWT_SECRET=your_jwt_secret_here",
       "NODE_ENV=development",
     ];
-    starterFiles[`${safeName}/.env.example`] = strToU8(envLines.join("\n"));;
+    starterFiles[`${safeName}/.env.example`] = strToU8(envLines.join("\n"));
 
     // tsconfig.json
     starterFiles[`${safeName}/tsconfig.json`] = strToU8(JSON.stringify({
@@ -4016,7 +4016,7 @@ app.post("/api/export/starter", aiLimiter, async (req, res) => {
     const lawsText = (constitution?.laws || []).map((l: any, i: number) =>
       `## Law ${i + 1}: ${l.titleEn || l.titleAr || ""}\n${l.bodyEn || l.bodyAr || ""}`
     ).join("\n\n");
-    starterFiles[`${safeName}/CONSTITUTION.md`] = strToU8(`# Constitutional Laws\n> Hash: \`${constitution?.hash || "N/A"}\`\n\n${lawsText}`);;
+    starterFiles[`${safeName}/CONSTITUTION.md`] = strToU8(`# Constitutional Laws\n> Hash: \`${constitution?.hash || "N/A"}\`\n\n${lawsText}`);
 
     // src/index.ts
     starterFiles[`${safeName}/src/index.ts`] = strToU8(`import express from 'express';
@@ -4038,13 +4038,13 @@ app.listen(PORT, () => {
 `);
 
     // README
-    starterFiles[`${safeName}/README.md`] = strToU8(`# ${projectName || safeName}\n\nGenerated by CAEOS Constitutional AI Engineering OS.\n\n## Quick Start\n\`\`\`bash\nnpm install\ncp .env.example .env\n# Edit .env with your values\nnpm run dev\n\`\`\`\n\n## Constitution Hash\n\`${constitution?.hash || "N/A"}\`\n`);;
+    starterFiles[`${safeName}/README.md`] = strToU8(`# ${projectName || safeName}\n\nGenerated by CAEOS Constitutional AI Engineering OS.\n\n## Quick Start\n\`\`\`bash\nnpm install\ncp .env.example .env\n# Edit .env with your values\nnpm run dev\n\`\`\`\n\n## Constitution Hash\n\`${constitution?.hash || "N/A"}\`\n`);
 
     // Actual blueprint files
     for (const file of (blueprint?.files || []).slice(0, 10)) {
       if (file.path && file.snippet) {
         const cleanPath = file.path.replace(/^\//,"").replace(/\.\.\//g,"");
-        starterFiles[`${safeName}/src/${cleanPath}`] = strToU8(file.snippet);;
+        starterFiles[`${safeName}/src/${cleanPath}`] = strToU8(file.snippet);
       }
     }
 
