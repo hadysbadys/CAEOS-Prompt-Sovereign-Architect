@@ -1,0 +1,8 @@
+{
+  "_comment": "ضع مفاتيح API الخاصة بك هنا ثم أعد تشغيل التطبيق",
+  "_comment2": "Put your API keys here then restart the app",
+  "dashscopeApiKey": "",
+  "geminiApiKey": "",
+  "elevenLabsKey": "",
+  "googleTtsKey": ""
+}
