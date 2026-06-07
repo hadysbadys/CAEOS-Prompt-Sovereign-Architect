@@ -2034,7 +2034,7 @@ ${lawsText}
                 {/* Badge */}
                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/8 text-emerald-400 font-mono text-[11px] mb-5 animate-fade-down shimmer">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>{locale === "ar" ? "نظام حوكمة الذكاء الاصطناعي الدستوري · v1.5" : "Constitutional AI Governance System · v1.5"}</span>
+                  <span>{locale === "ar" ? "نظام حوكمة الذكاء الاصطناعي الدستوري  · v1.5" : "Constitutional AI Governance System · v1.5"}</span>
                   <Sparkles className="h-3 w-3 opacity-70" />
                 </div>
 
