@@ -3323,6 +3323,85 @@ Rules:
 });
 
 // ----------------------------------------------------
+// CONSTITUTIONAL JUDGE — يحكم على الكود بناءً على الدستور
+// ----------------------------------------------------
+app.post("/api/ai/judge", aiLimiter, async (req, res) => {
+  const { code, constitution } = req.body;
+  if (!code || !constitution) return res.status(400).json({ error: "code and constitution required" });
+
+  if (!isAIAvailable()) {
+    return res.json({
+      compliant: false,
+      score: 55,
+      verdict: "لا يمكن التحقق — محرك الذكاء الاصطناعي غير متصل",
+      violations: [{
+        law: "Unknown (Simulation Mode)",
+        violation: "لا يمكن تحليل الكود بدون اتصال بالذكاء الاصطناعي",
+        severity: "MEDIUM",
+        suggestion: "قم بتوصيل مفتاح DASHSCOPE_API_KEY أو GEMINI_API_KEY",
+        lineHint: ""
+      }],
+      summary: "وضع المحاكاة — لا يوجد تحليل حقيقي"
+    });
+  }
+
+  try {
+    const laws = (constitution.laws || []).map((l: any, i: number) =>
+      `${i+1}. [${l.category || "General"}] ${l.titleAr || l.titleEn}: ${l.bodyAr || l.bodyEn}`
+    ).join("\n");
+
+    const prompt = `You are the CAEOS Constitutional Judge. Your job is to analyze code and determine if it violates the engineering constitution's laws.
+
+CONSTITUTION LAWS:
+${laws}
+
+CODE TO JUDGE:
+\`\`\`
+${code.slice(0, 4000)}
+\`\`\`
+
+Analyze the code against EACH law. Return a JSON object with this EXACT structure (no markdown, no extra text):
+{
+  "compliant": boolean,
+  "score": number (0-100, where 100 = fully compliant),
+  "verdict": "one-line verdict in Arabic",
+  "violations": [
+    {
+      "law": "name of the violated law",
+      "violation": "specific explanation of how the code violates this law (in Arabic)",
+      "severity": "CRITICAL|HIGH|MEDIUM|LOW",
+      "suggestion": "concrete suggestion to fix this violation (in Arabic)",
+      "lineHint": "approximate code snippet or line that shows the violation"
+    }
+  ],
+  "summary": "2-3 sentence Arabic summary of the overall constitutional compliance assessment"
+}
+
+If the code is fully compliant, return violations as empty array [].
+Be precise, specific, and technical. Focus on actual violations, not style preferences.`;
+
+    const result = await callAI(prompt);
+    let parsed: any;
+    try {
+      const jsonMatch = result.match(/\{[\s\S]*\}/);
+      parsed = JSON.parse(jsonMatch?.[0] || result);
+    } catch {
+      parsed = {
+        compliant: false,
+        score: 50,
+        verdict: "تعذّر تحليل الاستجابة",
+        violations: [],
+        summary: result.slice(0, 500)
+      };
+    }
+    res.json(parsed);
+  } catch (err: any) {
+    console.error("[Judge] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ----------------------------------------------------
 // EXPORT: Obsidian / Notion Markdown (v2.0 — NEW)
 // ----------------------------------------------------
 app.post("/api/export/obsidian", async (req, res) => {
@@ -4220,6 +4299,72 @@ app.post("/api/github/create-repo", aiLimiter, async (req, res) => {
   }
 });
 
+// ====================================================
+// MARKETPLACE ENDPOINTS
+// ====================================================
+
+// GET /api/marketplace — list with optional domain/search filter
+app.get("/api/marketplace", async (req, res) => {
+  try {
+    if (!db) return res.json({ constitutions: [] });
+    const { domain, search } = req.query as { domain?: string; search?: string };
+    let q = `SELECT * FROM marketplace_constitutions`;
+    const params: any[] = [];
+    const where: string[] = [];
+    if (domain) { params.push(domain); where.push(`domain = $${params.length}`); }
+    if (search) { params.push(`%${search}%`); where.push(`(title ILIKE $${params.length} OR description ILIKE $${params.length} OR author_name ILIKE $${params.length})`); }
+    if (where.length) q += ` WHERE ${where.join(" AND ")}`;
+    q += ` ORDER BY is_featured DESC, stars_count DESC, created_at DESC`;
+    const result = await dbQuery(q, params);
+    res.json({ constitutions: result.rows });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/marketplace/publish — publish a constitution
+app.post("/api/marketplace/publish", async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ error: "Database unavailable" });
+    const { title, description, domain, constitution, author_name, project_name, locale } = req.body;
+    if (!title || !constitution) return res.status(400).json({ error: "title and constitution required" });
+    const laws = constitution?.laws || [];
+    const hash = constitution?.hash || `CAEOS-${domain?.toUpperCase().slice(0,4) || "GEN"}-${Date.now().toString(36).toUpperCase()}`;
+    const result = await dbQuery(
+      `INSERT INTO marketplace_constitutions (title, description, domain, constitution_hash, laws, author_name, project_name, locale)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [title, description || "", domain || "General", hash, JSON.stringify(laws), author_name || "مجهول", project_name || "", locale || "ar"]
+    );
+    res.json({ success: true, id: result.rows[0]?.id });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/marketplace/fork/:id — increment forks count
+app.post("/api/marketplace/fork/:id", async (req, res) => {
+  try {
+    if (!db) return res.json({ success: true });
+    const { id } = req.params;
+    await dbQuery(`UPDATE marketplace_constitutions SET forks_count = forks_count + 1 WHERE id = $1`, [id]);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/marketplace/star/:id — toggle star (simple increment for now)
+app.post("/api/marketplace/star/:id", async (req, res) => {
+  try {
+    if (!db) return res.json({ success: true });
+    const { id } = req.params;
+    await dbQuery(`UPDATE marketplace_constitutions SET stars_count = stars_count + 1 WHERE id = $1`, [id]);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ----------------------------------------------------
 // DATABASE INITIALIZATION — runs once on every startup
 // ----------------------------------------------------
@@ -4313,6 +4458,62 @@ async function initializeDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_cv_project_id ON constitution_versions(project_id);
       CREATE INDEX IF NOT EXISTS idx_cv_intent_hash ON constitution_versions(project_intent_hash);
+
+      CREATE TABLE IF NOT EXISTS marketplace_constitutions (
+        id SERIAL PRIMARY KEY,
+        title VARCHAR(255) NOT NULL,
+        description TEXT,
+        domain VARCHAR(100) DEFAULT 'General',
+        constitution_hash VARCHAR(120),
+        laws JSONB DEFAULT '[]',
+        author_name VARCHAR(255) DEFAULT 'مجهول',
+        project_name VARCHAR(255),
+        forks_count INTEGER DEFAULT 0,
+        stars_count INTEGER DEFAULT 0,
+        is_featured BOOLEAN DEFAULT FALSE,
+        locale VARCHAR(10) DEFAULT 'ar',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_mkt_domain   ON marketplace_constitutions(domain);
+      CREATE INDEX IF NOT EXISTS idx_mkt_featured ON marketplace_constitutions(is_featured);
+
+      INSERT INTO marketplace_constitutions (title,description,domain,constitution_hash,laws,author_name,project_name,forks_count,stars_count,is_featured,locale) VALUES
+      (
+        'دستور منصة السوق الإلكتروني السيادي',
+        'دستور هندسي مُختبَر لبناء منصات تجارة إلكترونية عالية الأداء مع فصل صارم بين المحفظة والمدفوعات والمخزون.',
+        'Marketplace','CAEOS-MKTPLACE-A1F3',
+        '[{"titleAr":"فصل الخدمات المالية","titleEn":"Financial Services Isolation","bodyAr":"يُحظر دمج منطق المحفظة مع منطق عرض المنتجات في أي طبقة.","bodyEn":"Wallet logic must never be co-located with product display logic.","category":"Architecture","severity":"CRITICAL"},{"titleAr":"قانون ثبات المخزون","titleEn":"Inventory Immutability Law","bodyAr":"كل تعديل على المخزون يجب أن يمر عبر Event Queue مع Audit Log إلزامي.","bodyEn":"Every inventory mutation must pass through an event queue with mandatory audit log.","category":"Data Integrity","severity":"HIGH"},{"titleAr":"حماية بيانات المشتري","titleEn":"Buyer Data Protection","bodyAr":"بيانات الدفع لا تُخزَّن محلياً أبداً — تُمرَّر فقط للـ Payment Gateway المشفَّر.","bodyEn":"Payment data must never be stored locally; passed only to encrypted gateway.","category":"Security","severity":"CRITICAL"},{"titleAr":"واجهة البائع المعزولة","titleEn":"Seller Interface Isolation","bodyAr":"لوحة تحكم البائع تعمل على subdomain منفصل مع JWT مستقل.","bodyEn":"Seller dashboard operates on isolated subdomain with independent JWT.","category":"Security","severity":"HIGH"}]',
+        'م. سليمان بن صقر','SovereignMarket v2.0',47,128,TRUE,'ar'
+      ),
+      (
+        'SaaS Constitutional Framework',
+        'A battle-tested engineering constitution for multi-tenant SaaS platforms with strict data isolation and scalable billing architecture.',
+        'SaaS','CAEOS-SAAS-B7E2',
+        '[{"titleAr":"عزل البيانات بين المستأجرين","titleEn":"Multi-Tenant Data Isolation","bodyAr":"كل عملية قراءة/كتابة لقاعدة البيانات يجب أن تتضمن tenant_id في الـ WHERE clause.","bodyEn":"Every database read/write must include tenant_id in WHERE clause — no exceptions.","category":"Security","severity":"CRITICAL"},{"titleAr":"قانون الفوترة المنفصلة","titleEn":"Billing Separation Law","bodyAr":"خدمة الفوترة مستقلة تماماً عن خدمة المنتج — تتواصلان فقط عبر Events موثَّقة.","bodyEn":"Billing service is independent from product service — communication via documented events only.","category":"Architecture","severity":"HIGH"},{"titleAr":"API Rate Limiting الصارم","titleEn":"Strict API Rate Limiting","bodyAr":"كل endpoint يحمي نفسه بـ per-tenant rate limit مع sliding window.","bodyEn":"Every endpoint must protect itself with per-tenant rate limiting using sliding window.","category":"Performance","severity":"HIGH"},{"titleAr":"Feature Flags الإلزامية","titleEn":"Mandatory Feature Flags","bodyAr":"أي ميزة جديدة تُطلَق عبر Feature Flag فقط — لا big-bang deployment.","bodyEn":"Any new feature is released via Feature Flag only — no big-bang deployment.","category":"Governance","severity":"MEDIUM"}]',
+        'Arch. Team','CloudSovereign SaaS',89,203,TRUE,'en'
+      ),
+      (
+        'دستور النظام الطبي الحكومي',
+        'دستور مُعتمَد لبناء الأنظمة الطبية الحكومية مع امتثال كامل لمعايير HL7 FHIR وحماية بيانات المرضى.',
+        'Healthcare','CAEOS-HLTH-C4D9',
+        '[{"titleAr":"سرية البيانات الطبية المطلقة","titleEn":"Absolute Medical Data Confidentiality","bodyAr":"بيانات المريض لا تخرج من قاعدة البيانات إلا بعد التشفير الكامل وتسجيل المستخدم الطالب وسبب الطلب.","bodyEn":"Patient data only leaves the database fully encrypted with requester identity and reason logged.","category":"Security","severity":"CRITICAL"},{"titleAr":"معيار HL7 FHIR الإلزامي","titleEn":"Mandatory HL7 FHIR Standard","bodyAr":"كل تبادل لبيانات طبية يستخدم تنسيق HL7 FHIR R4 دون استثناء.","bodyEn":"All medical data exchange uses HL7 FHIR R4 format without exception.","category":"Compliance","severity":"CRITICAL"},{"titleAr":"قانون المسؤولية السريرية","titleEn":"Clinical Accountability Law","bodyAr":"كل إجراء طبي يُسجَّل في Audit Trail غير قابل للحذف مع timestamp وهوية المسؤول.","bodyEn":"Every clinical action is recorded in an immutable audit trail with timestamp and responsible identity.","category":"Governance","severity":"CRITICAL"}]',
+        'د. محمد القحطاني','MediGov System',23,67,TRUE,'ar'
+      ),
+      (
+        'Fintech Payment Engine Constitution',
+        'Constitutional framework for high-throughput payment processing with PCI-DSS compliance and real-time fraud detection.',
+        'Fintech','CAEOS-FINT-D2A8',
+        '[{"titleAr":"PCI-DSS الامتثال المطلق","titleEn":"Absolute PCI-DSS Compliance","bodyAr":"لا تُخزَّن أرقام البطاقات أبداً — يُستخدَم tokenization حصراً مع مزوِّد معتمَد PCI Level 1.","bodyEn":"Card numbers are never stored — tokenization exclusively with PCI Level 1 certified provider.","category":"Security","severity":"CRITICAL"},{"titleAr":"قانون اكتشاف الاحتيال الفوري","titleEn":"Real-Time Fraud Detection Law","bodyAr":"كل معاملة تمر عبر Fraud Engine في أقل من 200ms قبل التنفيذ.","bodyEn":"Every transaction passes through Fraud Engine in under 200ms before execution.","category":"Performance","severity":"CRITICAL"},{"titleAr":"التدقيق المالي الشامل","titleEn":"Comprehensive Financial Audit","bodyAr":"كل حركة مالية تُسجَّل في مزدوج: قاعدة بيانات التشغيل + سجل مراجعة منفصل.","bodyEn":"Every financial movement is dual-logged: operational database + separate audit log.","category":"Data Integrity","severity":"HIGH"}]',
+        'FinTech Labs','PaySovereign Engine',61,145,FALSE,'en'
+      ),
+      (
+        'دستور منصة التعليم الرقمي',
+        'دستور هندسي متكامل لبناء منصات تعليم إلكتروني مع حماية محتوى المعلمين ونظام تقدير عادل وشفاف.',
+        'EdTech','CAEOS-EDTCH-E5B1',
+        '[{"titleAr":"حماية الملكية الفكرية للمحتوى","titleEn":"Content IP Protection","bodyAr":"محتوى المعلم لا يُعاد توزيعه إلا بإذن صريح مُسجَّل — DRM إلزامي للفيديو.","bodyEn":"Teacher content is not redistributed without explicit recorded permission — DRM mandatory for video.","category":"Governance","severity":"HIGH"},{"titleAr":"قانون العدالة في التقييم","titleEn":"Assessment Fairness Law","bodyAr":"نظام التقييم يستخدم rubrics موثَّقة علنياً — لا تقييم subjectivists دون معايير مكتوبة.","bodyEn":"Assessment system uses publicly documented rubrics — no subjective scoring without written criteria.","category":"Governance","severity":"MEDIUM"},{"titleAr":"إمكانية الوصول الشاملة","titleEn":"Universal Accessibility","bodyAr":"كل محتوى يحتوي على بديل نصي وترجمة — معيار WCAG 2.1 AA إلزامي.","bodyEn":"All content includes text alternative and captions — WCAG 2.1 AA mandatory.","category":"Architecture","severity":"HIGH"}]',
+        'م. نورة السليمان','EduSovereign Platform',18,44,FALSE,'ar'
+      )
+      ON CONFLICT DO NOTHING;
     `);
     console.log("[DB] Schema initialized — all tables ready.");
   } catch (err: any) {

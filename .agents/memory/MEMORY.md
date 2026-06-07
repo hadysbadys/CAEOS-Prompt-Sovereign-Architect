@@ -19,4 +19,6 @@
 - [CAEOS v1.3 Features](caeos-v13-features.md) — v1.3 أضاف: AbortController+cancel button، elapsed timer، Markdown export button (يربط /api/ai/export-markdown الموجود)، KeyboardShortcutsPanel (K shortcut)، version unification
 - [CAEOS Electron Vite Bug](electron-vite-bug.md) — static import vite في server.ts يُسقط Electron لأن require("vite") يُستدعى عند التحميل؛ الحل: dynamic import داخل if(NODE_ENV !== production)
 - [CAEOS Array Safety](array-safety.md) — analysis.entities/risks/constraints و constitution.laws قد تكون undefined؛ يجب إضافة || [] لكل .map() عليها في App.tsx
-- [CAEOS Hooks Architecture](caeos-hooks.md) — App.tsx God Object مُقسَّم: usePipelineActions (5 مراحل AI)، useExportActions (10 exports)، useConstitutionVersioning؛ toggleBackupMode+loadSettingsFromDB تبقى في App.tsx (لا تنتقل للـ hooks)
+- [CAEOS Hooks Architecture](caeos-hooks.md) — App.tsx God Object مُقسَّم: usePipelineActions (5 مراحل AI)، useExportActions (10 exports)، useConstitutionVersioning، useCheckpoints؛ toggleBackupMode+loadSettingsFromDB تبقى في App.tsx
+- [CAEOS Marketplace](caeos-marketplace.md) — marketplace_constitutions جدول جديد؛ 5 دساتير seed مُدمجة في initializeDatabase؛ fork يستدعي setConstitution+setCurrentStep(4)+setActiveTab('compiler')؛ Scale+Gavel من lucide-react مطلوبان في App.tsx
+- [CAEOS Judge](caeos-judge.md) — /api/ai/judge يستقبل {code, constitution}؛ يُعيد {compliant, score, verdict, violations[], summary}؛ JudgePanel lazy-loaded؛ showJudge state في App.tsx؛ زر Judge في Stage 5 فوق SovereignAuditor

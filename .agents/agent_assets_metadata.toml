@@ -40,10 +40,22 @@ title = "CAEOS — خطة التطوير الاستراتيجية الشاملة
 id = "QmKp3sutBdziCQ3BN27Gy"
 uri = "file://electron-app/release/CAEOS-1.5.0-win.zip"
 type = "unspecified"
-title = "CAEOS v1.5.0 — Windows Desktop App (مُحدَّث)"
+title = "CAEOS-1.5.0-win.zip — Windows Portable App (152MB)"
 
 [[outputs]]
 id = "9RkE0FjCDvIxasjMJSPPX"
 uri = "file://CAEOS_REVIEW_PLAN_2026.md"
 type = "text"
 title = "CAEOS — تقرير المراجعة وخطة التطوير الثورية 2026"
+
+[[outputs]]
+id = "5isFfQHa_eczmH2PMiwDp"
+uri = "file://CAEOS_REVIEW_JUNE2026.md"
+type = "text"
+title = "CAEOS Review June 2026 — تقرير مراجعة شاملة 82/100"
+
+[[outputs]]
+id = "uVLbB1_Q3Nv-vZAW5sHbC"
+uri = "file://CAEOS_DEVPLAN_2026_V4.md"
+type = "text"
+title = "CAEOS DevPlan V4 — خطة 6 مراحل نحو 95/100"

@@ -54,7 +54,11 @@ import {
   FileJson,
   Bot,
   GitPullRequest,
-  Calendar
+  Calendar,
+  Store,
+  GitFork,
+  Scale,
+  Gavel
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -93,6 +97,8 @@ const HealthScoreWidget   = lazy(() => import("./components/HealthScoreWidget").
 const AIAdvisor           = lazy(() => import("./components/AIAdvisor").then(m => ({ default: m.AIAdvisor })));
 const DriftDetector       = lazy(() => import("./components/DriftDetector").then(m => ({ default: m.DriftDetector })));
 const SovereignRoadmap    = lazy(() => import("./components/SovereignRoadmap").then(m => ({ default: m.SovereignRoadmap })));
+const MarketplacePage     = lazy(() => import("./components/MarketplacePage").then(m => ({ default: m.MarketplacePage })));
+const JudgePanel          = lazy(() => import("./components/JudgePanel").then(m => ({ default: m.JudgePanel })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -136,8 +142,8 @@ export default function App() {
     isBackupActive: false
   });
 
-  // Current global view tab: 'compiler' | 'api' | 'dashboard'
-  const [activeTab, setActiveTab] = useState<'compiler' | 'api' | 'dashboard'>('compiler');
+  // Current global view tab: 'compiler' | 'api' | 'dashboard' | 'marketplace'
+  const [activeTab, setActiveTab] = useState<'compiler' | 'api' | 'dashboard' | 'marketplace'>('compiler');
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showQuickTemplates, setShowQuickTemplates] = useState<boolean>(false);
 
@@ -147,6 +153,7 @@ export default function App() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const [stageElapsed, setStageElapsed] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [showJudge, setShowJudge]         = useState<boolean>(false);
   const [exportingMd, setExportingMd] = useState<boolean>(false);
   const [exportingJson, setExportingJson] = useState<boolean>(false);
   const [copiedLawIdx, setCopiedLawIdx] = useState<number | null>(null);
@@ -1101,6 +1108,21 @@ export default function App() {
             )}
           </button>
 
+          <button
+            onClick={() => setActiveTab('marketplace')}
+            className={`relative flex-1 sm:flex-initial py-2.5 px-6 rounded-xl font-mono text-xs font-bold transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
+              activeTab === 'marketplace'
+                ? 'bg-gradient-to-r from-emerald-500/12 to-teal-500/8 border border-emerald-500/35 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.08)]'
+                : 'glass-card text-gray-500 hover:text-gray-300 hover:border-emerald-950/60'
+            }`}
+            id="tab_marketplace"
+          >
+            {activeTab === 'marketplace' && <span className="absolute -bottom-[1.25rem] left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-emerald-500 to-transparent rounded-full" />}
+            <Store className="h-3.5 w-3.5" />
+            <span>{locale === "ar" ? "متجر الدساتير" : "Marketplace"}</span>
+            {activeTab === 'marketplace' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />}
+          </button>
+
           {/* Spacer + stats */}
           <div className="hidden sm:flex flex-1 items-center justify-end gap-3">
             <span className="text-[10px] font-mono text-gray-700 flex items-center gap-1.5">
@@ -1111,6 +1133,33 @@ export default function App() {
         </div>
 
         {/* (Settings moved to modal — opened via gear icon in header) */}
+
+        {/* MARKETPLACE TAB */}
+        {activeTab === 'marketplace' && (
+          <Suspense fallback={<div className="py-20 text-center text-gray-500 font-mono text-sm animate-pulse">جارٍ تحميل المتجر...</div>}>
+            <MarketplacePage
+              locale={locale}
+              constitution={constitution}
+              projectName={projectName}
+              addToast={addToast}
+              onForkConstitution={(mc) => {
+                const forkedConst = {
+                  hash: mc.constitution_hash,
+                  laws: mc.laws || [],
+                  voiceSummaryAr: locale === "ar" ? `دستور منسوخ من ${mc.title}` : `Forked constitution from ${mc.title}`,
+                  voiceSummaryEn: `Forked constitution from ${mc.title}`,
+                };
+                setConstitution(forkedConst);
+                setCurrentStep(4);
+                setActiveTab('compiler');
+                addToast("success", locale === "ar" ? `✓ تم تحميل دستور "${mc.title}" في خط الأنابيب` : `✓ Loaded "${mc.title}" into pipeline`);
+              }}
+              onPublishConstitution={() => {
+                addToast("success", locale === "ar" ? "🎉 دستورك الآن متاح للمجتمع!" : "🎉 Your constitution is now public!");
+              }}
+            />
+          </Suspense>
+        )}
 
         {/* DASHBOARD TAB */}
         {activeTab === 'dashboard' && (
@@ -2489,6 +2538,29 @@ export default function App() {
                 </ErrorBoundary>
               )}
 
+              {/* Constitutional Judge Button */}
+              {constitution && (
+                <div className="bg-[#09101f] border border-violet-950/40 rounded-xl p-4 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500/20 to-indigo-600/20 border border-violet-500/30 flex items-center justify-center">
+                      <Scale className="h-4 w-4 text-violet-400" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-white">{locale === "ar" ? "المحكّم الدستوري" : "Constitutional Judge"}</h4>
+                      <p className="text-[11px] text-white/40">{locale === "ar" ? "تحقق من توافق كودك مع قوانين الدستور" : "Check your code against constitution laws"}</p>
+                    </div>
+                  </div>
+                  <motion.button
+                    whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+                    onClick={() => setShowJudge(true)}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600/30 to-indigo-600/30 hover:from-violet-600/50 hover:to-indigo-600/50 border border-violet-500/30 text-violet-300 text-xs font-bold transition-all"
+                  >
+                    <Gavel className="h-3.5 w-3.5" />
+                    {locale === "ar" ? "احكم على كودي" : "Judge My Code"}
+                  </motion.button>
+                </div>
+              )}
+
               {/* Dynamic Sovereign Conformance Auditor Dashboard */}
               <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6">
                 <ErrorBoundary locale={locale} componentName="SovereignAuditor">
@@ -3480,6 +3552,18 @@ export default function App() {
           locale={locale}
           onClose={() => setShowShortcuts(false)}
         />
+      )}
+
+      {/* ── Constitutional Judge Panel ── */}
+      {showJudge && constitution && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"><div className="h-8 w-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <JudgePanel
+            constitution={constitution}
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowJudge(false)}
+          />
+        </Suspense>
       )}
 
       {/* ── CAEOS Promo Video Modal ── */}

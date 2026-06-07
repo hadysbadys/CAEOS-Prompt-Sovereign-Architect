@@ -1,8 +1,9 @@
 # CAEOS — Constitutional AI Engineering Governance Operating System
-## v1.2 — Replit Project Memory & State Documentation
+## v1.6 — Replit Project Memory & State Documentation
 
-**آخر تحديث:** 29 مايو 2026 — Phase 10 Quick Wins مكتملة  
-**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع Phase 0-10 (Quick Wins) مُنجزة ✅
+**آخر تحديث:** 7 يونيو 2026 — Phase 11-16 مُنجزة (Marketplace + Judge + Checkpoints + Windows)  
+**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع المراحل 0-16 مُنجزة ✅  
+**التقييم:** 82/100 → مسار نحو 95/100
 
 ---
 
@@ -273,9 +274,21 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 - [x] **CAEOS_TEST_REPORT.md** — تقرير اختبار شامل: endpoints، TypeScript، أمان، UX
 - [x] **CAEOS_PHASE8_PLAN.md** — خطة تطوير مفصلة: 8A-8F + توصيات ثورية Phase 9
 
-### المتبقي (Phase 8B-F — جاهز للتنفيذ):
-**8B (خدمات):** Pipeline Checkpoints، Smart Error Messages، Connection Health Monitor  
-**8C (ثوري):** Full Code Generation Engine + Stack Selection UI + Code Explorer  
-**8D (مجتمع):** Constitution Marketplace (سوق دساتير مجتمعية)  
-**8E (أداء):** Code Splitting، React.memo، App.tsx Feature Modules  
-**8F (ميزات):** Project Templates، Keyboard Shortcuts Reference، API Key Dashboard
+### المرحلة 11-16 — مُنجزة ✅ (7 يونيو 2026)
+- [x] **Constitution Marketplace** — متجر كامل مع 5 دساتير seed، domain filter، star/fork/publish
+- [x] **Constitutional Judge** — `/api/ai/judge` + JudgePanel.tsx (تحليل الكود ضد الدستور)
+- [x] **Pipeline Checkpoints** — useCheckpoints.ts (auto-save كل مرحلة في localStorage)
+- [x] **MarketplacePage.tsx** — 447 سطر، lazy loaded، fork يُحمِّل الدستور في Stage 3
+- [x] **JudgePanel.tsx** — 269 سطر، violations مُفصَّلة + severity + اقتراحات
+- [x] **Windows Installer** — CAEOS Setup 1.5.0.exe (NSIS) + CAEOS-1.5.0-win.zip (portable)
+- [x] **CAEOS_REVIEW_JUNE2026.md** — تقرير شامل 82/100 + 10 مقترحات ثورية
+- [x] **CAEOS_DEVPLAN_2026_V4.md** — خطة 6 مراحل (82→95/100) في 12 أسبوعاً
+
+### API endpoints الجديدة (يونيو 2026):
+| المسار | الوظيفة |
+|--------|---------|
+| `GET /api/marketplace` | قائمة الدساتير مع فلتر domain/search |
+| `POST /api/marketplace/publish` | نشر دستور في المتجر |
+| `POST /api/marketplace/fork/:id` | نسخ دستور |
+| `POST /api/marketplace/star/:id` | تسجيل إعجاب |
+| `POST /api/ai/judge` | المحكّم الدستوري (فحص كود) |
