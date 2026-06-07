@@ -18,14 +18,11 @@ export interface CollabMessage {
   senderColor?: string;
   event?: "joined" | "left";
   userName?: string;
-  // pipeline_update payload
   stage?: number;
   tab?: string;
   action?: string;
-  // cursor
   x?: number;
   y?: number;
-  // chat
   message?: string;
 }
 
@@ -55,8 +52,27 @@ export function useCollaboration({
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shouldReconnect = useRef(true);
 
+  // Store callbacks in refs so they never cause the connect() to be re-created
+  const onPipelineUpdateRef = useRef(onPipelineUpdate);
+  const onPresenceChangeRef = useRef(onPresenceChange);
+  const onChatMessageRef = useRef(onChatMessage);
+  onPipelineUpdateRef.current = onPipelineUpdate;
+  onPresenceChangeRef.current = onPresenceChange;
+  onChatMessageRef.current = onChatMessage;
+
+  // Stable room/userName refs to avoid re-creating connect()
+  const roomRef = useRef(room);
+  const userNameRef = useRef(userName);
+  roomRef.current = room;
+  userNameRef.current = userName;
+
+  // connect has NO deps from parent — it reads everything from refs
   const connect = useCallback(() => {
-    if (!enabled || !room) return;
+    if (!enabled) return;
+    const currentRoom = roomRef.current;
+    const currentUserName = userNameRef.current;
+    if (!currentRoom) return;
+
     try {
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
       const wsUrl = `${proto}//${window.location.host}/ws`;
@@ -65,7 +81,7 @@ export function useCollaboration({
 
       ws.onopen = () => {
         setConnected(true);
-        ws.send(JSON.stringify({ type: "join", room, userName }));
+        ws.send(JSON.stringify({ type: "join", room: currentRoom, userName: currentUserName }));
       };
 
       ws.onmessage = (event) => {
@@ -77,12 +93,12 @@ export function useCollaboration({
           } else if (msg.type === "presence") {
             const newUsers = msg.users || [];
             setUsers(newUsers);
-            onPresenceChange?.(newUsers);
+            onPresenceChangeRef.current?.(newUsers);
           } else if (msg.type === "pipeline_update") {
-            onPipelineUpdate?.(msg);
+            onPipelineUpdateRef.current?.(msg);
           } else if (msg.type === "chat") {
             setChatLog(prev => [...prev.slice(-49), msg]);
-            onChatMessage?.(msg);
+            onChatMessageRef.current?.(msg);
           }
         } catch (_) {}
       };
@@ -91,13 +107,13 @@ export function useCollaboration({
         setConnected(false);
         setUsers([]);
         if (shouldReconnect.current) {
-          reconnectTimer.current = setTimeout(connect, 3000);
+          reconnectTimer.current = setTimeout(connect, 4000);
         }
       };
 
       ws.onerror = () => { ws.close(); };
-    } catch (_) { }
-  }, [enabled, room, userName, onPipelineUpdate, onPresenceChange, onChatMessage]);
+    } catch (_) {}
+  }, [enabled]); // only `enabled` — everything else is read from refs
 
   useEffect(() => {
     shouldReconnect.current = true;

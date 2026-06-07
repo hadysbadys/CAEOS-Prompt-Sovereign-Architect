@@ -42,3 +42,10 @@ externalPort = 3000
 deploymentTarget = "autoscale"
 run = ["node", "dist/server.cjs"]
 build = ["npm", "run", "build"]
+
+[userenv]
+
+[userenv.shared]
+GEMINI_API_KEY = "AQ.Ab8RN6In72J02gI1xWC9EpgHv1ovn76LqrACUazU83dLR1lW8A"
+DASHSCOPE_API_KEY = "sk-ws-H.HRLREX.Lmxb.MEYCIQDSYN_wZzIxe3pI-YssZpUityUxT_UBffGg6QInTOd0LQIhAIBASRD4pfpnbBTY9pNE6Gbl5XuOJufQwemANndr3TOF"
+ELEVENLABS_KEY = "sk_cd5bb5304f1f8acaa8ea3fba01d83233783f2b94a8fc1fd6"

@@ -197,3 +197,9 @@ id = "0CXzmxS2xnkWAWdiPkJj6"
 uri = "file://CAEOS_DEVPLAN_V7_2026.md"
 type = "text"
 title = "خطة التطوير v7.0 — المسار لـ 100/100"
+
+[[outputs]]
+id = "iVAokhOuCLGnBsMl-4L_s"
+uri = "file://electron-app/release/CAEOS-v2.1-win.zip"
+type = "unspecified"
+title = "CAEOS v2.1 — Windows Desktop App (178MB)"

@@ -140,10 +140,12 @@ const DEFAULT_SETTINGS = {
   elevenLabsVoiceId: "pNInz6obpgDQGcFmaJgB",
   dashscopeVoice: "alloy",
   dashscopeApiKeyOverride: "",
+  geminiApiKeyOverride: "",
   googleTtsKeyOverride: "",
   elevenLabsKeyOverride: "",
   githubTokenOverride: "",
   hasDashscopeKey: false,
+  hasGeminiKey: false,
   hasGoogleTtsKey: false,
   hasElevenLabsKey: false,
   hasGithubToken: false,
@@ -3396,9 +3398,10 @@ export default function App() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {[
-                    { field: "dashscopeApiKeyOverride", label: "DashScope / Qwen-Max (AI Engine)", labelAr: "DashScope — محرك الذكاء الاصطناعي Qwen", status: settings.hasDashscopeKey, placeholder: "sk-..." },
+                    { field: "dashscopeApiKeyOverride", label: "DashScope / Qwen-Max (AI Engine)", labelAr: "DashScope — محرك الذكاء الاصطناعي Qwen", status: settings.hasDashscopeKey, placeholder: "sk-ws-..." },
+                    { field: "geminiApiKeyOverride", label: "Google Gemini (AI Fallback)", labelAr: "Google Gemini — محرك AI الاحتياطي", status: settings.hasGeminiKey, placeholder: "AQ.Ab..." },
                     { field: "googleTtsKeyOverride", label: "Google Cloud TTS (Neural2 Arabic)", labelAr: "Google Cloud TTS — أصوات Neural2 العربية", status: settings.hasGoogleTtsKey, placeholder: "AIza..." },
-                    { field: "elevenLabsKeyOverride", label: "ElevenLabs Premium TTS", labelAr: "ElevenLabs — تحويل نص لصوت متميز", status: settings.hasElevenLabsKey, placeholder: "xi_api_key..." },
+                    { field: "elevenLabsKeyOverride", label: "ElevenLabs Premium TTS", labelAr: "ElevenLabs — تحويل نص لصوت متميز", status: settings.hasElevenLabsKey, placeholder: "sk_..." },
                     { field: "githubTokenOverride", label: "GitHub Personal Access Token", labelAr: "GitHub — رمز الوصول الشخصي", status: settings.hasGithubToken, placeholder: "ghp_..." },
                   ].map(({ field, label, labelAr, status, placeholder }) => (
                     <div key={field} className="space-y-1.5 text-start">

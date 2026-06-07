@@ -1,81 +1,123 @@
 {
   "system_identifier": "CAEOS_SOVEREIGN_ARCHITECT",
-  "version": "1.1.0",
-  "last_synchronized": "2026-05-28T23:56:00Z",
-  "architectural_style": "Decoupled Multi-Tier Sovereign Compiler (React Client + Express + Gemini 3.5)",
+  "version": "2.0.0",
+  "last_synchronized": "2026-06-07T18:00:00Z",
+  "architectural_style": "Decoupled Multi-Tier Sovereign Compiler (React 19 + Express + Qwen/Gemini + PostgreSQL)",
+  "api_keys": {
+    "note": "Keys stored in caeos-settings.json (local) and Replit Secrets (cloud). geminiApiKeyOverride, dashscopeApiKeyOverride, elevenLabsKeyOverride in settings file.",
+    "engines": {
+      "primary_ai": "DashScope/Qwen (qwen3-max) — env: DASHSCOPE_API_KEY",
+      "fallback_ai": "Google Gemini (gemini-2.0-flash) — env: GEMINI_API_KEY",
+      "tts_primary": "Google Cloud TTS — env: GOOGLE_TTS_KEY",
+      "tts_secondary": "ElevenLabs (Adam voice) — env: ELEVENLABS_KEY",
+      "tts_fallback": "DashScope CosyVoice — uses DASHSCOPE_API_KEY"
+    }
+  },
   "components_map": {
     "entry_points": {
       "client": "/src/main.tsx",
       "server": "/server.ts",
-      "template": "/index.html"
+      "template": "/index.html",
+      "electron_main": "/electron/main.cjs",
+      "electron_preload": "/electron/preload.cjs"
     },
     "core_client": {
       "app": "/src/App.tsx",
       "types": "/src/types.ts",
       "global_styles": "/src/index.css"
     },
-    "modular_components": {
-      "graph": "/src/components/ArchitectureGraph.tsx",
-      "audio": "/src/components/ZenAudioEngine.tsx",
+    "hooks": {
+      "pipeline": "/src/hooks/usePipelineActions.ts",
+      "exports": "/src/hooks/useExportActions.ts",
+      "constitution_versions": "/src/hooks/useConstitutionVersioning.ts",
+      "collaboration": "/src/hooks/useCollaboration.ts",
+      "checkpoints": "/src/hooks/useCheckpoints.ts"
+    },
+    "components": {
+      "architecture_graph": "/src/components/ArchitectureGraph.tsx",
+      "audio_engine": "/src/components/ZenAudioEngine.tsx",
       "agent_guide": "/src/components/SovereignAgentGuide.tsx",
       "auditor": "/src/components/SovereignAuditor.tsx",
       "comparison": "/src/components/SovereignComparison.tsx",
-      "final_report": "/src/components/SovereignFinalReport.tsx"
+      "final_report": "/src/components/SovereignFinalReport.tsx",
+      "voice_narrator": "/src/components/SovereignVoiceNarrator.tsx",
+      "skeleton_loading": "/src/components/StageLoadingSkeleton.tsx",
+      "error_boundary": "/src/components/ErrorBoundary.tsx",
+      "onboarding": "/src/components/OnboardingGuide.tsx",
+      "keyboard_shortcuts": "/src/components/KeyboardShortcutsPanel.tsx",
+      "intent_composer": "/src/components/IntentComposer.tsx",
+      "quick_templates": "/src/components/QuickTemplates.tsx",
+      "projects_dashboard": "/src/components/ProjectsDashboard.tsx",
+      "collaboration_hub": "/src/components/CollaborationHub.tsx",
+      "marketplace": "/src/components/MarketplacePage.tsx",
+      "judge_panel": "/src/components/JudgePanel.tsx",
+      "autonomous_builder": "/src/components/AutonomousBuilder.tsx",
+      "strength_meter": "/src/components/ConstitutionStrengthMeter.tsx",
+      "tutorial_video": "/src/components/TutorialVideoTemplate.tsx",
+      "analytics_dashboard": "/src/components/AnalyticsDashboard.tsx",
+      "game_mode": "/src/components/GameMode.tsx",
+      "dna_extractor": "/src/components/DNAExtractor.tsx"
     }
   },
-  "endpoints": [
-    {
-      "path": "/api/health",
-      "method": "GET",
-      "description": "System health and Gemini API connectivity and backup mode diagnostic status."
-    },
-    {
-      "path": "/api/gemini/analyze",
-      "method": "POST",
-      "input": "intent: string",
-      "description": "Stage 1: Intent Extraction and vulnerability target mapping."
-    },
-    {
-      "path": "/api/gemini/interrogate",
-      "method": "POST",
-      "input": "intent: string, analysis: object",
-      "description": "Stage 2: Critical technical interrogation questions generation."
-    },
-    {
-      "path": "/api/gemini/decision",
-      "method": "POST",
-      "input": "{ intent, answers, analysis, questions }",
-      "description": "Stage 3: Decision matrix synthesizing comparative trade-offs and recommending technologies for Database, Backend, and Styling nodes."
-    },
-    {
-      "path": "/api/gemini/constitution",
-      "method": "POST",
-      "input": "{ intent, decisions, answers, analysis, questions }",
-      "description": "Stage 4: Rigid, unbreakable architectural laws generation."
-    },
-    {
-      "path": "/api/gemini/blueprint",
-      "method": "POST",
-      "input": "{ intent, decisions, constitution, answers, analysis, questions }",
-      "description": "Stage 5: High-fidelity technical implementation folder structures, files code, and PRD specifications."
-    },
-    {
-      "path": "/api/gemini/forecast",
-      "method": "POST",
-      "input": "{ intent, decisions, blueprint }",
-      "description": "Stage 5: Foreseeing tech debt, agent stability, and security scoring arrays."
-    },
-    {
-      "path": "/api/gemini/chat",
-      "method": "POST",
-      "input": "{ chatMessage, chatLog, decisions, constitution, blueprint }",
-      "description": "Stage 5: Interactive red-team security compliance chat & code modifier."
-    }
-  ],
-  "upcoming_modifications": {
-    "comprehensive_settings_board": "An adjustable interface parameters console (signature, cloud provider, security level, voice settings) saved to localStorage.",
-    "colloquial_egyptian_narrator_engine": "Extending backend prompts and fallbacks to output high-fidelity spoken Egyptian dialect voiceSummaries in brackets for the five stages, and rendering an audio console showing CSS wave loops and Text-to-Speech playback.",
-    "latest_projects_registry": "Deleting the old stage 3 validation panel and replacing it with a fully functional history explorer of previous conformed blueprints loaded directly into state.",
-    "developers_api_playground": "An API sandbox allowing developers to check layouts, generate tokens, and make real POST payloads to server.ts."
+  "endpoints": {
+    "health": "GET /api/health — system status, DB, API key states",
+    "settings": "GET|POST /api/settings — read/write all settings + key overrides",
+    "backup_mode": "POST /api/settings/backup — toggle simulation mode",
+    "ai_analyze": "POST /api/ai/analyze — Stage 1: intent extraction",
+    "ai_interrogate": "POST /api/ai/interrogate — Stage 2: deep questioning",
+    "ai_decision": "POST /api/ai/decision — Stage 3: council decisions",
+    "ai_constitution": "POST /api/ai/constitution — Stage 4: law drafting",
+    "ai_blueprint": "POST /api/ai/blueprint — Stage 5: technical blueprint",
+    "ai_forecast": "POST /api/ai/forecast — health forecasting",
+    "ai_chat": "POST /api/ai/chat — red team auditor",
+    "ai_compare": "POST /api/ai/compare — architecture comparison",
+    "ai_amend": "POST /api/ai/amend — amendment review",
+    "ai_codegen": "POST /api/ai/codegen — code generation",
+    "ai_cost_estimate": "POST /api/ai/cost-estimate — AWS/GCP cost estimate",
+    "ai_judge": "POST /api/ai/judge — constitutional compliance check",
+    "ai_auto_repair": "POST /api/ai/auto-repair — auto-fix violations",
+    "ai_build_project": "POST /api/ai/build-project (SSE) — autonomous builder",
+    "ai_generate_tests": "POST /api/ai/generate-tests — test generation",
+    "ai_game_challenge": "POST /api/ai/game-challenge — game mode",
+    "tts": "POST /api/tts — smart TTS cascade (Google→ElevenLabs→DashScope)",
+    "projects_list": "GET /api/projects — all saved projects",
+    "projects_create": "POST /api/projects — save new project",
+    "projects_get": "GET /api/projects/:id — project details",
+    "projects_delete": "DELETE /api/projects/:id — remove project",
+    "marketplace_list": "GET /api/marketplace — constitution marketplace",
+    "marketplace_publish": "POST /api/marketplace/publish — publish constitution",
+    "marketplace_fork": "POST /api/marketplace/fork/:id — fork constitution",
+    "marketplace_star": "POST /api/marketplace/star/:id — star constitution",
+    "export_zip": "GET /api/export/zip — ZIP export",
+    "export_markdown": "GET /api/export/markdown — Markdown export",
+    "export_ci": "GET /api/export/ci — GitHub Actions CI/CD YAML",
+    "websocket": "WS /ws — real-time collaboration",
+    "stats": "GET /api/stats — platform statistics",
+    "analytics": "GET /api/analytics/summary — project analytics"
+  },
+  "database": {
+    "type": "PostgreSQL (Replit managed)",
+    "fallback": "Local JSON file (caeos-settings.json) for Electron/offline",
+    "tables": [
+      "projects", "constitutions", "blueprints", "amendments",
+      "app_settings", "constitution_versions", "marketplace_constitutions",
+      "leaderboard_entries", "webhooks", "system_governance_rules_v1",
+      "sovereign_audit_history_v1"
+    ]
+  },
+  "build_scripts": {
+    "dev": "npm run dev — tsx server.ts (Replit dev server)",
+    "build_web": "npm run build — Vite + esbuild --packages=external",
+    "build_desktop": "npm run build:desktop — Vite + esbuild fully bundled (no pg)",
+    "electron_win": "npm run electron:build:win — Windows ZIP via electron-builder",
+    "electron_mac": "npm run electron:build:mac",
+    "electron_linux": "npm run electron:build:linux"
+  },
+  "key_technical_notes": {
+    "gemini_override": "GEMINI_API_KEY_OVERRIDE variable in server.ts; loaded from geminiApiKeyOverride in caeos-settings.json first, then process.env.GEMINI_API_KEY",
+    "settings_file": "caeos-settings.json in project root (or APP_DATA_DIR on desktop) — survives deploys if committed",
+    "asar_unpack": "dist/server.cjs must be in asarUnpack — server spawned as child process, cannot live inside asar",
+    "websocket_hook": "useCollaboration.ts callbacks stored in refs to prevent reconnect loop",
+    "desktop_env": "Electron main passes APP_DATA_DIR, never passes DATABASE_URL to server subprocess"
   }
 }

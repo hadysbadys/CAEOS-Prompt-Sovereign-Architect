@@ -10,12 +10,16 @@
     "dist/**/*",
     "electron/**/*",
     "node_modules/**/*",
+    "public/**/*",
     "!node_modules/.cache/**/*",
     "!**/*.map"
   ],
   "asar": true,
   "asarUnpack": [
-    "node_modules/pg/**/*"
+    "dist/**/*",
+    "node_modules/pg/**/*",
+    "node_modules/pg-native/**/*",
+    "node_modules/fsevents/**/*"
   ],
   "win": {
     "target": [

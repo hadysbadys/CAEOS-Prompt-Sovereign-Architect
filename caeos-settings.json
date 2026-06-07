@@ -1,0 +1,6 @@
+{
+  "dashscopeApiKeyOverride": "sk-ws-H.HRLREX.Lmxb.MEYCIQDSYN_wZzIxe3pI-YssZpUityUxT_UBffGg6QInTOd0LQIhAIBASRD4pfpnbBTY9pNE6Gbl5XuOJufQwemANndr3TOF",
+  "geminiApiKeyOverride": "AQ.Ab8RN6In72J02gI1xWC9EpgHv1ovn76LqrACUazU83dLR1lW8A",
+  "elevenLabsKeyOverride": "sk_cd5bb5304f1f8acaa8ea3fba01d83233783f2b94a8fc1fd6",
+  "_note": "CAEOS Local API Keys — loaded by server on startup. Keep this file private."
+}

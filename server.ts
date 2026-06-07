@@ -175,6 +175,7 @@ let DASHSCOPE_API_KEY: string = process.env.DASHSCOPE_API_KEY || "";
 let TTS_GOOGLE_KEY: string = process.env.GOOGLE_TTS_KEY || "";
 let TTS_ELEVENLABS_KEY: string = process.env.ELEVENLABS_KEY || "";
 let GITHUB_TOKEN_OVERRIDE: string = "";
+let GEMINI_API_KEY_OVERRIDE: string = process.env.GEMINI_API_KEY || "";
 
 // Load overrides: local file takes priority over DB (more portable)
 async function loadKeyOverridesFromDB() {
@@ -185,6 +186,7 @@ async function loadKeyOverridesFromDB() {
     if (local.googleTtsKeyOverride) TTS_GOOGLE_KEY = local.googleTtsKeyOverride;
     if (local.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = local.elevenLabsKeyOverride;
     if (local.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = local.githubTokenOverride;
+    if (local.geminiApiKeyOverride) GEMINI_API_KEY_OVERRIDE = local.geminiApiKeyOverride;
     console.log("[Settings] Key overrides loaded from caeos-settings.json.");
   }
   // 2. DB as secondary source (only fills gaps the local file doesn't cover)
@@ -197,6 +199,7 @@ async function loadKeyOverridesFromDB() {
       if (!local.googleTtsKeyOverride && s.googleTtsKeyOverride) TTS_GOOGLE_KEY = s.googleTtsKeyOverride;
       if (!local.elevenLabsKeyOverride && s.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = s.elevenLabsKeyOverride;
       if (!local.githubTokenOverride && s.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = s.githubTokenOverride;
+      if (!local.geminiApiKeyOverride && s.geminiApiKeyOverride) GEMINI_API_KEY_OVERRIDE = s.geminiApiKeyOverride;
       if (Object.keys(s).length > 0) console.log("[Settings] Additional key overrides loaded from DB.");
     }
   } catch (_) {
@@ -321,7 +324,7 @@ async function callGemini(
   jsonMode: boolean = true,
   streamToRes?: express.Response
 ): Promise<string> {
-  const GEMINI_KEY = process.env.GEMINI_API_KEY;
+  const GEMINI_KEY = GEMINI_API_KEY_OVERRIDE;
   if (!GEMINI_KEY) throw new Error("Gemini API key not configured");
   // Try models in order: fastest first, fallback if quota exceeded
   const GEMINI_MODELS = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"];
@@ -409,7 +412,7 @@ async function callGemini(
 }
 
 function isGeminiAvailable(): boolean {
-  return !!process.env.GEMINI_API_KEY && !isBackupActive_Internal;
+  return !!GEMINI_API_KEY_OVERRIDE && !isBackupActive_Internal;
 }
 
 function isAIAvailable(): boolean {
@@ -685,7 +688,7 @@ async function synthDashScope(cleanText: string, voice?: string): Promise<string
 
 // ─── GEMINI TTS (Gemini 2.5 Flash Preview TTS — أطبيعي صوت) ──────────────────
 async function synthGemini(cleanText: string, voiceName?: string): Promise<string | null> {
-  const GEMINI_KEY = process.env.GEMINI_API_KEY;
+  const GEMINI_KEY = GEMINI_API_KEY_OVERRIDE;
   if (!GEMINI_KEY) {
     console.warn("[TTS] Gemini API key not configured — skipping");
     return null;
@@ -1796,6 +1799,12 @@ app.get("/api/health", async (req, res) => {
     dbConnected,
     isBackupActive: isBackupActive_Internal,
     mode: getActiveAIMode(),
+    keysActive: {
+      dashscope: !!DASHSCOPE_API_KEY,
+      gemini: !!GEMINI_API_KEY_OVERRIDE,
+      google: !!TTS_GOOGLE_KEY,
+      elevenlabs: !!TTS_ELEVENLABS_KEY
+    },
     keysFromEnv: {
       dashscope: !!process.env.DASHSCOPE_API_KEY,
       gemini: !!process.env.GEMINI_API_KEY,
@@ -1838,10 +1847,12 @@ app.get("/api/settings", async (_req, res) => {
       googleTtsKeyOverride: s.googleTtsKeyOverride ? "••••••••••••••••" : "",
       elevenLabsKeyOverride: s.elevenLabsKeyOverride ? "••••••••••••••••" : "",
       githubTokenOverride: s.githubTokenOverride ? "••••••••••••••••" : "",
+      geminiApiKeyOverride: s.geminiApiKeyOverride ? "••••••••••••••••" : "",
       hasDashscopeKey: !!s.dashscopeApiKeyOverride || !!process.env.DASHSCOPE_API_KEY,
       hasGoogleTtsKey: !!s.googleTtsKeyOverride || !!process.env.GOOGLE_TTS_KEY,
       hasElevenLabsKey: !!s.elevenLabsKeyOverride || !!process.env.ELEVENLABS_KEY,
       hasGithubToken: !!s.githubTokenOverride || !!process.env.GITHUB_TOKEN,
+      hasGeminiKey: !!s.geminiApiKeyOverride || !!process.env.GEMINI_API_KEY,
     };
     res.json({ settings: masked });
   } catch (err: any) {
@@ -1854,7 +1865,7 @@ app.post("/api/settings", async (req, res) => {
   try {
     const incoming = req.body as Record<string, any>;
     const MASK = "••••••••••••••••";
-    const keyFields = ["dashscopeApiKeyOverride", "googleTtsKeyOverride", "elevenLabsKeyOverride", "githubTokenOverride"];
+    const keyFields = ["dashscopeApiKeyOverride", "googleTtsKeyOverride", "elevenLabsKeyOverride", "githubTokenOverride", "geminiApiKeyOverride"];
 
     // Load existing: local file (primary) then DB
     const localCurrent = readLocalSettings();
@@ -1893,6 +1904,8 @@ app.post("/api/settings", async (req, res) => {
     else TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "";
     if (merged.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = merged.githubTokenOverride;
     else GITHUB_TOKEN_OVERRIDE = "";
+    if (merged.geminiApiKeyOverride) GEMINI_API_KEY_OVERRIDE = merged.geminiApiKeyOverride;
+    else GEMINI_API_KEY_OVERRIDE = process.env.GEMINI_API_KEY || "";
 
     console.log("[Settings] Settings saved to caeos-settings.json and keys reloaded.");
     res.json({ success: true });

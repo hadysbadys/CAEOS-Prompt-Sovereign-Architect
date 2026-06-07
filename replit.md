@@ -1,9 +1,9 @@
 # CAEOS — Constitutional AI Engineering Governance Operating System
-## v1.6 — Replit Project Memory & State Documentation
+## v2.1 — Replit Project Memory & State Documentation
 
-**آخر تحديث:** 7 يونيو 2026 — Phase 11-16 مُنجزة (Marketplace + Judge + Checkpoints + Windows)  
-**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع المراحل 0-16 مُنجزة ✅  
-**التقييم:** 82/100 → مسار نحو 95/100
+**آخر تحديث:** 7 يونيو 2026 — Phase 19 مُنجزة (API Keys + Gemini Override + Windows v2.1 Installer)  
+**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع المراحل 0-19 مُنجزة ✅  
+**التقييم:** 85/100 → مسار نحو 97/100
 
 ---
 
@@ -155,10 +155,13 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 | Error Boundaries | ✅ مُضافة على المكونات الرئيسية |
 | HTTPS | ✅ عبر Replit proxy |
 
-### المفاتيح المطلوب نقلها لـ Replit Secrets:
-- `DASHSCOPE_API_KEY` — مفتاح محرك الذكاء الاصطناعي
-- `GOOGLE_TTS_KEY` — مفتاح Google Cloud TTS
-- `ELEVENLABS_KEY` — مفتاح ElevenLabs TTS
+### المفاتيح المُعدَّة (7 يونيو 2026 ✅):
+- `DASHSCOPE_API_KEY` ✅ — مُضاف في Replit Secrets + `caeos-settings.json`
+- `GEMINI_API_KEY` ✅ — مُضاف في Replit Secrets + `caeos-settings.json` (geminiApiKeyOverride)
+- `ELEVENLABS_KEY` ✅ — مُضاف في Replit Secrets + `caeos-settings.json`
+- `GOOGLE_TTS_KEY` — يحتاج إضافة لاحقاً (اختياري)
+
+**ملاحظة:** `caeos-settings.json` في جذر المشروع يحتوي المفاتيح ويُحمَّل عند الـ startup قبل process.env
 
 ---
 
@@ -296,6 +299,24 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 - [x] **Windows Installer** — CAEOS Setup 1.5.0.exe (NSIS) + CAEOS-1.5.0-win.zip (portable)
 - [x] **CAEOS_REVIEW_JUNE2026.md** — تقرير شامل 82/100 + 10 مقترحات ثورية
 - [x] **CAEOS_DEVPLAN_2026_V4.md** — خطة 6 مراحل (82→95/100) في 12 أسبوعاً
+
+### المرحلة 19 — مُنجزة ✅ (7 يونيو 2026)
+- [x] **API Keys في المشروع** — `caeos-settings.json` يحتوي Gemini + DashScope + ElevenLabs keys
+- [x] **Replit Secrets** — GEMINI_API_KEY + DASHSCOPE_API_KEY + ELEVENLABS_KEY مُضافة
+- [x] **GEMINI_API_KEY_OVERRIDE** — متغير جديد في server.ts يُحمَّل من local file أولاً
+- [x] **callGemini + synthGemini + isGeminiAvailable** — كلها تستخدم GEMINI_API_KEY_OVERRIDE
+- [x] **Health Endpoint** — أضاف `keysActive` object يعكس المفاتيح الفعلية النشطة
+- [x] **Settings UI** — إضافة حقل Google Gemini في صفحة الإعدادات (5 مفاتيح الآن)
+- [x] **Settings GET/POST** — دعم كامل لـ geminiApiKeyOverride (masking + reload)
+- [x] **project_memory.json → v2.0.0** — تحديث شامل بكل المكونات والـ endpoints والـ hooks
+- [x] **CAEOS_REVIEW_2026_V3.md** — تقرير 85/100 + 10 اقتراحات ثورية
+- [x] **CAEOS_DEVPLAN_2026_V5.md** — خطة 6 مراحل (85→97/100) في 6 أسابيع
+- [x] **windows-installer/** — install.bat + uninstall.bat + README.txt
+- [x] **CAEOS-v2.1-win.zip (178MB)** — حزمة Windows كاملة تشمل:
+  - app.asar مُحدَّث (frontend + Gemini key field)
+  - server.cjs مُحدَّث (GEMINI_API_KEY_OVERRIDE fix)
+  - caeos-settings.json (API keys)
+  - install.bat / uninstall.bat / README.txt
 
 ### API endpoints الجديدة (يونيو 2026):
 | المسار | الوظيفة |
