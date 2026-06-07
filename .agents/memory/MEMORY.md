@@ -1,7 +1,7 @@
 - [CAEOS Dark Mode](dark-mode.md) — يُطبَّق عبر CSS filter على root div؛ الصيغة الصحيحة: invert(1) hue-rotate(180deg) لحفظ علاقات الألوان الأصلية
 - [Rate Limiter Trust Proxy](trust-proxy.md) — Replit proxy يُرسل X-Forwarded-For؛ يجب `app.set("trust proxy", 1)` قبل أي rate-limiter
 - [CAEOS TTS Cascade](caeos-tts-cascade.md) — Gemini Vox هو الأفضل للعربية؛ يعيد PCM L16 24kHz يحتاج WAV header؛ endpoint: gemini-2.5-flash-preview-tts؛ ElevenLabs: Adam (pNInz6obpgDQGcFmaJgB)
-- [CAEOS Build Fix](caeos-build-fix.md) — createRequire(import.meta.url) يُفشل esbuild CJS build؛ استبدل بـ import مباشر لـ archiver
+- [CAEOS Build Fix](caeos-build-fix.md) — createRequire(import.meta.url) يُفشل esbuild CJS build؛ archiver استُبدِل كلياً بـ fflate (zipSync+strToU8)؛ esbuild externals: pg-native,esbuild,vite,lightningcss,fsevents,@tailwindcss/vite,rollup,pg
 - [CAEOS Zod Defaults](caeos-zod-defaults.md) — .default({}) في Zod يحتاج كائناً كامل الحقول بالقيم الافتراضية لا كائناً فارغاً
 - [CAEOS Phase 10 Quick Wins](phase10-quickwins.md) — Lazy Loading مُطبَّق على 11 مكوناً ثقيلاً؛ StageLoadingSkeleton prop هو variant لا type
 - [CAEOS Video Background](video-bg.md) — الفيديو يُعاكَس counter-filter في light mode؛ opacity 0.18-0.22؛ gradient overlay dynamic حسب darkMode
@@ -12,10 +12,11 @@
 - [CAEOS IntentComposer](intent-composer.md) — مكوّن جديد يستبدل قسم الإدخال كاملاً؛ يحتوي 12 template + voice-to-text + AI enhance + quality score 0-100؛ addToast prop مُمرَّر من App.tsx
 - [CAEOS Pipeline Navigation](pipeline-navigation.md) — tracker steps تحتوي navigateTo property؛ isPast steps قابلة للنقر؛ سيناريو العودة: sIdx→navigateTo mapping لا sIdx+1
 - [Electron Main Bugs](electron-main-bugs.md) — 3 bugs حرجة: (1) infinite windows→ requestSingleInstanceLock أولاً (2) double-fire retry → handled flag (3) DB Pool hang → db=null conditional
-- [CAEOS ZIP Build](caeos-zip-build.md) — electron-builder يتجاوز timeout؛ archiver لا يعمل بـ require() ولا ESM default import؛ الحل الوحيد الموثوق: python3 -c "import zipfile, os ..."
+- [CAEOS ZIP Build](caeos-zip-build.md) — archiver استُبدِل بـ fflate (zipSync+strToU8) في server.ts؛ electron-builder --win zip ينجح (152MB)؛ NSIS يفشل بـ wine ENOENT على Linux
 - [CAEOS Electron Inline Server](electron-inline-server.md) — spawn() يُسبِّب ERR_CONNECTION_REFUSED على Windows؛ الحل الصحيح: require(serverPath) مباشرةً في main process بعد ضبط env vars؛ server يبدأ في نفس الـ process
 - [CAEOS Gemini AI Engine](gemini-ai-engine.md) — callGemini() مُضاف كـ fallback لـ callQwen؛ يجرب 3 models بالترتيب على 429؛ callAI() هو wrapper المُوصى به في كل endpoints؛ Gemini text gen مختلف عن TTS (quota مستقل)
 - [CAEOS AbortController](caeos-abort-controller.md) — AbortController يُنشأ في بداية كل streamAICall ويُخزَّن في abortControllerRef؛ signal يُمرَّر لـ fetch؛ cancelAIStream() تستدعي abort() وتُصفّر الحالة
 - [CAEOS v1.3 Features](caeos-v13-features.md) — v1.3 أضاف: AbortController+cancel button، elapsed timer، Markdown export button (يربط /api/ai/export-markdown الموجود)، KeyboardShortcutsPanel (K shortcut)، version unification
 - [CAEOS Electron Vite Bug](electron-vite-bug.md) — static import vite في server.ts يُسقط Electron لأن require("vite") يُستدعى عند التحميل؛ الحل: dynamic import داخل if(NODE_ENV !== production)
 - [CAEOS Array Safety](array-safety.md) — analysis.entities/risks/constraints و constitution.laws قد تكون undefined؛ يجب إضافة || [] لكل .map() عليها في App.tsx
+- [CAEOS Hooks Architecture](caeos-hooks.md) — App.tsx God Object مُقسَّم: usePipelineActions (5 مراحل AI)، useExportActions (10 exports)، useConstitutionVersioning؛ toggleBackupMode+loadSettingsFromDB تبقى في App.tsx (لا تنتقل للـ hooks)
