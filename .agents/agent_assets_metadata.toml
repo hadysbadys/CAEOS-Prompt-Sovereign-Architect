@@ -35,3 +35,9 @@ id = "X0PO6121FCVInadLoRw1J"
 uri = "file://DEVELOPMENT_PLAN.md"
 type = "text"
 title = "CAEOS — خطة التطوير الاستراتيجية الشاملة v2.0"
+
+[[outputs]]
+id = "CJvl_x6nkXZzS5bM1l5AW"
+uri = "file://electron-app/release/CAEOS-1.2.0-win.zip"
+type = "unspecified"
+title = "CAEOS Desktop — Windows x64 (Portable ZIP)"

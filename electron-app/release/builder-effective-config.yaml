@@ -1,0 +1,21 @@
+directories:
+  output: release
+  buildResources: resources
+appId: com.caeos.desktop
+productName: CAEOS
+copyright: Copyright © 2026 CAEOS
+win:
+  target:
+    - target: zip
+      arch:
+        - x64
+  icon: resources/icon.ico
+files:
+  - filter:
+      - electron/**/*
+      - dist-frontend/**/*
+      - dist-server/**/*
+      - resources/**/*
+compression: normal
+asar: true
+electronVersion: 41.7.1

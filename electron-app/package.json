@@ -1,0 +1,34 @@
+{
+  "name": "caeos-desktop",
+  "version": "1.2.0",
+  "description": "CAEOS — Constitutional AI Engineering Governance OS — Desktop",
+  "author": "CAEOS Team",
+  "private": true,
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.caeos.desktop",
+    "productName": "CAEOS",
+    "copyright": "Copyright © 2026 CAEOS",
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "resources/icon.ico"
+    },
+    "files": [
+      "electron/**/*",
+      "dist-frontend/**/*",
+      "dist-server/**/*",
+      "resources/**/*"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "compression": "normal",
+    "asar": true
+  }
+}
