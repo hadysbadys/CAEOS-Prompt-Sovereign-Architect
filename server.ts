@@ -3,10 +3,31 @@ import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
 import rateLimit from "express-rate-limit";
-import pkg from "pg";
 import { z } from "zod";
 import { zipSync, strToU8 } from "fflate";
-const { Pool } = pkg;
+
+// pg loaded dynamically — avoids crash when module not installed (Electron/offline mode)
+// Static import would throw at startup even if DATABASE_URL is unset.
+let _pgPool: any = null;
+async function getPgPool(): Promise<any> {
+  if (_pgPool) return _pgPool;
+  try {
+    const pg: any = await import("pg");
+    const Pool = pg.default?.Pool ?? pg.Pool;
+    if (!Pool) throw new Error("pg.Pool not found");
+    const pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 5000,
+    });
+    pool.on("error", (err: Error) => console.error("[CAEOS] PostgreSQL pool error:", err.message));
+    _pgPool = pool;
+    return _pgPool;
+  } catch (e: any) {
+    console.warn("[CAEOS] pg not available:", e.message, "— DB features disabled (Electron/offline mode)");
+    return null;
+  }
+}
 
 dotenv.config();
 
@@ -134,17 +155,16 @@ async function loadKeyOverridesFromDB() {
 }
 
 // ─── POSTGRESQL CONNECTION POOL ───────────────────────────────────────────────
-// Conditional: only connect if DATABASE_URL is set (avoids hanging in Electron/offline mode)
+// Pool is loaded lazily via getPgPool() — never crashes at startup even without pg installed.
 const _dbUrl = process.env.DATABASE_URL;
-const db: InstanceType<typeof Pool> | null = _dbUrl
-  ? (() => { const p = new Pool({ connectionString: _dbUrl, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 5000 }); p.on("error", (err) => console.error("[CAEOS] PostgreSQL pool error:", err.message)); return p; })()
-  : null;
 if (!_dbUrl) console.warn("[CAEOS] DATABASE_URL not set — database features disabled (Electron/offline mode)");
 
-// Safe db query helper — returns empty result set when db is null
+// Safe db query helper — lazy-loads pool on first call, returns empty set when unavailable
 async function dbQuery(sql: string, params?: any[]): Promise<{ rows: any[]; rowCount: number }> {
-  if (!db) return { rows: [], rowCount: 0 };
-  return db.query(sql, params as any);
+  if (!_dbUrl) return { rows: [], rowCount: 0 };
+  const pool = await getPgPool();
+  if (!pool) return { rows: [], rowCount: 0 };
+  return pool.query(sql, params as any);
 }
 
 // ─── RATE LIMITING ────────────────────────────────────────────────────────────
@@ -4356,10 +4376,58 @@ app.post("/api/marketplace/fork/:id", async (req, res) => {
 // POST /api/marketplace/star/:id — toggle star (simple increment for now)
 app.post("/api/marketplace/star/:id", async (req, res) => {
   try {
-    if (!db) return res.json({ success: true });
+    if (!_dbUrl) return res.json({ success: true });
     const { id } = req.params;
     await dbQuery(`UPDATE marketplace_constitutions SET stars_count = stars_count + 1 WHERE id = $1`, [id]);
     res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── MULTI-MODEL AI DEBATE ────────────────────────────────────────────────────
+// Two AI personas argue opposing architectural approaches.
+// Persona A: Phoenix (pragmatic, performance-first)
+// Persona B: Titan (reliability-first, enterprise-grade)
+app.post("/api/ai/debate", aiLimiter, async (req, res) => {
+  try {
+    const { intent = "", recommendations = [] } = req.body;
+    const recSummary = Array.isArray(recommendations)
+      ? recommendations.map((r: any) => `${r.nodeName}: ${r.rationaleAr || r.rationaleEn || ""}`).join("; ")
+      : "";
+
+    const prompt = `أنت محكّم في نقاش هندسي بين خبيرَين معماريَّين.
+المشروع: ${intent}
+التوصيات الحالية: ${recSummary || "غير محددة"}
+
+صِغ مناظرة معمارية واقعية بين خياريْن مختلفيْن.
+اجعل كل خبير يقدم حجة مقنعة وواقعية.
+
+أعد JSON ONLY:
+{
+  "title": "عنوان المناظرة بالعربي",
+  "question": "السؤال الجوهري بالعربي",
+  "architectureA": {
+    "name": "اسم المعمارية الأولى (مثال: Microservices)",
+    "debater": "Phoenix",
+    "argumentAr": "حجة مقنعة من 2-3 جمل بالعربي",
+    "proAr": ["ميزة 1", "ميزة 2", "ميزة 3"],
+    "conAr": ["عيب 1", "عيب 2"]
+  },
+  "architectureB": {
+    "name": "اسم المعمارية الثانية (مثال: Monolith)",
+    "debater": "Titan",
+    "argumentAr": "حجة مقنعة من 2-3 جمل بالعربي",
+    "proAr": ["ميزة 1", "ميزة 2", "ميزة 3"],
+    "conAr": ["عيب 1", "عيب 2"]
+  }
+}`;
+
+    const raw = await callAI(prompt, true);
+    let parsed: any;
+    try { parsed = JSON.parse(raw); }
+    catch { parsed = { title: "مناظرة المعماريات", question: "ما هي أفضل معمارية لمشروعك؟", architectureA: { name: "Microservices", debater: "Phoenix", argumentAr: "البنية المصغرة تتيح التطوير المستقل والتوسع الانتقائي.", proAr: ["توسع مستقل", "نشر مرن", "تقنيات متعددة"], conAr: ["تعقيد عالٍ", "تكلفة البنية التحتية"] }, architectureB: { name: "Modular Monolith", debater: "Titan", argumentAr: "المونوليت المعياري يبدأ بسيطاً ويتطور بثقة.", proAr: ["بساطة النشر", "أداء عالٍ", "تطوير سريع"], conAr: ["صعوبة التوسع لاحقاً", "اقتران الكود"] } } }
+    res.json(parsed);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -4369,7 +4437,7 @@ app.post("/api/marketplace/star/:id", async (req, res) => {
 // DATABASE INITIALIZATION — runs once on every startup
 // ----------------------------------------------------
 async function initializeDatabase() {
-  if (!db) { console.log("[DB] Skipping DB init — no DATABASE_URL (Electron/offline mode)"); return; }
+  if (!_dbUrl) { console.log("[DB] Skipping DB init — no DATABASE_URL (Electron/offline mode)"); return; }
   try {
     await dbQuery(`
       CREATE TABLE IF NOT EXISTS projects (

@@ -58,7 +58,8 @@ import {
   Store,
   GitFork,
   Scale,
-  Gavel
+  Gavel,
+  Swords
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -99,6 +100,7 @@ const DriftDetector       = lazy(() => import("./components/DriftDetector").then
 const SovereignRoadmap    = lazy(() => import("./components/SovereignRoadmap").then(m => ({ default: m.SovereignRoadmap })));
 const MarketplacePage     = lazy(() => import("./components/MarketplacePage").then(m => ({ default: m.MarketplacePage })));
 const JudgePanel          = lazy(() => import("./components/JudgePanel").then(m => ({ default: m.JudgePanel })));
+const DebatePanel         = lazy(() => import("./components/DebatePanel").then(m => ({ default: m.DebatePanel })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -154,6 +156,7 @@ export default function App() {
   const [stageElapsed, setStageElapsed] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [showJudge, setShowJudge]         = useState<boolean>(false);
+  const [showDebate, setShowDebate]       = useState<boolean>(false);
   const [exportingMd, setExportingMd] = useState<boolean>(false);
   const [exportingJson, setExportingJson] = useState<boolean>(false);
   const [copiedLawIdx, setCopiedLawIdx] = useState<number | null>(null);
@@ -1868,7 +1871,7 @@ export default function App() {
                 >
                   {locale === "ar" ? "← عودة للأسئلة" : "← Adjust Answers"}
                 </button>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <button
                     onClick={executeDecisionMatrix}
                     disabled={loading}
@@ -1878,6 +1881,17 @@ export default function App() {
                     <RotateCcw className="h-3 w-3" />
                     {locale === "ar" ? "أعد توليد المجلس" : "Redo Decisions"}
                   </button>
+                  {/* Architecture Debate Button */}
+                  <motion.button
+                    whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+                    onClick={() => setShowDebate(true)}
+                    disabled={loading}
+                    className="flex items-center gap-1.5 px-4 py-2.5 rounded border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 hover:text-amber-300 text-xs font-mono font-bold transition-all disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    title={locale === "ar" ? "مناظرة المعماريات — ذكاءان يتجادلان وأنت الحكم" : "Architecture Debate — two AI models argue, you decide"}
+                  >
+                    <Swords className="h-3 w-3" />
+                    {locale === "ar" ? "⚔️ ناظِر المعماريات" : "⚔️ Debate"}
+                  </motion.button>
                   <button
                     id="btn_constitution"
                     onClick={generateConstitution}
@@ -3552,6 +3566,22 @@ export default function App() {
           locale={locale}
           onClose={() => setShowShortcuts(false)}
         />
+      )}
+
+      {/* ── Architecture Debate Panel ── */}
+      {showDebate && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center"><div className="h-8 w-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <DebatePanel
+            intent={rawIntent}
+            recommendations={decisions}
+            locale={locale}
+            addToast={addToast}
+            onPickWinner={(_side, arch) => {
+              addToast(locale === "ar" ? `✅ تم اختيار ${arch.name} كمعمارية مرجعية` : `✅ ${arch.name} selected as reference architecture`, "success");
+            }}
+            onClose={() => setShowDebate(false)}
+          />
+        </Suspense>
       )}
 
       {/* ── Constitutional Judge Panel ── */}
