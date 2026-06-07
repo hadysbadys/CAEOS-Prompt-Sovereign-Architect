@@ -45,8 +45,6 @@ export interface PipelineDeps {
   addToast: (type: "success" | "error" | "warn" | "info", msg: string) => void;
   getCompiledIntent: (custom?: string) => string;
   saveConstitutionVersion: (proj: any, constitutionData: any, ratifier: string) => Promise<void>;
-  fetchCostEstimate: (bData?: any) => Promise<void>;
-  fetchTeamStructure: (bData?: any) => Promise<void>;
 }
 
 // ── Safe JSON parse for streaming SSE ──────────────────────────────────────
@@ -68,6 +66,13 @@ function clientJsonParse(text: string): any {
 export function usePipelineActions(deps: PipelineDeps) {
   const depsRef = useRef(deps);
   depsRef.current = deps;
+
+  // Internal ref to avoid circular deps between fetchCostEstimate/fetchTeamStructure
+  // and ratifyAndBuildBlueprint (which calls them)
+  const selfRef = useRef({
+    fetchCostEstimate: async (_bData?: any) => {},
+    fetchTeamStructure: async (_bData?: any) => {},
+  });
 
   // ── Stream AI call with retry/backoff ──
   const streamAICall = useCallback(async (
@@ -290,9 +295,9 @@ export function usePipelineActions(deps: PipelineDeps) {
       checkBackupStatus(fData);
       d.setForecast(fData);
 
-      // Fire-and-forget: cost + team
-      d.fetchCostEstimate(bData).catch(() => {});
-      d.fetchTeamStructure(bData).catch(() => {});
+      // Fire-and-forget: cost + team (use internal refs to avoid circular deps)
+      selfRef.current.fetchCostEstimate(bData).catch(() => {});
+      selfRef.current.fetchTeamStructure(bData).catch(() => {});
 
       // Save to PostgreSQL + localStorage
       const projName = d.projectName || (d.locale === "ar" ? "نظام مجمع سيادي" : "Sovereign Conformed System");

@@ -64,6 +64,10 @@ import {
   SovereignForecast,
   ConstitutionComparison
 } from "./types";
+// ── Custom hooks ──
+import { usePipelineActions } from "./hooks/usePipelineActions";
+import { useExportActions } from "./hooks/useExportActions";
+import { useConstitutionVersioning } from "./hooks/useConstitutionVersioning";
 // ── Eager imports (small, critical-path components) ──
 import { ZenAudioEngine } from "./components/ZenAudioEngine";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -263,6 +267,12 @@ export default function App() {
     const id = Date.now() + Math.random();
     setToasts(prev => [...prev.slice(-4), { id, type, msg }]);
     setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4200);
+  };
+
+  // ── Compiled intent (needed by hooks — defined early) ──
+  const getCompiledIntent = (customIntent?: string) => {
+    const activeText = customIntent !== undefined ? customIntent : rawIntent;
+    return `[System Overview Design]\nProject Name: ${projectName || "Unnamed Application"}\nSystem Paradigm / Type: ${systemType}\n\n[Core Intent & Requirements Description]\n${activeText}`;
   };
 
   // Platform live stats
