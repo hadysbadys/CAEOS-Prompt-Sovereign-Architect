@@ -2,7 +2,8 @@ import React, { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Scale, Shield, AlertTriangle, CheckCircle, X, Upload,
-  Loader2, ChevronDown, ChevronRight, Gavel, FileCode, Zap
+  Loader2, ChevronDown, ChevronRight, Gavel, FileCode, Zap,
+  Wrench, Copy, Check
 } from "lucide-react";
 
 interface Violation {
@@ -19,6 +20,12 @@ interface JudgeResult {
   verdict: string;
   violations: Violation[];
   summary: string;
+}
+
+interface RepairResult {
+  fixedCode: string;
+  changesSummary: string;
+  changesEn: string;
 }
 
 interface JudgePanelProps {
@@ -43,10 +50,14 @@ const SEV_BADGE: Record<string, string> = {
 };
 
 export function JudgePanel({ constitution, locale, addToast, onClose }: JudgePanelProps) {
-  const [code, setCode]         = useState("");
-  const [judging, setJudging]   = useState(false);
-  const [result, setResult]     = useState<JudgeResult | null>(null);
-  const [expanded, setExpanded] = useState<Set<number>>(new Set([0]));
+  const [code, setCode]               = useState("");
+  const [judging, setJudging]         = useState(false);
+  const [result, setResult]           = useState<JudgeResult | null>(null);
+  const [expanded, setExpanded]       = useState<Set<number>>(new Set([0]));
+  const [repairing, setRepairing]     = useState<number | null>(null);
+  const [repairs, setRepairs]         = useState<Record<number, RepairResult>>({});
+  const [showRepair, setShowRepair]   = useState<number | null>(null);
+  const [copied, setCopied]           = useState(false);
   const ar = locale === "ar";
 
   const handleJudge = useCallback(async () => {
@@ -54,6 +65,8 @@ export function JudgePanel({ constitution, locale, addToast, onClose }: JudgePan
     if (!constitution) { addToast("error", ar ? "لا يوجد دستور — أكمل المرحلة 4 أولاً" : "No constitution — complete Stage 4 first"); return; }
     setJudging(true);
     setResult(null);
+    setRepairs({});
+    setShowRepair(null);
     try {
       const res = await fetch("/api/ai/judge", {
         method: "POST",
@@ -72,6 +85,42 @@ export function JudgePanel({ constitution, locale, addToast, onClose }: JudgePan
       addToast("error", ar ? "فشل المحكّم — حاول مجدداً" : "Judge failed — try again");
     } finally { setJudging(false); }
   }, [code, constitution, ar, addToast]);
+
+  const handleAutoRepair = useCallback(async (violation: Violation, idx: number) => {
+    setRepairing(idx);
+    try {
+      const res = await fetch("/api/ai/auto-repair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, violation, constitution }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const data: RepairResult = await res.json();
+      setRepairs(prev => ({ ...prev, [idx]: data }));
+      setShowRepair(idx);
+      addToast("success", ar ? "✅ تم إصلاح الكود تلقائياً!" : "✅ Code auto-repaired!");
+    } catch {
+      addToast("error", ar ? "فشل الإصلاح التلقائي" : "Auto-repair failed");
+    } finally { setRepairing(null); }
+  }, [code, constitution, ar, addToast]);
+
+  const applyRepair = (idx: number) => {
+    const r = repairs[idx];
+    if (r) {
+      setCode(r.fixedCode);
+      setShowRepair(null);
+      addToast("info", ar ? "تم تطبيق الإصلاح على الكود" : "Repair applied to code");
+    }
+  };
+
+  const copyRepair = async (idx: number) => {
+    const r = repairs[idx];
+    if (r) {
+      await navigator.clipboard.writeText(r.fixedCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   const toggleExpand = (i: number) => {
     setExpanded(prev => { const s = new Set(prev); s.has(i) ? s.delete(i) : s.add(i); return s; });
@@ -96,10 +145,10 @@ export function JudgePanel({ constitution, locale, addToast, onClose }: JudgePan
             </div>
             <div>
               <h2 className="text-base font-bold text-white font-mono">
-                {ar ? "المحكّم الدستوري" : "Constitutional Judge"}
+                {ar ? "المحكّم الدستوري + الإصلاح التلقائي" : "Constitutional Judge + Auto-Repair"}
               </h2>
               <p className="text-[11px] text-violet-400/70">
-                {ar ? "يحكم على الكود بناءً على قوانين دستورك" : "Judges code against your constitution's laws"}
+                {ar ? "يحكم على الكود ويُصلح الانتهاكات تلقائياً" : "Judges & auto-repairs constitutional violations"}
               </p>
             </div>
           </div>
@@ -135,7 +184,9 @@ export function JudgePanel({ constitution, locale, addToast, onClose }: JudgePan
               <textarea
                 value={code}
                 onChange={e => setCode(e.target.value)}
-                placeholder={ar ? "// الصق هنا أي كود TypeScript / Python / SQL ...\n// المحكّم سيُحدِّد إذا كان يُخالف قوانين دستورك" : "// Paste any TypeScript / Python / SQL code here...\n// The Judge will determine constitutional compliance"}
+                placeholder={ar
+                  ? "// الصق هنا أي كود TypeScript / Python / SQL ...\n// المحكّم سيُحدِّد إذا كان يُخالف قوانين دستورك\n// ثم يُصلحه تلقائياً بنقرة واحدة ⚡"
+                  : "// Paste any TypeScript / Python / SQL code here...\n// The Judge will determine constitutional compliance\n// Then auto-repair violations with one click ⚡"}
                 rows={10}
                 className="w-full bg-[#050a14] border border-white/8 rounded-xl px-4 py-3 text-sm text-emerald-300 font-mono placeholder-white/20 focus:outline-none focus:border-violet-500/40 transition-all resize-none leading-relaxed"
                 spellCheck={false}
@@ -208,11 +259,14 @@ export function JudgePanel({ constitution, locale, addToast, onClose }: JudgePan
                   </div>
                 </div>
 
-                {/* Violations */}
+                {/* Violations with Auto-Repair */}
                 {(result.violations || []).length > 0 && (
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold text-white/60 uppercase tracking-widest font-mono">
+                    <h3 className="text-xs font-bold text-white/60 uppercase tracking-widest font-mono flex items-center gap-2">
                       {ar ? "تفاصيل الانتهاكات" : "Violation Details"}
+                      <span className="text-[9px] text-emerald-400/50 normal-case font-normal">
+                        {ar ? "← كل انتهاك قابل للإصلاح التلقائي" : "← each violation can be auto-repaired"}
+                      </span>
                     </h3>
                     {result.violations.map((v, i) => (
                       <div key={i} className={`rounded-xl border overflow-hidden ${SEV_COLORS[v.severity] || SEV_COLORS.LOW}`}>
@@ -224,6 +278,11 @@ export function JudgePanel({ constitution, locale, addToast, onClose }: JudgePan
                             {v.severity}
                           </span>
                           <span className="text-sm font-bold flex-1 truncate">{v.law}</span>
+                          {repairs[i] && (
+                            <span className="text-[10px] text-emerald-400 font-mono shrink-0 flex items-center gap-1">
+                              <CheckCircle className="h-3 w-3" />{ar ? "تم الإصلاح" : "Repaired"}
+                            </span>
+                          )}
                           {expanded.has(i) ? <ChevronDown className="h-3.5 w-3.5 text-white/40 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 text-white/40 shrink-0" />}
                         </button>
                         <AnimatePresence>
@@ -232,7 +291,7 @@ export function JudgePanel({ constitution, locale, addToast, onClose }: JudgePan
                               initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }}
                               className="overflow-hidden"
                             >
-                              <div className="px-4 pb-4 space-y-2 border-t border-white/5 pt-3">
+                              <div className="px-4 pb-4 space-y-3 border-t border-white/5 pt-3">
                                 <div>
                                   <span className="text-[10px] text-white/40 uppercase font-mono">{ar ? "الانتهاك:" : "Violation:"}</span>
                                   <p className="text-xs text-white/70 mt-0.5">{v.violation}</p>
@@ -244,6 +303,65 @@ export function JudgePanel({ constitution, locale, addToast, onClose }: JudgePan
                                   <span className="text-[10px] text-emerald-400/60 uppercase font-mono">{ar ? "الاقتراح:" : "Suggestion:"}</span>
                                   <p className="text-xs text-emerald-300/80 mt-0.5">{v.suggestion}</p>
                                 </div>
+
+                                {/* Auto-Repair Button */}
+                                {!repairs[i] ? (
+                                  <motion.button
+                                    whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
+                                    onClick={() => handleAutoRepair(v, i)}
+                                    disabled={repairing !== null}
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold hover:bg-emerald-500/20 transition-all disabled:opacity-40"
+                                  >
+                                    {repairing === i ? (
+                                      <><Loader2 className="h-3 w-3 animate-spin" />{ar ? "جارٍ الإصلاح..." : "Repairing..."}</>
+                                    ) : (
+                                      <><Wrench className="h-3 w-3" /><Zap className="h-3 w-3 text-yellow-400" />{ar ? "أصلح الكود تلقائياً" : "Auto-Repair Code"}</>
+                                    )}
+                                  </motion.button>
+                                ) : (
+                                  <div className="space-y-2">
+                                    <div className="flex items-center gap-2">
+                                      <CheckCircle className="h-3.5 w-3.5 text-emerald-400" />
+                                      <span className="text-xs text-emerald-300 font-bold">{ar ? "الكود المُصلَح جاهز!" : "Repaired code ready!"}</span>
+                                    </div>
+                                    <p className="text-[11px] text-white/50 leading-relaxed">
+                                      {ar ? repairs[i].changesSummary : repairs[i].changesEn}
+                                    </p>
+                                    <div className="flex gap-2">
+                                      <button
+                                        onClick={() => applyRepair(i)}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold hover:bg-emerald-500/30 transition-all"
+                                      >
+                                        <Zap className="h-3 w-3" />{ar ? "طبّق الإصلاح" : "Apply Fix"}
+                                      </button>
+                                      <button
+                                        onClick={() => copyRepair(i)}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white/60 text-xs hover:bg-white/10 transition-all"
+                                      >
+                                        {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                                        {ar ? "نسخ" : "Copy"}
+                                      </button>
+                                      <button
+                                        onClick={() => setShowRepair(showRepair === i ? null : i)}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-white/60 text-xs hover:bg-white/10 transition-all"
+                                      >
+                                        <FileCode className="h-3 w-3" />
+                                        {showRepair === i ? (ar ? "إخفاء الكود" : "Hide") : (ar ? "عرض الكود" : "View")}
+                                      </button>
+                                    </div>
+                                    <AnimatePresence>
+                                      {showRepair === i && (
+                                        <motion.pre
+                                          initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                                          className="text-[11px] text-emerald-300 font-mono bg-black/30 border border-emerald-500/15 rounded-lg p-3 overflow-x-auto max-h-48 overflow-y-auto"
+                                          dir="ltr"
+                                        >
+                                          {repairs[i].fixedCode}
+                                        </motion.pre>
+                                      )}
+                                    </AnimatePresence>
+                                  </div>
+                                )}
                               </div>
                             </motion.div>
                           )}

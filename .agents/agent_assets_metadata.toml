@@ -59,3 +59,21 @@ id = "uVLbB1_Q3Nv-vZAW5sHbC"
 uri = "file://CAEOS_DEVPLAN_2026_V4.md"
 type = "text"
 title = "CAEOS DevPlan V4 — خطة 6 مراحل نحو 95/100"
+
+[[outputs]]
+id = "3wGanjyCAKIfJe7DSCw3S"
+uri = "file://CAEOS_REVIEW_V6.md"
+type = "text"
+title = "📊 تقرير المراجعة الشاملة v6.0"
+
+[[outputs]]
+id = "Hhf8T-HtLIef4_RHPF-0S"
+uri = "file://CAEOS_DEVPLAN_V6.md"
+type = "text"
+title = "🗺️ خطة التطوير v6.0"
+
+[[outputs]]
+id = "6kZCLozoe5nkk-5ohSUoO"
+uri = "file://electron-app/release/CAEOS-v1.6-win.zip"
+type = "unspecified"
+title = "💻 CAEOS Desktop v1.6 — Windows Portable ZIP"

@@ -5,6 +5,9 @@ import dotenv from "dotenv";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { zipSync, strToU8 } from "fflate";
+import compression from "compression";
+import helmet from "helmet";
+import morgan from "morgan";
 
 // pg loaded dynamically — avoids crash when module not installed (Electron/offline mode)
 // Static import would throw at startup even if DATABASE_URL is unset.
@@ -33,7 +36,48 @@ dotenv.config();
 
 const app = express();
 app.set("trust proxy", 1);
+
+// ─── SECURITY HEADERS (Helmet) ────────────────────────────────────────────────
+app.use(helmet({
+  contentSecurityPolicy: false, // disabled — Vite HMR + inline scripts need it off in dev
+  crossOriginEmbedderPolicy: false,
+}));
+
+// ─── RESPONSE COMPRESSION ─────────────────────────────────────────────────────
+app.use(compression());
+
+// ─── REQUEST LOGGING (Morgan) ─────────────────────────────────────────────────
+app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+
 app.use(express.json({ limit: "1mb" }));
+
+// ─── IN-MEMORY AI RESPONSE CACHE (LRU-style, 500 entries, 30min TTL) ─────────
+const AI_CACHE_MAX = 500;
+const AI_CACHE_TTL = 30 * 60 * 1000; // 30 minutes
+const aiCache = new Map<string, { data: any; ts: number }>();
+
+function cacheKey(endpoint: string, body: Record<string, any>): string {
+  const sig = JSON.stringify({ endpoint, ...body });
+  let hash = 5381;
+  for (let i = 0; i < sig.length; i++) { hash = ((hash << 5) + hash) ^ sig.charCodeAt(i); }
+  return (hash >>> 0).toString(36);
+}
+
+function cacheGet(key: string): any | null {
+  const entry = aiCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > AI_CACHE_TTL) { aiCache.delete(key); return null; }
+  return entry.data;
+}
+
+function cacheSet(key: string, data: any): void {
+  if (aiCache.size >= AI_CACHE_MAX) {
+    // evict oldest
+    const oldest = aiCache.keys().next().value;
+    if (oldest) aiCache.delete(oldest);
+  }
+  aiCache.set(key, { data, ts: Date.now() });
+}
 
 // ─── INPUT SANITIZATION ───────────────────────────────────────────────────────
 const HTML_ESCAPE: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" };
@@ -3417,6 +3461,62 @@ Be precise, specific, and technical. Focus on actual violations, not style prefe
     res.json(parsed);
   } catch (err: any) {
     console.error("[Judge] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ----------------------------------------------------
+// AI AUTO-REPAIR: Fixes code violations automatically
+// ----------------------------------------------------
+app.post("/api/ai/auto-repair", aiLimiter, async (req, res) => {
+  try {
+    const { code, violation, constitution } = req.body;
+    if (!code || !violation) return res.status(400).json({ error: "code and violation are required" });
+
+    const laws = (constitution?.laws || []).map((l: any) =>
+      `القانون: ${l.titleAr || l.titleEn}\nالوصف: ${l.descriptionAr || l.descriptionEn}`
+    ).join("\n\n");
+
+    const prompt = `أنت خبير هندسة برمجية متخصص في الامتثال الدستوري. مهمتك إصلاح الكود تلقائياً ليلتزم بالدستور الهندسي.
+
+الانتهاك المُكتشَف:
+- القانون: ${violation.law}
+- المشكلة: ${violation.violation}
+- الخطورة: ${violation.severity}
+- الاقتراح: ${violation.suggestion}
+${violation.lineHint ? `- الموقع: ${violation.lineHint}` : ""}
+
+قوانين الدستور:
+${laws}
+
+الكود الأصلي:
+\`\`\`
+${code.slice(0, 3000)}
+\`\`\`
+
+أعِد كتابة الكود بحيث يُصلح هذا الانتهاك تحديداً مع الحفاظ على باقي المنطق. أعِد JSON بالشكل التالي:
+{
+  "fixedCode": "الكود المُصلَح هنا",
+  "changesSummary": "ملخص التغييرات بالعربية في 2-3 جمل",
+  "changesEn": "Summary of changes in English in 2-3 sentences"
+}`;
+
+    const ck = cacheKey("auto-repair", { violation: violation.violation, code: code.slice(0, 200) });
+    const cached = cacheGet(ck);
+    if (cached) return res.json(cached);
+
+    const result = await callAI(prompt);
+    let parsed: any;
+    try {
+      const jsonMatch = result.match(/\{[\s\S]*\}/);
+      parsed = JSON.parse(jsonMatch?.[0] || result);
+    } catch {
+      parsed = { fixedCode: code, changesSummary: "تعذّر الإصلاح التلقائي", changesEn: "Auto-repair failed" };
+    }
+    cacheSet(ck, parsed);
+    res.json(parsed);
+  } catch (err: any) {
+    console.error("[AutoRepair] Error:", err.message);
     res.status(500).json({ error: err.message });
   }
 });
