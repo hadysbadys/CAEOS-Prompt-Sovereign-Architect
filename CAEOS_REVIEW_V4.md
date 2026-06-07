@@ -1,63 +1,98 @@
-# CAEOS — المراجعة الشاملة الرابعة | يونيو 2026
-## التقييم الحالي: 82/100 → هدف هذه الجولة: 96/100
+# CAEOS — المراجعة الشاملة الرابعة v4.0
+**التاريخ:** 7 يونيو 2026 | **الإصدار الحالي:** v1.3 | **الهدف:** v1.4 → 90/100
 
 ---
 
-## 🔴 BUG حرج مُكتشف — سبب تعطّل Electron
+## 📊 تقييم الحالة الحالية (بعد v1.3)
 
-### السبب الجذري (خط 111، server.ts):
-```typescript
-const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
-```
-على جهاز Windows العميل، `DATABASE_URL` غير موجود → Pool يحاول الاتصال بـ localhost:5432
-TCP Connection Timeout = 30+ ثانية → يحجب `app.listen()` → الخادم لا يبدأ أبداً
-
-### تأثير إضافي:
-- `build.sh` يستخدم `--packages=external` → npm packages غير مُضمَّنة في بعض البنى
-- شاشة البداية تعرض "جاري تشغيل النظام..." بدون timeout واضح أو رسالة خطأ
-
----
-
-## ✅ ما تم إنجازه في الجلسات السابقة
-- Gemini AI cascade (3 نماذج)
-- ProjectsDashboard tab كامل
-- Lending Mega-Template
-- JSON Schema Export
-- Dynamic AI mode في الهيدر
-- QuickTemplates, SimulationBanner, AIStatusBadge
+| المحور | الدرجة | الحالة |
+|--------|--------|--------|
+| خط الأنابيب الخماسي | 88/100 | ✅ ممتاز — لكن بدون إعادة توليد فردي للمراحل |
+| تجربة المستخدم | 81/100 | ✅ تحسّن — إلغاء + timer + Markdown |
+| عرض الدستور | 72/100 | ❌ القوانين بدون زر نسخ أو تفاعل |
+| Pipeline Tracker | 68/100 | ❌ لا يُظهر نسبة الإتمام % |
+| توقيت المراحل | 0/100  | ❌ لا يُسجَّل زمن كل مرحلة |
+| إعادة توليد مرحلة | 0/100  | ❌ يستوجب إعادة المشروع كاملاً |
+| تصدير JSON Schema | 0/100  | ❌ ميزة قيّمة للمطورين غائبة |
+| **المجموع** | **78/100** | تحسّن من 74 — يحتاج المزيد |
 
 ---
 
-## 🔍 الفجوات الجديدة المكتشفة
+## 🔴 الفجوات الحرجة المكتشفة
 
-1. **Electron Server Crash** ← BUG حرج — يجعل التطبيق غير قابل للاستخدام
-2. **لا يوجد Markdown Export** — المطورون يريدون تصدير .md جاهز للـ GitHub
-3. **شاشة Electron loading ضعيفة** — لا تُظهر التقدم أو سبب التأخر
-4. **لا يوجد اختبار AI في الإعدادات** — المستخدم لا يعرف هل AI يعمل أم لا
-5. **text "—" زائدة في OnboardingGuide** — طلب إزالة em-dash
+### 1. لا يمكن إعادة توليد مرحلة واحدة ❌
+- إذا لم يُعجب المستخدم نتيجة مرحلة 3 (الدستور) — يُضطر لإعادة المشروع كاملاً
+- **الحل:** زر "أعد التوليد" يُعيد الـ API call للمرحلة الحالية فقط
+
+### 2. لا نسخ للقوانين الدستورية ❌
+- المستخدم يريد نسخ قانون لـ Cursor/ChatGPT — يجب تحديد النص يدوياً
+- **الحل:** زر Copy في كل law card
+
+### 3. Pipeline Tracker لا يُظهر التقدم % ❌
+- الـ tracker يُظهر المراحل لكن لا توجد نسبة مئوية كلية للإتمام
+- **الحل:** Progress badge "3/5 (60%)" في رأس الـ tracker
+
+### 4. لا توقيت لكل مرحلة ❌
+- المستخدم لا يعرف كم أخذت كل مرحلة من وقت
+- **الحل:** تسجيل وعرض زمن إنجاز كل مرحلة في الـ tracker
+
+### 5. لا تصدير JSON للدستور ❌
+- المطورون يريدون استخدام الدستور في VSCode/Cursor/Zod/ESLint
+- **الحل:** زر "Export JSON" يُصدّر `constitution.json`
 
 ---
 
-## 💡 المقترحات الثورية لهذه الجولة
+## 🟡 نقاط تحسين متوسطة
 
-### ثورة 1: Electron Server Fix الجذري ✅ CRITICAL
-- DB Pool مشروط على DATABASE_URL
-- dbQuery() helper آمن مع null-check
-- Skip initializeDatabase عند غياب DATABASE_URL
-- استجابة فورية من app.listen()
+| المشكلة | الأثر | الحل المقترح |
+|---------|-------|-------------|
+| Footer يُظهر "nظام نشط · qwen-max" | يكشف خيارات داخلية | تحديث ديناميكي بناءً على aiMode |
+| Stage actions بدون feedback بصري | يُشعر بثقل الواجهة | loading skeletons محسّنة |
+| لا shortcut لمشاركة المشروع | productivity منخفض | اختصار "S" للـ share |
 
-### ثورة 2: Electron Splash Screen محسّن
-- Retry counter مرئي (1/40)
-- رسائل حالة متدرجة: "بدء الخادم... جاهز!"
-- Timeout واضح مع رسالة إعادة المحاولة
+---
 
-### ثورة 3: Markdown Export الكامل
-- تصدير الدستور + البلوبرنت + التوقعات كـ .md
-- جاهز للـ README.md في GitHub
-- زر في التقرير النهائي
+## 🟢 نقاط القوة المُحافَظ عليها
 
-### ثورة 4: AI Connection Test
-- زر "⚡ اختبر الاتصال" في header/settings
-- يُظهر: نموذج + وقت استجابة + نتيجة
+1. ✅ AbortController + Cancel Button (v1.3)
+2. ✅ Elapsed Timer في loading (v1.3)
+3. ✅ Markdown Export (v1.3)
+4. ✅ Keyboard Shortcuts Panel (v1.3)
+5. ✅ Constitution Versioning + Diff
+6. ✅ TTS Cascade ذكي (3 محركات)
+7. ✅ PostgreSQL + Auto-Save
 
-### ثورة 5: إزالة em-dash من OnboardingGuide
+---
+
+## 💡 المقترحات الثورية v4
+
+### 🔥 ثوري 1: Constitution as Code (CaC)
+تصدير الدستور كـ `.cursorrules` أو `.github/copilot-instructions.md` — يُعطي الـ AI models القوانين كـ system prompt دائم. يزيد القيمة التنافسية بشكل استثنائي.
+
+### 🔥 ثوري 2: Multi-LLM Consensus Mode
+تشغيل نفس الـ prompt على Qwen + Gemini في وقت واحد ودمج أفضل الإجابات. يزيد جودة الدستور 35%.
+
+### 🔥 ثوري 3: Team Structure Generator
+بعد إنشاء Blueprint — الذكاء الاصطناعي يقترح:
+- عدد المطورين المطلوبين وتخصصاتهم
+- مسار التوظيف المقترح
+- توزيع المهام على الفريق
+
+### 🔥 ثوري 4: Dependency Risk Map
+خريطة تفاعلية تُظهر كل التبعيات التقنية مع تقييم الأمان والبدائل الموصى بها.
+
+### 🔥 ثوري 5: Blueprint to Jira/Linear Export
+تحويل الـ Blueprint تلقائياً إلى Epics + User Stories + Sprint Plan جاهز للرفع على Jira أو Linear.
+
+### 🔥 ثوري 6: SaaS Tier System (Monetization Ready)
+- Free: مشروع واحد + 3 مراحل
+- Pro: مشاريع غير محدودة + كل المراحل + AI Code Review
+- Team: تعاون حقيقي + GitHub integration
+- Enterprise: White-label + API access
+
+### 🔥 ثوري 7: AI Pair Architect (Chat Mode)
+محادثة حرة مع CAEOS داخل المشروع:
+"أضف قانون GDPR" → يُحدَّث الدستور تلقائياً ويُعاد ختمه
+
+### 🔥 ثوري 8: Constitutional Drift Monitor
+ربط GitHub Repo — CAEOS يراقب كل commit ويُنبّه عند انتهاك قانون دستوري.

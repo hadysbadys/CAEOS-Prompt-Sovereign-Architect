@@ -45,7 +45,9 @@ import {
   BookOpen,
   BarChart3,
   LayoutGrid,
-  FolderOpen
+  FolderOpen,
+  Copy,
+  RotateCcw
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -134,6 +136,9 @@ export default function App() {
   const [stageElapsed, setStageElapsed] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [exportingMd, setExportingMd] = useState<boolean>(false);
+  const [exportingJson, setExportingJson] = useState<boolean>(false);
+  const [copiedLawIdx, setCopiedLawIdx] = useState<number | null>(null);
+  const [stageTimes, setStageTimes] = useState<Record<number, number>>({});
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [previousProjects, setPreviousProjects] = useState<any[]>([]);
@@ -320,13 +325,69 @@ export default function App() {
     addToast('warn', locale === "ar" ? "⚠ تم إلغاء طلب الذكاء الاصطناعي" : "⚠ AI request cancelled");
   };
 
-  // ── Stage elapsed timer — counts seconds while loading ──
+  // ── Stage elapsed timer — counts seconds while loading; records per-stage times ──
   useEffect(() => {
-    if (!loading) { setStageElapsed(0); return; }
+    if (!loading) {
+      // Record elapsed time for the stage that just completed
+      if (stageElapsed > 0) {
+        setStageTimes(prev => ({ ...prev, [currentStep]: stageElapsed }));
+      }
+      setStageElapsed(0);
+      return;
+    }
     setStageElapsed(0);
     const timer = setInterval(() => setStageElapsed(s => s + 1), 1000);
     return () => clearInterval(timer);
   }, [loading]);
+
+  // ── Copy a single constitution law to clipboard ──
+  const copyLawToClipboard = (law: any, idx: number) => {
+    const title = locale === "ar" ? (law.titleAr || law.titleEn || "") : (law.titleEn || law.titleAr || "");
+    const body  = locale === "ar" ? (law.descriptionAr || law.descriptionEn || "") : (law.descriptionEn || law.descriptionAr || "");
+    const relevance = locale === "ar" ? (law.relevanceAr || law.relevanceEn || "") : (law.relevanceEn || law.relevanceAr || "");
+    const text = `## القانون ${idx + 1}: ${title}\n\n${body}\n\n> ${relevance}`;
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedLawIdx(idx);
+      setTimeout(() => setCopiedLawIdx(null), 2000);
+      addToast('success', locale === "ar" ? `✓ تم نسخ القانون ${idx + 1}` : `✓ Law ${idx + 1} copied`);
+    }).catch(() => addToast('error', locale === "ar" ? "✕ فشل النسخ" : "✕ Copy failed"));
+  };
+
+  // ── Export constitution as JSON Schema ──
+  const exportConstitutionJson = () => {
+    if (!constitution) return;
+    setExportingJson(true);
+    try {
+      const schema = {
+        caeos_version: "1.4",
+        generated_at: new Date().toISOString(),
+        project: projectName || "Unnamed",
+        hash: constitution.hash,
+        laws: (constitution.laws || []).map((law: any, i: number) => ({
+          index: i + 1,
+          titleAr: law.titleAr || law.titleEn || "",
+          titleEn: law.titleEn || law.titleAr || "",
+          descriptionAr: law.descriptionAr || law.descriptionEn || "",
+          descriptionEn: law.descriptionEn || law.descriptionAr || "",
+          relevanceAr: law.relevanceAr || law.relevanceEn || "",
+          relevanceEn: law.relevanceEn || law.relevanceAr || "",
+          type: law.type || law.classification || ["architecture","security","quality","governance"][i % 4]
+        }))
+      };
+      const blob = new Blob([JSON.stringify(schema, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `CAEOS-Constitution-${(projectName || "project").replace(/\s+/g, "-")}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      addToast('success', locale === "ar" ? "✓ تم تصدير JSON Schema بنجاح" : "✓ JSON Schema exported");
+    } catch {
+      addToast('error', locale === "ar" ? "✕ فشل تصدير JSON" : "✕ JSON export failed");
+    } finally {
+      setExportingJson(false);
+    }
+  };
 
   // ── Export constitution as Markdown ──
   const exportMarkdown = async () => {
@@ -1175,7 +1236,7 @@ export default function App() {
             <div className="leading-none">
               <div className="flex items-center gap-1.5">
                 <span className="text-[13px] font-bold text-white tracking-tight font-mono">CAEOS</span>
-                <span className="text-[9px] bg-emerald-500/12 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 font-mono font-bold tracking-widest uppercase">v1.3</span>
+                <span className="text-[9px] bg-emerald-500/12 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 font-mono font-bold tracking-widest uppercase">v1.4</span>
                 <span className="hidden lg:inline text-[9px] text-gray-600 font-mono uppercase tracking-widest">2026</span>
               </div>
               <p className="text-[10px] text-emerald-400/50 mt-0.5 hidden sm:block" style={{fontFamily:"Tajawal,sans-serif", fontWeight:500}}>
@@ -1371,6 +1432,18 @@ export default function App() {
       {/* PIPELINE LANDSCAPE STEP TRACKER */}
       {currentStep > 0 && (
         <section className="border-b border-emerald-950/25 py-4 px-4 overflow-x-auto scrollbar-none" style={{ background: "linear-gradient(180deg, rgba(5,10,20,0.9) 0%, rgba(4,6,11,0.95) 100%)" }} id="pipeline_tracker">
+          {/* Pipeline progress bar + badge */}
+          <div className="max-w-7xl mx-auto mb-3 flex items-center gap-3">
+            <div className="flex-1 h-[3px] rounded-full bg-emerald-950/50 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-700"
+                style={{ width: `${Math.round((currentStep / 5) * 100)}%` }}
+              />
+            </div>
+            <span className="text-[10px] font-mono font-bold text-emerald-400 shrink-0 tabular-nums">
+              {currentStep}/5 · {Math.round((currentStep / 5) * 100)}%
+            </span>
+          </div>
           <div className="max-w-7xl mx-auto flex items-center justify-between min-w-[680px] text-xs font-mono gap-2">
             {[
               { idx: 1, titleAr: "تحليل النوايا", titleEn: "Intent", icon: "🔍", navigateTo: 1 },
@@ -1413,6 +1486,11 @@ export default function App() {
                           ? (locale === "ar" ? "● نشط" : "● Active")
                           : (locale === "ar" ? "○ انتظار" : "○ Pending")}
                       </div>
+                      {isPast && stageTimes[sIdx + 1] > 0 && (
+                        <div className="text-[8px] font-mono text-emerald-700/60 leading-none mt-0.5 tabular-nums">
+                          ↳ {stageTimes[sIdx + 1]}s
+                        </div>
+                      )}
                     </div>
                   </div>
                   {/* Connector */}
@@ -1823,7 +1901,7 @@ export default function App() {
                 {/* Badge */}
                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/8 text-emerald-400 font-mono text-[11px] mb-5 animate-fade-down shimmer">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>{locale === "ar" ? "نظام حوكمة الذكاء الاصطناعي الدستوري · v1.2" : "Constitutional AI Governance System · v1.2"}</span>
+                  <span>{locale === "ar" ? "نظام حوكمة الذكاء الاصطناعي الدستوري · v1.4" : "Constitutional AI Governance System · v1.4"}</span>
                   <Sparkles className="h-3 w-3 opacity-70" />
                 </div>
 
@@ -2269,13 +2347,24 @@ export default function App() {
                 >
                   {locale === "ar" ? "← عودة للأسئلة" : "← Adjust Answers"}
                 </button>
-                <button
-                  id="btn_constitution"
-                  onClick={generateConstitution}
-                  className="px-6 py-2.5 rounded bg-emerald-500 text-black hover:bg-emerald-400 text-xs font-mono font-bold transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] cursor-pointer"
-                >
-                  {locale === "ar" ? "المتابعة لصياغة مواد الدستور" : "Compile Project Constitution →"}
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={executeDecisionMatrix}
+                    disabled={loading}
+                    className="flex items-center gap-1.5 px-4 py-2.5 rounded border border-gray-800/80 bg-gray-900/50 text-gray-400 hover:text-white text-xs font-mono transition-all disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    title={locale === "ar" ? "أعد توليد مجلس القرارات" : "Regenerate decision council"}
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    {locale === "ar" ? "أعد توليد المجلس" : "Redo Decisions"}
+                  </button>
+                  <button
+                    id="btn_constitution"
+                    onClick={generateConstitution}
+                    className="px-6 py-2.5 rounded bg-emerald-500 text-black hover:bg-emerald-400 text-xs font-mono font-bold transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)] cursor-pointer"
+                  >
+                    {locale === "ar" ? "المتابعة لصياغة مواد الدستور" : "Compile Project Constitution →"}
+                  </button>
+                </div>
               </div>
             </motion.div>
           </div>
@@ -2306,10 +2395,28 @@ export default function App() {
                     {locale === "ar" ? "مسودة وثيقة الدستور البرمجي للحرص الفني" : "Tailored Project Coding Guidelines & Laws"}
                   </h3>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={generateConstitution}
+                    disabled={loading}
+                    className="flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1.5 rounded-lg border border-gray-800/80 bg-gray-900/50 text-gray-400 hover:text-white hover:bg-gray-800 transition-all disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    title={locale === "ar" ? "أعد توليد الدستور" : "Regenerate Constitution"}
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>{locale === "ar" ? "إعادة" : "Redo"}</span>
+                  </button>
+                  <button
+                    onClick={exportConstitutionJson}
+                    disabled={exportingJson}
+                    className="flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1.5 rounded-lg border border-blue-900/40 bg-blue-500/5 text-blue-400 hover:bg-blue-500/10 transition-all disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    title={locale === "ar" ? "تصدير JSON Schema" : "Export JSON Schema"}
+                  >
+                    <Download className="h-3 w-3" />
+                    <span>JSON</span>
+                  </button>
                   <button
                     onClick={() => { setShowVersionHistory(true); fetchConstitutionVersions(); }}
-                    className="flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1.5 rounded-lg border border-emerald-950/50 bg-emerald-500/5 text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-700/50 transition-all"
+                    className="flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-1.5 rounded-lg border border-emerald-950/50 bg-emerald-500/5 text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-700/50 transition-all cursor-pointer"
                     title={locale === "ar" ? "سجل إصدارات الدستور" : "Constitution Version History"}
                   >
                     <History className="h-3 w-3" />
@@ -2351,9 +2458,21 @@ export default function App() {
                             </h4>
                           </div>
                         </div>
-                        <span className="text-[40px] font-black text-white/4 font-mono leading-none shrink-0 select-none mt-1">
-                          {String(idx + 1).padStart(2, "0")}
-                        </span>
+                        <div className="flex flex-col items-end gap-2">
+                          <span className="text-[40px] font-black text-white/4 font-mono leading-none select-none">
+                            {String(idx + 1).padStart(2, "0")}
+                          </span>
+                          <button
+                            onClick={() => copyLawToClipboard(law, idx)}
+                            className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 border border-white/10 text-[9px] font-mono text-gray-400 hover:text-white transition-all cursor-pointer"
+                            title={locale === "ar" ? "نسخ القانون" : "Copy law"}
+                          >
+                            {copiedLawIdx === idx
+                              ? <><CheckCircle className="h-2.5 w-2.5 text-emerald-400" /><span className="text-emerald-400">Copied!</span></>
+                              : <><Copy className="h-2.5 w-2.5" /><span>{locale === "ar" ? "نسخ" : "Copy"}</span></>
+                            }
+                          </button>
+                        </div>
                       </div>
 
                       <p className="text-[11px] text-gray-300 leading-relaxed bg-black/25 p-3.5 rounded-lg border border-white/5 italic font-mono">
