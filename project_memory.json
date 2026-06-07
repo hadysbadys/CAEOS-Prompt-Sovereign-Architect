@@ -1,6 +1,6 @@
 {
   "system_identifier": "CAEOS_SOVEREIGN_ARCHITECT",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "last_synchronized": "2026-06-07T18:00:00Z",
   "architectural_style": "Decoupled Multi-Tier Sovereign Compiler (React 19 + Express + Qwen/Gemini + PostgreSQL)",
   "api_keys": {
@@ -93,15 +93,25 @@
     "export_ci": "GET /api/export/ci — GitHub Actions CI/CD YAML",
     "websocket": "WS /ws — real-time collaboration",
     "stats": "GET /api/stats — platform statistics",
-    "analytics": "GET /api/analytics/summary — project analytics"
+    "analytics": "GET /api/analytics/summary — project analytics",
+    "POST /api/export/eslint": "ESLint config generated from constitution laws",
+    "POST /api/export/precommit": "Husky+lint-staged+Constitutional Guard ZIP export",
+    "POST /api/ai/multi-review": "Parallel Qwen3-Max + Gemini 2.5 constitutional review"
   },
   "database": {
     "type": "PostgreSQL (Replit managed)",
     "fallback": "Local JSON file (caeos-settings.json) for Electron/offline",
     "tables": [
-      "projects", "constitutions", "blueprints", "amendments",
-      "app_settings", "constitution_versions", "marketplace_constitutions",
-      "leaderboard_entries", "webhooks", "system_governance_rules_v1",
+      "projects",
+      "constitutions",
+      "blueprints",
+      "amendments",
+      "app_settings",
+      "constitution_versions",
+      "marketplace_constitutions",
+      "leaderboard_entries",
+      "webhooks",
+      "system_governance_rules_v1",
       "sovereign_audit_history_v1"
     ]
   },
@@ -119,5 +129,27 @@
     "asar_unpack": "dist/server.cjs must be in asarUnpack — server spawned as child process, cannot live inside asar",
     "websocket_hook": "useCollaboration.ts callbacks stored in refs to prevent reconnect loop",
     "desktop_env": "Electron main passes APP_DATA_DIR, never passes DATABASE_URL to server subprocess"
-  }
+  },
+  "lastUpdated": "2026-06-07T20:00:00Z",
+  "phase": 20,
+  "score": 89,
+  "components": {
+    "MultiReviewPanel": {
+      "file": "src/components/MultiReviewPanel.tsx",
+      "desc": "Dual-model constitutional review UI (Qwen+Gemini)",
+      "lazy": true
+    },
+    "ComplianceDashboard": {
+      "file": "src/components/ComplianceDashboard.tsx",
+      "desc": "Batch compliance checker for multiple code files",
+      "lazy": true
+    }
+  },
+  "features": [
+    "global-keyboard-shortcuts-9keys",
+    "multi-model-review",
+    "constitution-as-code-eslint",
+    "compliance-dashboard",
+    "precommit-hooks-generator"
+  ]
 }

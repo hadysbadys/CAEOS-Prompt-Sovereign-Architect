@@ -1,9 +1,9 @@
 # CAEOS — Constitutional AI Engineering Governance Operating System
-## v2.1 — Replit Project Memory & State Documentation
+## v2.2 — Replit Project Memory & State Documentation
 
-**آخر تحديث:** 7 يونيو 2026 — Phase 19 مُنجزة (API Keys + Gemini Override + Windows v2.1 Installer)  
-**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع المراحل 0-19 مُنجزة ✅  
-**التقييم:** 85/100 → مسار نحو 97/100
+**آخر تحديث:** 7 يونيو 2026 — Phase 20 مُنجزة (Constitution-as-Code + Multi-Model Review + Compliance Dashboard + Global Shortcuts)  
+**الحالة:** نشط ويعمل بالكامل — PostgreSQL مُتاح — جميع المراحل 0-20 مُنجزة ✅  
+**التقييم:** 89/100 → مسار نحو 100/100
 
 ---
 
@@ -318,7 +318,19 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
   - caeos-settings.json (API keys)
   - install.bat / uninstall.bat / README.txt
 
-### API endpoints الجديدة (يونيو 2026):
+### المرحلة 20 — مُنجزة ✅ (7 يونيو 2026)
+- [x] **Constitution-as-Code (ثوري)** — `/api/export/eslint` يُولِّد `.eslintrc.cjs` من قوانين الدستور تلقائياً
+- [x] **Pre-commit Hooks Generator** — `/api/export/precommit` يُنشئ Husky + lint-staged + Constitutional Guard
+- [x] **Multi-Model Review** — `/api/ai/multi-review` + `MultiReviewPanel.tsx` — Qwen3-Max + Gemini 2.5 بالتوازي
+- [x] **Compliance Dashboard** — `ComplianceDashboard.tsx` — فحص batch لملفات متعددة ضد الدستور
+- [x] **Global Keyboard Shortcuts** — معالج `keydown` عالمي (9 اختصارات: K/S/M/B/J/E/R/C/G)
+- [x] **Export Center موسَّع** — أصبح 14 تصدير: + ESLint + Pre-commit + Multi-Review + Compliance
+- [x] **KeyboardShortcutsPanel مُحدَّث** — يعكس الـ 9 اختصارات الجديدة
+- [x] **CAEOS_REVIEW_2026_V4.md** — تقرير 89/100 + 10 اقتراحات ثورية (مسار → 100/100)
+- [x] **CAEOS_DEVPLAN_2026_V6.md** — خطة 4 أسابيع (89→100/100): Badges + Coach + Diff + Timeline + Auth
+- [x] **CAEOS-v2.2-win.zip (176MB)** — حزمة Windows كاملة مُحدَّثة
+
+### API endpoints الجديدة (يونيو 2026 — Phase 20):
 | المسار | الوظيفة |
 |--------|---------|
 | `GET /api/marketplace` | قائمة الدساتير مع فلتر domain/search |
@@ -326,3 +338,6 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 | `POST /api/marketplace/fork/:id` | نسخ دستور |
 | `POST /api/marketplace/star/:id` | تسجيل إعجاب |
 | `POST /api/ai/judge` | المحكّم الدستوري (فحص كود) |
+| `POST /api/export/eslint` | ESLint config من قوانين الدستور |
+| `POST /api/export/precommit` | Husky + lint-staged + Constitutional Guard (ZIP) |
+| `POST /api/ai/multi-review` | مراجعة موازية بـ Qwen3-Max + Gemini 2.5 |

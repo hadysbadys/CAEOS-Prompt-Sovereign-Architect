@@ -107,6 +107,8 @@ const MarketplacePage     = lazy(() => import("./components/MarketplacePage").th
 const JudgePanel          = lazy(() => import("./components/JudgePanel").then(m => ({ default: m.JudgePanel })));
 const DebatePanel         = lazy(() => import("./components/DebatePanel").then(m => ({ default: m.DebatePanel })));
 const TestGenerator       = lazy(() => import("./components/TestGenerator").then(m => ({ default: m.TestGenerator })));
+const MultiReviewPanel    = lazy(() => import("./components/MultiReviewPanel").then(m => ({ default: m.default })));
+const ComplianceDashboard = lazy(() => import("./components/ComplianceDashboard").then(m => ({ default: m.default })));
 const DNAExtractor        = lazy(() => import("./components/DNAExtractor").then(m => ({ default: m.DNAExtractor })));
 const LeaderboardPanel    = lazy(() => import("./components/LeaderboardPanel").then(m => ({ default: m.LeaderboardPanel })));
 const GameMode            = lazy(() => import("./components/GameMode").then(m => ({ default: m.GameMode })));
@@ -204,6 +206,11 @@ export default function App() {
   const [teamStructure, setTeamStructure] = useState<any>(null);
   const [loadingTeam, setLoadingTeam] = useState<boolean>(false);
   const [showExportCenter, setShowExportCenter] = useState<boolean>(false);
+  const [showMultiReview, setShowMultiReview] = useState<boolean>(false);
+  const [showComplianceDash, setShowComplianceDash] = useState<boolean>(false);
+  const [keysBannerDismissed, setKeysBannerDismissed] = useState<boolean>(() => {
+    try { return localStorage.getItem("caeos_keys_banner_dismissed") === "1"; } catch { return false; }
+  });
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const updateSettings = (newSettings: typeof DEFAULT_SETTINGS) => {
@@ -378,6 +385,46 @@ export default function App() {
     addToast,
   });
 
+  // ── ESLint Config Export — from Constitution Laws ──────────────────────────
+  const exportEslintConfig = async () => {
+    if (!constitution) return;
+    try {
+      const res = await fetch("/api/export/eslint", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ constitution, projectName, techStack: decisions?.[0]?.recommendation || "TypeScript" }),
+      });
+      if (!res.ok) throw new Error("ESLint export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = ".eslintrc.cjs";
+      a.click();
+      URL.revokeObjectURL(url);
+      addToast("success", locale === "ar" ? "✅ تم تصدير ESLint config من الدستور" : "✅ ESLint config exported from constitution");
+    } catch { addToast("error", locale === "ar" ? "فشل تصدير ESLint" : "ESLint export failed"); }
+  };
+
+  // ── Pre-commit Hooks Export — Husky + Constitutional Guard ─────────────────
+  const exportPrecommitHooks = async () => {
+    if (!constitution) return;
+    try {
+      const res = await fetch("/api/export/precommit", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ constitution, projectName, locale }),
+      });
+      if (!res.ok) throw new Error("Pre-commit export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(projectName || "caeos").replace(/\s+/g, "-").toLowerCase()}-precommit-hooks.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      addToast("success", locale === "ar" ? "✅ تم تصدير Pre-commit Hooks الدستورية" : "✅ Constitutional pre-commit hooks exported");
+    } catch { addToast("error", locale === "ar" ? "فشل تصدير الـ hooks" : "Pre-commit export failed"); }
+  };
+
   // ── toggleBackupMode — hits /api/settings/backup to toggle simulation mode ──
   const toggleBackupMode = async (enable: boolean) => {
     try {
@@ -452,6 +499,33 @@ export default function App() {
     window.addEventListener("beforeinstallprompt", handler);
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
+
+  // ── Global Keyboard Shortcuts ──
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || (e.target as HTMLElement)?.isContentEditable) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      switch (e.key.toLowerCase()) {
+        case "k": e.preventDefault(); setShowShortcuts(s => !s); break;
+        case "s": e.preventDefault(); setShowSettings(s => !s); break;
+        case "m": e.preventDefault(); setActiveTab("marketplace"); break;
+        case "b": e.preventDefault(); setShowBuilder(s => !s); break;
+        case "j": e.preventDefault(); if (constitution) setShowJudge(s => !s); break;
+        case "e": e.preventDefault(); if (blueprint || constitution) setShowExportCenter(s => !s); break;
+        case "r": e.preventDefault(); if (constitution) setShowMultiReview(s => !s); break;
+        case "c": e.preventDefault(); if (constitution) setShowComplianceDash(s => !s); break;
+        case "g": e.preventDefault(); if (blueprint) setShowGame(s => !s); break;
+        case "escape":
+          setShowSettings(false); setShowShortcuts(false); setShowExportCenter(false);
+          setShowMultiReview(false); setShowComplianceDash(false); setShowJudge(false);
+          setShowBuilder(false);
+          break;
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [constitution, blueprint]);
 
   // ── Pipeline State: Check for saved session on mount ──
   useEffect(() => {
@@ -4207,6 +4281,70 @@ export default function App() {
                   <div className="text-[10px] text-gray-500">{locale === "ar" ? "فحص دستوري تلقائي عند كل push" : "Auto constitutional check on every push"}</div>
                 </div>
               </button>
+
+              {/* ESLint Config — Constitutional Rules */}
+              <button
+                onClick={() => { exportEslintConfig(); setShowExportCenter(false); }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-yellow-900/30 bg-yellow-500/5 hover:bg-yellow-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <svg className="h-5 w-5 text-yellow-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    ESLint Config
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "قواعد ESLint مولَّدة من قوانين دستورك الهندسي" : "ESLint rules auto-generated from your constitution laws"}</div>
+                </div>
+              </button>
+
+              {/* Pre-commit Hooks — Husky + Constitutional Guard */}
+              <button
+                onClick={() => { exportPrecommitHooks(); setShowExportCenter(false); }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-rose-900/30 bg-rose-500/5 hover:bg-rose-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <svg className="h-5 w-5 text-rose-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    Pre-commit Hooks
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "Husky + Constitutional Guard قبل كل commit" : "Husky + Constitutional Guard before every commit"}</div>
+                </div>
+              </button>
+
+              {/* Multi-Model Review */}
+              <button
+                onClick={() => { setShowExportCenter(false); setShowMultiReview(true); }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-indigo-900/30 bg-indigo-500/5 hover:bg-indigo-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <svg className="h-5 w-5 text-indigo-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    Multi-Model Review <span className="text-[9px] font-mono text-gray-500">R</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "Qwen + Gemini يراجعان دستورك بالتوازي" : "Qwen + Gemini review your constitution in parallel"}</div>
+                </div>
+              </button>
+
+              {/* Compliance Dashboard */}
+              <button
+                onClick={() => { setShowExportCenter(false); setShowComplianceDash(true); }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-emerald-900/30 bg-emerald-500/5 hover:bg-emerald-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <svg className="h-5 w-5 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    Compliance Dashboard <span className="text-[9px] font-mono text-gray-500">C</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "افحص ملفاتك ضد الدستور فوراً" : "Check your code files against the constitution instantly"}</div>
+                </div>
+              </button>
             </div>
           </div>
         </div>
@@ -4302,6 +4440,33 @@ export default function App() {
             locale={locale}
             onClose={() => setShowREADME(false)}
             addToast={addToast}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Multi-Model Constitutional Review ── */}
+      {showMultiReview && constitution && (
+        <Suspense fallback={null}>
+          <MultiReviewPanel
+            constitution={constitution}
+            intent={rawIntent}
+            projectName={projectName}
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowMultiReview(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Compliance Dashboard ── */}
+      {showComplianceDash && constitution && (
+        <Suspense fallback={null}>
+          <ComplianceDashboard
+            constitution={constitution}
+            projectName={projectName}
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowComplianceDash(false)}
           />
         </Suspense>
       )}

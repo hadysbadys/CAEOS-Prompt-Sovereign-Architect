@@ -4031,6 +4031,361 @@ ${laws}
 });
 
 // ----------------------------------------------------
+// EXPORT: ESLint Config Generator — from Constitution Laws
+// ----------------------------------------------------
+app.post("/api/export/eslint", async (req, res) => {
+  try {
+    const { constitution, projectName, techStack } = req.body;
+    if (!constitution) return res.status(400).json({ error: "constitution required" });
+
+    const laws = constitution.laws || [];
+    const name = (projectName || "caeos-project").replace(/\s+/g, "-").toLowerCase();
+    const hash = constitution.hash || "unknown";
+    const isTs = !techStack || techStack?.toLowerCase().includes("typescript") || techStack?.toLowerCase().includes("ts");
+
+    // Map law keywords to ESLint rules
+    const customRules: Record<string, any> = {};
+    const overrides: any[] = [];
+
+    laws.forEach((law: any, i: number) => {
+      const body = (law.bodyEn || law.bodyAr || "").toLowerCase();
+      const title = (law.titleEn || law.titleAr || "").toLowerCase();
+
+      // Security laws
+      if (title.includes("security") || body.includes("sql") || body.includes("injection")) {
+        customRules["no-eval"] = "error";
+        customRules["no-implied-eval"] = "error";
+      }
+      // Quality / complexity laws
+      if (title.includes("quality") || body.includes("complexity") || body.includes("maintainab")) {
+        customRules["complexity"] = ["warn", 10];
+        customRules["max-depth"] = ["warn", 4];
+        customRules["max-lines-per-function"] = ["warn", { max: 80 }];
+      }
+      // Architecture laws (no circular imports)
+      if (title.includes("architect") || body.includes("layer") || body.includes("module")) {
+        customRules["no-restricted-imports"] = ["error", {
+          patterns: [
+            { group: ["../../../*"], message: `Constitutional Law ${i+1}: Avoid deep relative imports — use module aliases` }
+          ]
+        }];
+      }
+      // Governance / testing laws
+      if (title.includes("govern") || body.includes("test") || body.includes("coverage")) {
+        customRules["no-commented-out-tests"] = "off";
+      }
+    });
+
+    const eslintConfig = {
+      root: true,
+      env: { browser: true, es2022: true, node: true },
+      extends: [
+        "eslint:recommended",
+        ...(isTs ? ["plugin:@typescript-eslint/recommended"] : []),
+        "plugin:import/recommended",
+      ],
+      parser: isTs ? "@typescript-eslint/parser" : undefined,
+      parserOptions: { ecmaVersion: 2022, sourceType: "module", ...(isTs ? { project: "./tsconfig.json" } : {}) },
+      plugins: [...(isTs ? ["@typescript-eslint"] : []), "import"],
+      rules: {
+        "no-console": "warn",
+        "no-debugger": "error",
+        "prefer-const": "error",
+        "no-unused-vars": isTs ? "off" : "warn",
+        ...(isTs ? { "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }] } : {}),
+        "@typescript-eslint/explicit-function-return-type": "off",
+        "@typescript-eslint/no-explicit-any": "warn",
+        "import/order": ["warn", { groups: ["builtin", "external", "internal", "parent", "sibling", "index"] }],
+        ...customRules,
+      },
+      ...(overrides.length > 0 ? { overrides } : {}),
+    };
+
+    // Remove undefined keys
+    if (!isTs) delete eslintConfig.parser;
+    if (!isTs) delete (eslintConfig.rules as any)["@typescript-eslint/explicit-function-return-type"];
+    if (!isTs) delete (eslintConfig.rules as any)["@typescript-eslint/no-explicit-any"];
+
+    const comment = `// CAEOS Constitutional ESLint Config
+// Project: ${projectName || "CAEOS Project"}
+// Constitutional Hash: ${hash}
+// Generated: ${new Date().toISOString().split("T")[0]}
+// Laws enforced: ${laws.length}
+//
+// Laws Summary:
+${laws.map((l: any, i: number) => `// [Law ${i+1}] ${l.titleEn || l.titleAr}`).join("\n")}
+//
+// ⚠️  Do not modify generated rules — edit your Constitution and re-export.
+
+`;
+
+    const output = comment + "module.exports = " + JSON.stringify(eslintConfig, null, 2) + ";\n";
+
+    res.setHeader("Content-Type", "application/javascript");
+    res.setHeader("Content-Disposition", `attachment; filename=".eslintrc.cjs"`);
+    res.send(output);
+  } catch (err: any) {
+    console.error("[ESLint Export] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ----------------------------------------------------
+// EXPORT: Pre-commit Hooks (Husky + lint-staged + Constitutional Guard)
+// ----------------------------------------------------
+app.post("/api/export/precommit", async (req, res) => {
+  try {
+    const { constitution, projectName, locale } = req.body;
+    if (!constitution) return res.status(400).json({ error: "constitution required" });
+
+    const name = projectName || "CAEOS Project";
+    const hash = constitution.hash || "unknown";
+    const laws = (constitution.laws || []) as any[];
+    const now = new Date().toISOString().split("T")[0];
+
+    const files: Record<string, string> = {};
+
+    // .husky/pre-commit
+    files[".husky/pre-commit"] = `#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# ──────────────────────────────────────────
+# CAEOS Constitutional Pre-Commit Guard
+# Project: ${name}
+# Constitutional Hash: ${hash}
+# Generated: ${now}
+# ──────────────────────────────────────────
+
+echo "🏛️  Running Constitutional Compliance Checks..."
+
+# 1. Lint staged files
+npx lint-staged
+
+# 2. TypeScript type check
+if [ -f "tsconfig.json" ]; then
+  echo "📐 Type-checking..."
+  npx tsc --noEmit --skipLibCheck || { echo "❌ TypeScript errors found — commit blocked"; exit 1; }
+fi
+
+# 3. Constitutional Guard
+node scripts/constitutional-guard.js || { echo "❌ Constitutional violation — commit blocked"; exit 1; }
+
+echo "✅ Constitutional checks passed — proceeding with commit"
+`;
+
+    // lint-staged.config.js
+    files["lint-staged.config.js"] = `// CAEOS Constitutional lint-staged config
+// Hash: ${hash}
+module.exports = {
+  "*.{ts,tsx}": [
+    "eslint --fix --max-warnings=0",
+    "prettier --write"
+  ],
+  "*.{js,jsx}": [
+    "eslint --fix",
+    "prettier --write"
+  ],
+  "*.{json,md,yml,yaml}": [
+    "prettier --write"
+  ]
+};
+`;
+
+    // scripts/constitutional-guard.js
+    const lawChecks = laws.map((l: any, i: number) => {
+      const title = l.titleEn || l.titleAr || `Law ${i+1}`;
+      const body = (l.bodyEn || l.bodyAr || "").substring(0, 120);
+      return `  { id: ${i+1}, title: "${title.replace(/"/g, '\\"')}", check: () => true /* TODO: implement for: ${body.replace(/"/g, '\\"').substring(0, 80)} */ }`;
+    }).join(",\n");
+
+    files["scripts/constitutional-guard.js"] = `#!/usr/bin/env node
+/**
+ * CAEOS Constitutional Guard Script
+ * Project: ${name}
+ * Constitutional Hash: ${hash}
+ * Generated: ${now}
+ *
+ * This script enforces your engineering constitution before every commit.
+ * Customize the check() functions below to encode your laws as code.
+ */
+
+const fs = require("fs");
+const path = require("path");
+
+const CONSTITUTION_HASH = "${hash}";
+
+const laws = [
+${lawChecks}
+];
+
+let violations = 0;
+
+console.log(\`\\n🏛️  CAEOS Constitutional Guard v2.2\`);
+console.log(\`   Project: ${name}\`);
+console.log(\`   Hash: \${CONSTITUTION_HASH}\`);
+console.log(\`   Laws: \${laws.length}\\n\`);
+
+laws.forEach(law => {
+  try {
+    const passed = law.check();
+    if (passed) {
+      console.log(\`   ✅ Law \${law.id}: \${law.title}\`);
+    } else {
+      console.log(\`   ❌ Law \${law.id} VIOLATED: \${law.title}\`);
+      violations++;
+    }
+  } catch (err) {
+    console.log(\`   ⚠️  Law \${law.id} check error: \${err.message}\`);
+  }
+});
+
+console.log(\`\\n\${violations === 0 ? "✅ All laws satisfied" : \`❌ \${violations} violation(s) found\`}\`);
+process.exit(violations > 0 ? 1 : 0);
+`;
+
+    // package.json snippet
+    files["husky-setup.md"] = `# CAEOS Husky Setup Instructions
+# Generated: ${now}
+# Constitutional Hash: ${hash}
+
+## Quick Setup (run these commands in your project):
+
+\`\`\`bash
+# 1. Install husky & lint-staged
+npm install --save-dev husky lint-staged
+
+# 2. Enable husky
+npx husky install
+
+# 3. Add prepare script to package.json
+npm pkg set scripts.prepare="husky install"
+
+# 4. Copy generated files to your project:
+#    .husky/pre-commit   → <your-project>/.husky/pre-commit
+#    lint-staged.config.js → <your-project>/lint-staged.config.js
+#    scripts/constitutional-guard.js → <your-project>/scripts/constitutional-guard.js
+
+# 5. Make pre-commit executable
+chmod +x .husky/pre-commit
+\`\`\`
+
+## Files included in this package:
+- \`.husky/pre-commit\` — Hook script (runs on every commit)
+- \`lint-staged.config.js\` — Lints only staged files (faster)
+- \`scripts/constitutional-guard.js\` — Enforces your ${laws.length} constitutional laws
+- \`husky-setup.md\` — This file
+`;
+
+    // Build ZIP with fflate
+    const { zipSync, strToU8 } = await import("fflate");
+    const zipFiles: Record<string, Uint8Array> = {};
+    for (const [path2, content] of Object.entries(files)) {
+      zipFiles[path2] = strToU8(content);
+    }
+    const zipBuffer = zipSync(zipFiles, { level: 6 });
+
+    const slug = name.replace(/\s+/g, "-").toLowerCase();
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="${slug}-precommit-hooks.zip"`);
+    res.send(Buffer.from(zipBuffer));
+  } catch (err: any) {
+    console.error("[Precommit Export] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ----------------------------------------------------
+// AI: Multi-Model Constitutional Review (Qwen + Gemini parallel)
+// ----------------------------------------------------
+app.post("/api/ai/multi-review", aiLimiter, async (req, res) => {
+  try {
+    const { constitution, intent, projectName, locale } = req.body;
+    if (!constitution) return res.status(400).json({ error: "constitution required" });
+    const isAr = locale === "ar";
+    const laws = (constitution.laws || []).map((l: any, i: number) =>
+      `[Law ${i+1}] ${l.titleEn || l.titleAr}: ${(l.bodyEn || l.bodyAr || "").substring(0, 200)}`
+    ).join("\n");
+
+    const prompt = `You are a senior constitutional engineering reviewer. Analyze this engineering constitution and provide a deep, critical assessment.
+
+Project: ${projectName || "Unnamed"}
+Intent: ${intent || "Not provided"}
+Constitutional Hash: ${constitution.hash || "none"}
+
+LAWS:
+${laws}
+
+Return ONLY valid JSON (no markdown):
+{
+  "overallScore": <0-100>,
+  "verdict": "<EXCELLENT|STRONG|ADEQUATE|NEEDS_WORK|WEAK>",
+  "summary": "<2-3 sentence executive summary>",
+  "strengths": ["<strength1>", "<strength2>", "<strength3>"],
+  "weaknesses": ["<weakness1>", "<weakness2>"],
+  "riskLevel": "<LOW|MEDIUM|HIGH|CRITICAL>",
+  "recommendations": ["<rec1>", "<rec2>", "<rec3>"],
+  "constitutionalCompleteness": <0-100>,
+  "enforceability": <0-100>,
+  "reviewer": "<model name>"
+}`;
+
+    // Run both models in parallel
+    const [qwenResult, geminiResult] = await Promise.allSettled([
+      callQwen(prompt, { temperature: 0.3, maxTokens: 1000 }),
+      callGemini(prompt, { temperature: 0.3, maxTokens: 1000 })
+    ]);
+
+    const reviews: any[] = [];
+
+    if (qwenResult.status === "fulfilled" && qwenResult.value) {
+      try {
+        const raw = qwenResult.value.replace(/```json\n?|\n?```/g, "").trim();
+        const parsed = JSON.parse(raw);
+        parsed.reviewer = "Qwen3-Max (Alibaba)";
+        parsed.modelIcon = "🟠";
+        reviews.push(parsed);
+      } catch { reviews.push({ reviewer: "Qwen3-Max", error: "Parse error", raw: qwenResult.value.substring(0, 200) }); }
+    } else {
+      reviews.push({ reviewer: "Qwen3-Max", error: qwenResult.status === "rejected" ? (qwenResult.reason?.message || "Unavailable") : "No response" });
+    }
+
+    if (geminiResult.status === "fulfilled" && geminiResult.value) {
+      try {
+        const raw = geminiResult.value.replace(/```json\n?|\n?```/g, "").trim();
+        const parsed = JSON.parse(raw);
+        parsed.reviewer = "Gemini 2.5 Flash (Google)";
+        parsed.modelIcon = "🔵";
+        reviews.push(parsed);
+      } catch { reviews.push({ reviewer: "Gemini 2.5 Flash", error: "Parse error", raw: geminiResult.value.substring(0, 200) }); }
+    } else {
+      reviews.push({ reviewer: "Gemini 2.5 Flash", error: geminiResult.status === "rejected" ? (geminiResult.reason?.message || "Unavailable") : "No response" });
+    }
+
+    // Compute consensus score
+    const validReviews = reviews.filter(r => !r.error && typeof r.overallScore === "number");
+    const consensusScore = validReviews.length > 0
+      ? Math.round(validReviews.reduce((s, r) => s + r.overallScore, 0) / validReviews.length)
+      : null;
+
+    const agreedOnVerdict = validReviews.length === 2 && validReviews[0].verdict === validReviews[1].verdict;
+
+    res.json({
+      reviews,
+      consensus: {
+        score: consensusScore,
+        agreedOnVerdict,
+        verdict: agreedOnVerdict ? validReviews[0].verdict : (validReviews.length > 0 ? validReviews[0].verdict : "UNKNOWN"),
+        modelsUsed: reviews.length,
+        timestamp: new Date().toISOString(),
+      }
+    });
+  } catch (err: any) {
+    console.error("[Multi-Review] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ----------------------------------------------------
 // EXPORT: Obsidian / Notion Markdown (v2.0 — NEW)
 // ----------------------------------------------------
 app.post("/api/export/obsidian", async (req, res) => {

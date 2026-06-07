@@ -7,10 +7,16 @@ interface KeyboardShortcutsPanelProps {
 }
 
 const SHORTCUTS = [
-  { key: "?", descAr: "فتح دليل الاستخدام", descEn: "Open User Guide" },
   { key: "K", descAr: "فتح/إغلاق لوحة الاختصارات", descEn: "Toggle Shortcuts Panel" },
-  { key: "Escape", descAr: "إغلاق النوافذ المنبثقة", descEn: "Close all modals" },
-  { key: "N", descAr: "— (قريباً) مشروع جديد", descEn: "— (soon) New Project" },
+  { key: "S", descAr: "فتح الإعدادات", descEn: "Open Settings" },
+  { key: "M", descAr: "الانتقال لمتجر الدساتير", descEn: "Go to Marketplace" },
+  { key: "B", descAr: "فتح البناء الذاتي (AI Builder)", descEn: "Open Autonomous Builder" },
+  { key: "J", descAr: "فتح المحكّم الدستوري", descEn: "Open Constitutional Judge" },
+  { key: "E", descAr: "فتح مركز التصدير", descEn: "Open Export Center" },
+  { key: "R", descAr: "مراجعة متعددة النماذج (Qwen+Gemini)", descEn: "Multi-Model Review (Qwen+Gemini)" },
+  { key: "C", descAr: "لوحة الامتثال الدستوري", descEn: "Constitutional Compliance Dashboard" },
+  { key: "G", descAr: "وضع الألعاب (يحتاج Blueprint)", descEn: "Game Mode (needs Blueprint)" },
+  { key: "Esc", descAr: "إغلاق جميع النوافذ المنبثقة", descEn: "Close all modals" },
 ];
 
 const PIPELINE_SHORTCUTS = [
