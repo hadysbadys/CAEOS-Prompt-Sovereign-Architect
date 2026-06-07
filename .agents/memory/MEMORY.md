@@ -28,3 +28,5 @@
 - [CAEOS DB Health Fix](caeos-db-health.md) — health endpoint استخدم `if (db)` لكن db=undefined؛ الصحيح: `const pool = await getPgPool(); if (pool) await pool.query("SELECT 1")`؛ يُعيد dbConnected:true الآن
 - [CAEOS WebSocket Collab](caeos-ws-collab.md) — WebSocketServer من `ws` package على path=/ws؛ http.createServer(app) بدل app.listen مباشرةً؛ rooms-based broadcast؛ /api/collab/room/:room endpoint للحالة
 - [CAEOS Test Generator](caeos-test-generator.md) — /api/ai/generate-tests يُعيد {testFiles, totalTests, coverageTarget, runCommand}؛ TestGenerator.tsx lazy-loaded؛ زر في Stage 4 بجانب Judge بشبكة 2 أعمدة
+- [CAEOS Collaboration Hub](caeos-collab-hub.md) — CollaborationHub.tsx يستخدم useCollaboration.ts hook؛ يبث stage changes تلقائياً عبر WS؛ يُدمَج في App.tsx فوق closing div؛ room code مخزَّن في localStorage
+- [CAEOS CI Export](caeos-ci-export.md) — /api/export/ci يُعيد GitHub Actions YAML؛ يُنزَّل مباشرةً بدون AI؛ زر في Export Center بلون orange

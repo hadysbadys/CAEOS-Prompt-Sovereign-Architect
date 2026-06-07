@@ -3636,6 +3636,94 @@ describe('Constitutional Compliance', () => {
 });
 
 // ----------------------------------------------------
+// EXPORT: Constitutional CI (GitHub Actions YAML)
+// ----------------------------------------------------
+app.post("/api/export/ci", async (req, res) => {
+  try {
+    const { constitution, blueprint, projectName, locale = "ar" } = req.body;
+    if (!constitution) return res.status(400).json({ error: "constitution required" });
+
+    const laws = (constitution.laws || []).map((l: any, i: number) =>
+      `# Law ${i+1}: ${l.titleEn || l.titleAr || "Law"}\n# ${l.bodyEn || l.bodyAr || ""}`.split("\n").map(ln => `      ${ln}`).join("\n")
+    ).join("\n");
+
+    const name = (projectName || "caeos-project").replace(/\s+/g, "-").toLowerCase();
+    const runCmd = blueprint?.files?.some((f: any) => f.path?.includes("test"))
+      ? "npx vitest run"
+      : "npx vitest run constitutional.compliance.test.ts";
+
+    const yaml = `# CAEOS Constitutional CI — Generated ${new Date().toISOString().split("T")[0]}
+# Project: ${projectName || "CAEOS Project"}
+# Constitutional Laws Enforced: ${(constitution.laws || []).length}
+
+name: Constitutional Compliance CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  constitutional-check:
+    name: 🏛️ Constitutional Compliance Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: 🔍 Run Constitutional Compliance Tests
+        run: ${runCmd}
+        env:
+          NODE_ENV: test
+          CONSTITUTIONAL_HASH: ${constitution.hash || "unknown"}
+
+      - name: 📊 Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: constitutional-coverage
+          path: coverage/
+          retention-days: 7
+
+      - name: ✅ Constitutional Audit Summary
+        if: success()
+        run: |
+          echo "## 🏛️ Constitutional Compliance Passed" >> \$GITHUB_STEP_SUMMARY
+          echo "" >> \$GITHUB_STEP_SUMMARY
+          echo "**Constitution Hash:** \`${constitution.hash || "none"}\`" >> \$GITHUB_STEP_SUMMARY
+          echo "" >> \$GITHUB_STEP_SUMMARY
+          echo "### Enforced Laws:" >> \$GITHUB_STEP_SUMMARY
+${laws}
+
+      - name: ❌ Constitutional Violation Alert
+        if: failure()
+        run: |
+          echo "## ❌ Constitutional Violation Detected" >> \$GITHUB_STEP_SUMMARY
+          echo "The code violates one or more constitutional laws." >> \$GITHUB_STEP_SUMMARY
+          echo "Run \`${runCmd}\` locally to see violations." >> \$GITHUB_STEP_SUMMARY
+`;
+
+    res.setHeader("Content-Type", "text/yaml");
+    res.setHeader("Content-Disposition", `attachment; filename="${name}-ci.yml"`);
+    res.send(yaml);
+  } catch (err: any) {
+    console.error("[CI Export] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ----------------------------------------------------
 // EXPORT: Obsidian / Notion Markdown (v2.0 — NEW)
 // ----------------------------------------------------
 app.post("/api/export/obsidian", async (req, res) => {

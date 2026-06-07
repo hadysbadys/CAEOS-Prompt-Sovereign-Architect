@@ -95,3 +95,21 @@ id = "SoWAhThSC3qA7j9Kv-k2f"
 uri = "file://electron-app/release/CAEOS-v1.7-win.zip"
 type = "unspecified"
 title = "💻 CAEOS Desktop v1.7 — Windows Portable ZIP (157MB)"
+
+[[outputs]]
+id = "kpeoHApOw04Y45PIsCC8V"
+uri = "file://CAEOS_REVIEW_V8.md"
+type = "text"
+title = "📊 تقرير المراجعة الشاملة v8.0 — 89→98/100"
+
+[[outputs]]
+id = "m-2WkRgLKXLST_bc9CSzv"
+uri = "file://CAEOS_DEVPLAN_V8.md"
+type = "text"
+title = "🗺️ خطة التطوير الشاملة v8.0"
+
+[[outputs]]
+id = "dxw6c49BvAvFCFJ1Bo-W3"
+uri = "file://electron-app/release/CAEOS-v1.8-win.zip"
+type = "unspecified"
+title = "💻 CAEOS Desktop v1.8 — Windows Portable ZIP (157MB)"

@@ -6,3 +6,4 @@ electron-app/release/CAEOS-1.5.0-win.zip filter=lfs diff=lfs merge=lfs -text
 electron-app/release/caeos-desktop-1.5.0-x64.nsis.7z filter=lfs diff=lfs merge=lfs -text
 electron-app/release/CAEOS-v1.6-win.zip filter=lfs diff=lfs merge=lfs -text
 electron-app/release/CAEOS-v1.7-win.zip filter=lfs diff=lfs merge=lfs -text
+electron-app/release/CAEOS-v1.8-win.zip filter=lfs diff=lfs merge=lfs -text

@@ -84,6 +84,7 @@ import { IntentComposer } from "./components/IntentComposer";
 import { QuickTemplates } from "./components/QuickTemplates";
 import { ProjectsDashboard } from "./components/ProjectsDashboard";
 import { ConstitutionStrengthMeter } from "./components/ConstitutionStrengthMeter";
+import { CollaborationHub } from "./components/CollaborationHub";
 
 // ── Lazy imports (heavy components — loaded on demand) ──
 const ArchitectureGraph   = lazy(() => import("./components/ArchitectureGraph").then(m => ({ default: m.ArchitectureGraph })));
@@ -168,6 +169,10 @@ export default function App() {
   const [showExportCenter, setShowExportCenter] = useState<boolean>(false);
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const updateSettings = (newSettings: typeof DEFAULT_SETTINGS) => {
+    setSettings(newSettings);
+    try { localStorage.setItem("caeos_settings", JSON.stringify(newSettings)); } catch (_) {}
+  };
   const [previousProjects, setPreviousProjects] = useState<any[]>([]);
 
   // Live API Sandbox Playground States
@@ -3634,6 +3639,21 @@ export default function App() {
         </Suspense>
       )}
 
+      {/* ── Real-Time Collaboration Hub ── */}
+      <CollaborationHub
+        currentStage={currentStep}
+        currentTab={activeTab}
+        locale={locale}
+        addToast={addToast}
+        onRemotePipelineUpdate={(msg) => {
+          if (msg.stage !== undefined && msg.stage !== currentStep) {
+            addToast("info", locale === "ar"
+              ? `📡 ${msg.senderName} انتقل للمرحلة ${msg.stage + 1}`
+              : `📡 ${msg.senderName} moved to Stage ${msg.stage + 1}`);
+          }
+        }}
+      />
+
       {/* ── CAEOS Promo Video Modal ── */}
       {showVideoModal && (
         <Suspense fallback={<div className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center"><div className="h-8 w-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /></div>}>
@@ -3763,6 +3783,41 @@ export default function App() {
                     <span className="text-[9px] px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30 font-mono">NEW</span>
                   </div>
                   <div className="text-[10px] text-gray-500">{locale === "ar" ? "copilot-instructions.md من الدستور مباشرة" : "copilot-instructions.md from your constitution"}</div>
+                </div>
+              </button>
+
+              {/* Constitutional CI — GitHub Actions */}
+              <button
+                onClick={async () => {
+                  if (!constitution) return;
+                  try {
+                    const res = await fetch("/api/export/ci", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ constitution, blueprint, projectName, locale })
+                    });
+                    if (!res.ok) throw new Error("CI export failed");
+                    const blob = await res.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${(projectName || "caeos").replace(/\s+/g, "-").toLowerCase()}-ci.yml`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    addToast("success", locale === "ar" ? "✅ تم تصدير GitHub Actions CI" : "✅ GitHub Actions CI exported");
+                    setShowExportCenter(false);
+                  } catch { addToast("error", "CI export failed"); }
+                }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-orange-900/30 bg-orange-500/5 hover:bg-orange-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <svg className="h-5 w-5 text-orange-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18" /></svg>
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    GitHub Actions CI
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "فحص دستوري تلقائي عند كل push" : "Auto constitutional check on every push"}</div>
                 </div>
               </button>
             </div>
