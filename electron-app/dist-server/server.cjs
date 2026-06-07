@@ -46,7 +46,7 @@ function sanitizeInput(input, maxLen = 5e3) {
   return input.replace(/<[^>]*>/g, "").replace(/[&<>"']/g, (c) => HTML_ESCAPE[c] || c).trim().slice(0, maxLen);
 }
 var PORT = process.env.PORT ? parseInt(process.env.PORT) : 5e3;
-var DASHSCOPE_BASE_URL = "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+var DASHSCOPE_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 var QWEN_MODEL = "qwen3-max";
 var TTS_ELEVENLABS_DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB";
 var GEMINI_TTS_DEFAULT_VOICE = "Charon";
@@ -230,6 +230,7 @@ async function callGemini(prompt, jsonMode = true, streamToRes) {
     lastError = `${response.status} (${tryModel}): ${errText.slice(0, 150)}`;
     console.warn(`[Gemini] \u26A0\uFE0F  Model ${tryModel} failed: ${response.status} \u2014 trying next model...`);
     if (response.status !== 429 && response.status !== 503) break;
+    await new Promise((r) => setTimeout(r, 3e3));
   }
   throw new Error(`Gemini API exhausted all models: ${lastError}`);
 }

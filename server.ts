@@ -43,7 +43,7 @@ const PORT = process.env.PORT ? parseInt(process.env.PORT) : 5000;
 
 
 // ─── AI ENGINE: DashScope / Qwen (Alibaba Cloud — Workspace Endpoint) ─────────
-const DASHSCOPE_BASE_URL = "https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
+const DASHSCOPE_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1";
 const QWEN_MODEL = "qwen3-max";
 
 // ─── TTS ENGINE KEYS (Server-Side Only — never sent to client) ────────────────
@@ -294,8 +294,10 @@ async function callGemini(
     const errText = await response.text();
     lastError = `${response.status} (${tryModel}): ${errText.slice(0, 150)}`;
     console.warn(`[Gemini] ⚠️  Model ${tryModel} failed: ${response.status} — trying next model...`);
-    // Only retry on quota errors (429) — auth/other errors should stop
+    // Only retry on quota/overload errors — auth/other errors should stop
     if (response.status !== 429 && response.status !== 503) break;
+    // Wait before trying next model (helps with transient quota spikes)
+    await new Promise(r => setTimeout(r, 3000));
   }
   throw new Error(`Gemini API exhausted all models: ${lastError}`);
 }

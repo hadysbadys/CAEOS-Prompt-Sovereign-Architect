@@ -1043,7 +1043,10 @@ export default function App() {
                 aiMode.connected ? "bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.5)]" : "bg-amber-400 animate-pulse"
               }`} />
               <span className="font-bold uppercase tracking-wide text-[10px]">
-                {aiMode.isBackupActive ? "RESILIENCE MODE" : aiMode.connected ? "QWEN3-MAX ACTIVE" : "SIMULATOR"}
+                {aiMode.isBackupActive ? "RESILIENCE MODE" :
+                 aiMode.mode?.includes("Gemini") ? "GEMINI 2.0 ACTIVE" :
+                 aiMode.mode?.includes("Qwen") ? "QWEN3-MAX ACTIVE" :
+                 aiMode.connected ? "AI ACTIVE" : "SIMULATOR"}
               </span>
             </div>
           </div>
@@ -1156,8 +1159,8 @@ export default function App() {
       {/* CORE FRAME FOR CONTENT */}
       <main className="max-w-7xl mx-auto px-4 py-8" id="core_main_section">
       <Suspense fallback={<StageLoadingSkeleton variant="analysis" locale={locale} />}>
-        {/* RESILIENT BACKUP ENGAGED BANNER */}
-        {aiMode.isBackupActive && (
+        {/* RESILIENT BACKUP ENGAGED BANNER — shows when backup toggled OR when AI has no keys */}
+        {(aiMode.isBackupActive || (aiMode.mode && aiMode.mode.includes("Simulator"))) && (
           <div className="mb-6 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 rounded-lg p-4 flex gap-3 text-xs text-amber-300 font-mono relative overflow-hidden" id="backup_engine_notice">
             <span className="absolute top-0 right-0 text-[9px] uppercase font-bold bg-amber-500 text-black px-2 py-0.5 rounded-bl select-none">Resilient Sandbox</span>
             <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0" />
