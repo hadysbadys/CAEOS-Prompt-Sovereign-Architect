@@ -59,6 +59,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { StageLoadingSkeleton } from "./components/StageLoadingSkeleton";
 import { OnboardingGuide } from "./components/OnboardingGuide";
 import { IntentComposer } from "./components/IntentComposer";
+import { QuickTemplates } from "./components/QuickTemplates";
 
 // ── Lazy imports (heavy components — loaded on demand) ──
 const ArchitectureGraph   = lazy(() => import("./components/ArchitectureGraph").then(m => ({ default: m.ArchitectureGraph })));
@@ -118,6 +119,7 @@ export default function App() {
   // Current global view tab: 'compiler' | 'api'
   const [activeTab, setActiveTab] = useState<'compiler' | 'api'>('compiler');
   const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [showQuickTemplates, setShowQuickTemplates] = useState<boolean>(false);
 
   // Toast notifications
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -1547,6 +1549,15 @@ export default function App() {
                   >
                     <BookOpen className="h-4 w-4 text-emerald-400" />
                     <span>{locale === "ar" ? "دليل الاستخدام" : "Tutorial"}</span>
+                  </button>
+
+                  <button
+                    onClick={() => setShowQuickTemplates(true)}
+                    className="btn-primary inline-flex items-center gap-2.5 px-5 py-3 rounded-xl font-mono text-sm"
+                    style={{ background: "linear-gradient(135deg,#00e5a022,#00bfff11)", border: "1px solid #00e5a044" }}
+                  >
+                    <span style={{ fontSize: 14 }}>⚡</span>
+                    <span>{locale === "ar" ? "قوالب سريعة" : "Quick Templates"}</span>
                   </button>
                 </div>
 
@@ -3235,6 +3246,20 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* ── Quick Templates Modal ── */}
+      {showQuickTemplates && (
+        <QuickTemplates
+          locale={locale}
+          onSelect={(tpl) => {
+            setProjectName(tpl.name);
+            setSystemType(tpl.systemType);
+            setRawIntent(tpl.intent);
+            setShowQuickTemplates(false);
+          }}
+          onClose={() => setShowQuickTemplates(false)}
+        />
+      )}
 
       {/* ── Onboarding Guide Modal ── */}
       {showOnboarding && (

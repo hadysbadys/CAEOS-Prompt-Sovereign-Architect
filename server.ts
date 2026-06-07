@@ -209,6 +209,132 @@ function isQwenAvailable(): boolean {
   return DASHSCOPE_API_KEY.trim() !== "" && !isBackupActive_Internal;
 }
 
+// ─── GEMINI AI ENGINE (Gemini 2.0 Flash — JSON + Streaming) ───────────────────
+async function callGemini(
+  prompt: string,
+  jsonMode: boolean = true,
+  streamToRes?: express.Response
+): Promise<string> {
+  const GEMINI_KEY = process.env.GEMINI_API_KEY;
+  if (!GEMINI_KEY) throw new Error("Gemini API key not configured");
+  // Try models in order: fastest first, fallback if quota exceeded
+  const GEMINI_MODELS = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"];
+  const isStream = !!streamToRes;
+
+  const genConfig: any = { temperature: 0.7, maxOutputTokens: 4096 };
+  if (jsonMode) genConfig.response_mime_type = "application/json";
+
+  // For streaming, pick first available model (no retry across models mid-stream)
+  const model = GEMINI_MODELS[0];
+
+  if (isStream && streamToRes) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${GEMINI_KEY}`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }], role: "user" }], generationConfig: genConfig }),
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Gemini API error: ${response.status} - ${errText.slice(0, 200)}`);
+    }
+    streamToRes.setHeader("Content-Type", "text/event-stream");
+    streamToRes.setHeader("Cache-Control", "no-cache");
+    streamToRes.setHeader("Connection", "keep-alive");
+    streamToRes.setHeader("X-Accel-Buffering", "no");
+    streamToRes.flushHeaders();
+    const reader = (response.body as any).getReader();
+    const decoder = new TextDecoder();
+    let fullText = "";
+    let lineBuffer = "";
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        lineBuffer += decoder.decode(value, { stream: true });
+        const lines = lineBuffer.split("\n");
+        lineBuffer = lines.pop() || "";
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            const d = line.slice(6).trim();
+            if (d === "[DONE]") continue;
+            try {
+              const parsed = JSON.parse(d);
+              const token = parsed.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (token) {
+                fullText += token;
+                streamToRes.write(`data: ${JSON.stringify({ token })}\n\n`);
+              }
+            } catch {}
+          }
+        }
+      }
+    } finally {
+      streamToRes.write("data: [DONE]\n\n");
+      streamToRes.end();
+    }
+    return fullText;
+  }
+
+  // Non-streaming — try each model in order (handles 429 quota by falling back)
+  let lastError = "";
+  for (const tryModel of GEMINI_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${tryModel}:generateContent?key=${GEMINI_KEY}`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }], role: "user" }], generationConfig: genConfig }),
+    });
+    if (response.ok) {
+      const data = await response.json() as any;
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      console.log(`[Gemini] ✅ Success with model: ${tryModel}`);
+      return text;
+    }
+    const errText = await response.text();
+    lastError = `${response.status} (${tryModel}): ${errText.slice(0, 150)}`;
+    console.warn(`[Gemini] ⚠️  Model ${tryModel} failed: ${response.status} — trying next model...`);
+    // Only retry on quota errors (429) — auth/other errors should stop
+    if (response.status !== 429 && response.status !== 503) break;
+  }
+  throw new Error(`Gemini API exhausted all models: ${lastError}`);
+}
+
+function isGeminiAvailable(): boolean {
+  return !!process.env.GEMINI_API_KEY && !isBackupActive_Internal;
+}
+
+function isAIAvailable(): boolean {
+  return isQwenAvailable() || isGeminiAvailable();
+}
+
+function getActiveAIMode(): string {
+  if (isBackupActive_Internal) return "Sovereign Simulator Engine (Bypass Active)";
+  if (isQwenAvailable()) return "Sovereign AI Engine (Qwen-Max)";
+  if (isGeminiAvailable()) return "Sovereign AI Engine (Gemini 2.0 Flash)";
+  return "Sovereign Simulator Engine (No Keys Configured)";
+}
+
+// Universal AI caller: tries Qwen first, cascades to Gemini
+async function callAI(
+  prompt: string,
+  jsonMode: boolean = true,
+  streamToRes?: express.Response
+): Promise<string> {
+  if (isQwenAvailable()) {
+    try {
+      return await callQwen(prompt, jsonMode, streamToRes);
+    } catch (err: any) {
+      console.warn("[AI] Qwen failed — cascading to Gemini:", err.message);
+      if (streamToRes?.headersSent) throw err;
+    }
+  }
+  if (isGeminiAvailable()) {
+    return await callGemini(prompt, jsonMode, streamToRes);
+  }
+  throw new Error("No AI engine available — add DASHSCOPE_API_KEY or GEMINI_API_KEY in Secrets");
+}
+
 // ─── SSE FALLBACK HELPER ──────────────────────────────────────────────────────
 // Sends fallback data as a simulated SSE stream when Qwen is unavailable.
 function sendSSEFallback(res: express.Response, data: any): void {
@@ -1558,12 +1684,13 @@ app.get("/api/health", async (req, res) => {
   } catch (_) {}
   res.json({
     status: "ok",
-    aiConnected: true,
+    aiConnected: isAIAvailable(),
     dbConnected,
     isBackupActive: isBackupActive_Internal,
-    mode: isQwenAvailable() ? "Sovereign AI Engine (Qwen-Max)" : "Sovereign Simulator Engine (Bypass Active)",
+    mode: getActiveAIMode(),
     keysFromEnv: {
       dashscope: !!process.env.DASHSCOPE_API_KEY,
+      gemini: !!process.env.GEMINI_API_KEY,
       google: !!process.env.GOOGLE_TTS_KEY,
       elevenlabs: !!process.env.ELEVENLABS_KEY
     },
@@ -1654,7 +1781,7 @@ app.post("/api/ai/analyze", aiLimiter, async (req, res) => {
   if (!intent) return res.status(400).json({ error: "Intent parameter is required" });
   const wantStream = req.headers.accept === "text/event-stream";
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     const fallback = getFallbackAnalysisData(intent);
     return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
@@ -1683,10 +1810,10 @@ app.post("/api/ai/analyze", aiLimiter, async (req, res) => {
     Raw Intent: "${intent}"`;
 
     if (wantStream) {
-      await callQwen(prompt, true, res);
+      await callAI(prompt, true, res);
       return;
     }
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     res.json({ ...zodSafe(AnalysisSchema, parsed), isBackupMode: false });
   } catch (error: any) {
@@ -1703,7 +1830,7 @@ app.post("/api/ai/interrogate", aiLimiter, async (req, res) => {
   if (!intent) return res.status(400).json({ error: "Intent parameter is required" });
   const wantStream = req.headers.accept === "text/event-stream";
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     const fallback = getFallbackQuestionsData(intent, analysis);
     return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
@@ -1755,10 +1882,10 @@ app.post("/api/ai/interrogate", aiLimiter, async (req, res) => {
     - "options" MUST always be a JSON array, never a string or object.`;
 
     if (wantStream) {
-      await callQwen(prompt, true, res);
+      await callAI(prompt, true, res);
       return;
     }
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     const safe = zodSafe(QuestionsSchema, parsed);
     res.json({ ...safe, isBackupMode: false });
@@ -1775,7 +1902,7 @@ app.post("/api/ai/decision", aiLimiter, async (req, res) => {
   const { intent, answers, analysis, questions } = req.body;
   const wantStream = req.headers.accept === "text/event-stream";
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     const fallback = getFallbackDecisionData(answers || {});
     return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
@@ -1827,10 +1954,10 @@ app.post("/api/ai/decision", aiLimiter, async (req, res) => {
     }`;
 
     if (wantStream) {
-      await callQwen(prompt, true, res);
+      await callAI(prompt, true, res);
       return;
     }
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     const safe = zodSafe(DecisionSchema, parsed);
     res.json({ ...safe, isBackupMode: false });
@@ -1847,7 +1974,7 @@ app.post("/api/ai/constitution", aiLimiter, async (req, res) => {
   const { intent, decisions, answers, analysis, questions } = req.body;
   const wantStream = req.headers.accept === "text/event-stream";
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     const fallback = getFallbackConstitutionData();
     return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
@@ -1885,10 +2012,10 @@ app.post("/api/ai/constitution", aiLimiter, async (req, res) => {
     }`;
 
     if (wantStream) {
-      await callQwen(prompt, true, res);
+      await callAI(prompt, true, res);
       return;
     }
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     res.json({ ...zodSafe(ConstitutionSchema, parsed), isBackupMode: false });
   } catch (error: any) {
@@ -1904,7 +2031,7 @@ app.post("/api/ai/blueprint", aiLimiter, async (req, res) => {
   const { intent, decisions, constitution, answers, analysis, questions } = req.body;
   const wantStream = req.headers.accept === "text/event-stream";
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     const fallback = getFallbackBlueprintData();
     return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
@@ -1976,10 +2103,10 @@ app.post("/api/ai/blueprint", aiLimiter, async (req, res) => {
     Constitution: ${JSON.stringify(constitution)}`;
 
     if (wantStream) {
-      await callQwen(prompt, true, res);
+      await callAI(prompt, true, res);
       return;
     }
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     res.json({ ...zodSafe(BlueprintSchema, parsed), isBackupMode: false });
   } catch (error: any) {
@@ -1995,7 +2122,7 @@ app.post("/api/ai/forecast", aiLimiter, async (req, res) => {
   const { intent, decisions, blueprint } = req.body;
   const wantStream = req.headers.accept === "text/event-stream";
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     const fallback = getFallbackForecastData();
     return wantStream ? sendSSEFallback(res, { ...fallback, isBackupMode: true }) : res.json(fallback);
   }
@@ -2019,10 +2146,10 @@ app.post("/api/ai/forecast", aiLimiter, async (req, res) => {
     Blueprint configuration: ${JSON.stringify(blueprint)}`;
 
     if (wantStream) {
-      await callQwen(prompt, true, res);
+      await callAI(prompt, true, res);
       return;
     }
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     res.json({ ...zodSafe(ForecastSchema, parsed), isBackupMode: false });
   } catch (error: any) {
@@ -2037,7 +2164,7 @@ app.post("/api/ai/forecast", aiLimiter, async (req, res) => {
 app.post("/api/ai/chat", aiLimiter, async (req, res) => {
   const { chatHistory, message, constitution } = req.body;
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     return res.json(getFallbackChatData(message));
   }
 
@@ -2052,7 +2179,7 @@ app.post("/api/ai/chat", aiLimiter, async (req, res) => {
 
     User's proposal/message: "${message}"`;
 
-    const raw = await callQwen(prompt, false);
+    const raw = await callAI(prompt, false);
     res.json({ text: raw, isBackupMode: false });
   } catch (error: any) {
     console.warn("Qwen Audit Chat error (activating resilient simulation layer):", error.message || error);
@@ -2064,7 +2191,7 @@ app.post("/api/ai/chat", aiLimiter, async (req, res) => {
 app.post("/api/ai/compare", aiLimiter, async (req, res) => {
   const { intent, systemType, decisions, constitution } = req.body;
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     return res.json(getFallbackComparisonData(systemType || "Custom System"));
   }
 
@@ -2123,7 +2250,7 @@ app.post("/api/ai/compare", aiLimiter, async (req, res) => {
       ]
     }`;
 
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
@@ -2136,7 +2263,7 @@ app.post("/api/ai/compare", aiLimiter, async (req, res) => {
 app.post("/api/ai/amend", aiLimiter, async (req, res) => {
   const { intent, systemType, amendmentRequest, constitution, blueprint, decisions } = req.body;
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     return res.json(getFallbackAmendData(amendmentRequest || "Custom Amendment"));
   }
 
@@ -2179,7 +2306,7 @@ app.post("/api/ai/amend", aiLimiter, async (req, res) => {
       "securityComplianceScore": 90
     }`;
 
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
@@ -2520,7 +2647,7 @@ app.post("/api/ai/codegen", aiLimiter, async (req, res) => {
   const { blueprint, constitution, decisions, intent } = req.body;
   if (!blueprint) return res.status(400).json({ error: "blueprint is required" });
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     return res.json(getFallbackCodegenData(blueprint));
   }
 
@@ -2565,7 +2692,7 @@ Return ONLY this JSON:
 }`;
 
   try {
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
@@ -2580,7 +2707,7 @@ Return ONLY this JSON:
 app.post("/api/ai/cost-estimate", aiLimiter, async (req, res) => {
   const { blueprint, decisions, systemType, intent } = req.body;
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     return res.json(getFallbackCostData(systemType));
   }
 
@@ -2642,7 +2769,7 @@ Return ONLY this JSON:
 }`;
 
   try {
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const parsed = resilientJsonParse(raw);
     res.json({ ...parsed, isBackupMode: false });
   } catch (error: any) {
@@ -2664,7 +2791,7 @@ app.post("/api/ai/enhance-intent", aiLimiter, async (req, res) => {
   const sysType = sanitizeInput(systemType || "Web Application", 100);
   const isArabic = locale === "ar" || /[\u0600-\u06FF]/.test(sanitizedIntent);
 
-  if (!isQwenAvailable()) {
+  if (!isAIAvailable()) {
     return res.json({ enhancedIntent: sanitizedIntent, isBackupMode: true });
   }
 
@@ -2695,7 +2822,7 @@ Return ONLY a JSON object:
 { "enhancedIntent": "the enhanced description here" }`;
 
   try {
-    const raw = await callQwen(prompt, false);
+    const raw = await callAI(prompt, false);
     const parsed = resilientJsonParse(raw);
     if (parsed.enhancedIntent && typeof parsed.enhancedIntent === "string") {
       return res.json({ enhancedIntent: parsed.enhancedIntent, isBackupMode: false });
@@ -3159,7 +3286,7 @@ Style: Professional, direct, concise. Reference the specific law number being ap
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
 
-    await callQwen(
+    await callAI(
       `[SYSTEM]\n${systemPrompt}\n\n[USER]\n${sanitizeInput(question)}`,
       false,
       res
@@ -3206,7 +3333,7 @@ Analyze the code against EACH constitutional law. Return JSON exactly:
 }
 Only return valid JSON. Be strict and accurate.`;
 
-    const raw = await callQwen(prompt, true);
+    const raw = await callAI(prompt, true);
     const result = resilientJsonParse(raw);
     res.json({
       score: result.score ?? 50,
