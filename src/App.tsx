@@ -123,6 +123,10 @@ const TechDebtModal       = lazy(() => import("./components/TechDebtModal").then
 const PRDescModal         = lazy(() => import("./components/PRDescModal").then(m => ({ default: m.PRDescModal })));
 const ADRModal            = lazy(() => import("./components/ADRModal").then(m => ({ default: m.ADRModal })));
 const READMEModal         = lazy(() => import("./components/READMEModal").then(m => ({ default: m.READMEModal })));
+const ConstitutionCoach   = lazy(() => import("./components/ConstitutionCoach").then(m => ({ default: m.default })));
+const BadgeModal          = lazy(() => import("./components/BadgeModal").then(m => ({ default: m.default })));
+const ImportConstitution  = lazy(() => import("./components/ImportConstitution").then(m => ({ default: m.default })));
+const LawTemplateLibrary  = lazy(() => import("./components/LawTemplateLibrary").then(m => ({ default: m.default })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -208,6 +212,10 @@ export default function App() {
   const [showExportCenter, setShowExportCenter] = useState<boolean>(false);
   const [showMultiReview, setShowMultiReview] = useState<boolean>(false);
   const [showComplianceDash, setShowComplianceDash] = useState<boolean>(false);
+  const [showCoach, setShowCoach] = useState<boolean>(false);
+  const [showBadge, setShowBadge] = useState<boolean>(false);
+  const [showImport, setShowImport] = useState<boolean>(false);
+  const [showLawTemplates, setShowLawTemplates] = useState<boolean>(false);
   const [keysBannerDismissed, setKeysBannerDismissed] = useState<boolean>(() => {
     try { return localStorage.getItem("caeos_keys_banner_dismissed") === "1"; } catch { return false; }
   });
@@ -516,10 +524,15 @@ export default function App() {
         case "r": e.preventDefault(); if (constitution) setShowMultiReview(s => !s); break;
         case "c": e.preventDefault(); if (constitution) setShowComplianceDash(s => !s); break;
         case "g": e.preventDefault(); if (blueprint) setShowGame(s => !s); break;
+        case "o": e.preventDefault(); if (constitution) setShowCoach(s => !s); break;
+        case "i": e.preventDefault(); setShowImport(s => !s); break;
+        case "t": e.preventDefault(); setShowLawTemplates(s => !s); break;
+        case "d": e.preventDefault(); if (constitution) setShowBadge(s => !s); break;
         case "escape":
           setShowSettings(false); setShowShortcuts(false); setShowExportCenter(false);
           setShowMultiReview(false); setShowComplianceDash(false); setShowJudge(false);
-          setShowBuilder(false);
+          setShowBuilder(false); setShowCoach(false); setShowBadge(false);
+          setShowImport(false); setShowLawTemplates(false);
           break;
       }
     };
@@ -951,6 +964,18 @@ export default function App() {
             >
               <Trophy className="h-3.5 w-3.5" />
             </button>
+
+            {/* Coach Button — shows only when constitution exists */}
+            {constitution && (
+              <button
+                onClick={() => setShowCoach(c => !c)}
+                title={locale === "ar" ? "المدرّب الدستوري" : "Constitution Coach"}
+                className="h-8 px-2.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-400 hover:text-indigo-300 flex items-center gap-1.5 transition-all active:scale-95 text-[10px] font-bold"
+              >
+                <span style={{ fontSize: 13 }}>🎓</span>
+                <span className="hidden sm:inline">{locale === "ar" ? "مدرّب" : "Coach"}</span>
+              </button>
+            )}
 
             {/* ＋ New Project */}
             <button
@@ -4345,6 +4370,67 @@ export default function App() {
                   <div className="text-[10px] text-gray-500">{locale === "ar" ? "افحص ملفاتك ضد الدستور فوراً" : "Check your code files against the constitution instantly"}</div>
                 </div>
               </button>
+
+              {/* Constitution Coach */}
+              <button
+                onClick={() => { setShowExportCenter(false); setShowCoach(true); }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-indigo-900/30 bg-indigo-500/5 hover:bg-indigo-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <span className="h-5 w-5 text-xl flex items-center justify-center shrink-0">🎓</span>
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    {locale === "ar" ? "المدرّب الدستوري" : "Constitution Coach"} <span className="text-[9px] font-mono text-gray-500">O</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "اسأل AI عن قوانين دستورك بعمق" : "Ask AI about your constitution laws in depth"}</div>
+                </div>
+              </button>
+
+              {/* Law Template Library */}
+              <button
+                onClick={() => { setShowExportCenter(false); setShowLawTemplates(true); }}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-purple-900/30 bg-purple-500/5 hover:bg-purple-500/10 text-left transition-all cursor-pointer"
+              >
+                <svg className="h-5 w-5 text-purple-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" /></svg>
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    {locale === "ar" ? "مكتبة قوالب القوانين" : "Law Template Library"} <span className="text-[9px] font-mono text-gray-500">T</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "16 قانون جاهز — أضف للدستور بنقرة" : "16 ready laws — add to constitution in one click"}</div>
+                </div>
+              </button>
+
+              {/* Import Constitution */}
+              <button
+                onClick={() => { setShowExportCenter(false); setShowImport(true); }}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-amber-900/30 bg-amber-500/5 hover:bg-amber-500/10 text-left transition-all cursor-pointer"
+              >
+                <svg className="h-5 w-5 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" /></svg>
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    {locale === "ar" ? "استيراد الدستور" : "Import Constitution"} <span className="text-[9px] font-mono text-gray-500">I</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "من ESLint / .cursorrules / ADR" : "From ESLint / .cursorrules / ADR files"}</div>
+                </div>
+              </button>
+
+              {/* Badge */}
+              <button
+                onClick={() => { setShowExportCenter(false); if (constitution) setShowBadge(true); }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-teal-900/30 bg-teal-500/5 hover:bg-teal-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <svg className="h-5 w-5 text-teal-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" /></svg>
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    {locale === "ar" ? "بادج الدستور" : "Constitutional Badge"} <span className="text-[9px] font-mono text-gray-500">D</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "شارة SVG قابلة للتضمين في GitHub/README" : "SVG badge embeddable in GitHub/README"}</div>
+                </div>
+              </button>
             </div>
           </div>
         </div>
@@ -4467,6 +4553,67 @@ export default function App() {
             locale={locale}
             addToast={addToast}
             onClose={() => setShowComplianceDash(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Constitution Coach ── */}
+      {showCoach && constitution && (
+        <Suspense fallback={null}>
+          <ConstitutionCoach
+            constitution={constitution}
+            projectName={projectName}
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowCoach(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Badge Modal ── */}
+      {showBadge && constitution && (
+        <Suspense fallback={null}>
+          <BadgeModal
+            constitution={constitution}
+            projectName={projectName}
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowBadge(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Import Constitution ── */}
+      {showImport && (
+        <Suspense fallback={null}>
+          <ImportConstitution
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowImport(false)}
+            onApply={(laws: any[]) => {
+              const updatedConst = constitution
+                ? { ...constitution, laws: [...(constitution.laws || []), ...laws] }
+                : { laws, hash: "imported-" + Date.now(), generatedAt: new Date().toISOString() };
+              setConstitution(updatedConst as any);
+              setCurrentStep(Math.max(currentStep, 4));
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Law Template Library ── */}
+      {showLawTemplates && (
+        <Suspense fallback={null}>
+          <LawTemplateLibrary
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowLawTemplates(false)}
+            onAddLaw={(law: any) => {
+              const updatedConst = constitution
+                ? { ...constitution, laws: [...(constitution.laws || []), law] }
+                : { laws: [law], hash: "template-" + Date.now(), generatedAt: new Date().toISOString() };
+              setConstitution(updatedConst as any);
+            }}
           />
         </Suspense>
       )}

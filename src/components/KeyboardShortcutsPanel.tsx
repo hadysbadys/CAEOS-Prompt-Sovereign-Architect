@@ -16,6 +16,10 @@ const SHORTCUTS = [
   { key: "R", descAr: "مراجعة متعددة النماذج (Qwen+Gemini)", descEn: "Multi-Model Review (Qwen+Gemini)" },
   { key: "C", descAr: "لوحة الامتثال الدستوري", descEn: "Constitutional Compliance Dashboard" },
   { key: "G", descAr: "وضع الألعاب (يحتاج Blueprint)", descEn: "Game Mode (needs Blueprint)" },
+  { key: "O", descAr: "المدرّب الدستوري التفاعلي 🎓", descEn: "Constitution Coach 🎓" },
+  { key: "I", descAr: "استيراد الدستور من ESLint/cursorrules", descEn: "Import Constitution from ESLint/.cursorrules" },
+  { key: "T", descAr: "مكتبة قوالب القوانين (16 قانون)", descEn: "Law Template Library (16 laws)" },
+  { key: "D", descAr: "بادج الدستور الهندسي SVG", descEn: "Constitutional Badge SVG" },
   { key: "Esc", descAr: "إغلاق جميع النوافذ المنبثقة", descEn: "Close all modals" },
 ];
 

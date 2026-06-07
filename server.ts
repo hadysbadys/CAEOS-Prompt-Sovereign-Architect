@@ -6377,6 +6377,142 @@ Use GitHub markdown. Make it professional and well-structured. Include relevant 
   }
 });
 
+// ============================================================
+// AI CONSTITUTION COACH — المدرّب الدستوري التفاعلي
+// ============================================================
+app.post("/api/ai/coach", aiLimiter, async (req, res) => {
+  try {
+    const { question, constitution, projectName, locale } = req.body;
+    if (!question || !constitution) return res.status(400).json({ error: "Missing question or constitution" });
+    const isAr = locale === "ar";
+    const laws = (constitution.laws || []).map((l: any, i: number) =>
+      `القانون ${i+1}: "${l.titleAr || l.titleEn}" — ${l.bodyAr || l.bodyEn}`
+    ).join("\n");
+    const systemPrompt = isAr
+      ? `أنت "المستشار الدستوري"، خبير هندسة برمجيات متخصص في تفسير الدساتير الهندسية.
+تعمل على مشروع: "${projectName || 'CAEOS'}"
+دستوره الهندسي يحتوي القوانين التالية:
+${laws}
+
+مهمتك:
+- شرح أي قانون بعمق مع أمثلة كود عملية
+- توضيح الحكمة من وراء كل قانون
+- اقتراح كيفية التطبيق بلغات/frameworks محددة
+- تحليل التوترات بين القوانين
+- الإجابة بالعربية الفصحى المبسطة مع أمثلة كود بالإنجليزية`
+      : `You are the "Constitutional Advisor", a software architecture expert specializing in interpreting engineering constitutions.
+Project: "${projectName || 'CAEOS'}"
+Constitutional Laws:
+${laws}
+
+Your mission:
+- Explain any law with practical code examples
+- Clarify the wisdom behind each law
+- Suggest implementation in specific languages/frameworks
+- Analyze tensions between laws
+- Answer in clear English`;
+
+    const answer = await callAI(systemPrompt, question);
+    res.json({ answer });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// IMPORT CONSTITUTION — استيراد الدستور من قواعد موجودة
+// ============================================================
+async function extractConstitutionLaws(content: string, sourceType: string, locale: string): Promise<any[]> {
+  const systemPrompt = `You are an expert constitutional law extractor.
+Extract exactly 4 constitutional engineering laws from the following ${sourceType} configuration/rules.
+Each law must map to one of: architecture, security, quality, governance.
+Return ONLY valid JSON:
+{
+  "laws": [
+    {
+      "category": "architecture|security|quality|governance",
+      "titleEn": "Law Title in English",
+      "titleAr": "عنوان القانون بالعربية",
+      "bodyEn": "2-3 sentences: what this law mandates and why it matters for engineering",
+      "bodyAr": "جملتين-3 جمل: ما يُلزم به هذا القانون ولماذا يهم في الهندسة"
+    }
+  ]
+}
+Exactly 4 laws. No markdown. Only JSON.`;
+
+  const raw = await callAI(systemPrompt, content);
+  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return [];
+  const parsed = JSON.parse(jsonMatch[0]);
+  return parsed.laws || [];
+}
+
+app.post("/api/import/eslint", aiLimiter, async (req, res) => {
+  try {
+    const { content, locale } = req.body;
+    if (!content) return res.status(400).json({ error: "No ESLint content" });
+    const laws = await extractConstitutionLaws(content, "ESLint configuration", locale || "ar");
+    res.json({ laws, source: "eslint", count: laws.length });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/import/cursorrules", aiLimiter, async (req, res) => {
+  try {
+    const { content, locale } = req.body;
+    if (!content) return res.status(400).json({ error: "No .cursorrules content" });
+    const laws = await extractConstitutionLaws(content, ".cursorrules AI guidelines", locale || "ar");
+    res.json({ laws, source: "cursorrules", count: laws.length });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/import/text", aiLimiter, async (req, res) => {
+  try {
+    const { content, locale } = req.body;
+    if (!content) return res.status(400).json({ error: "No text content" });
+    const laws = await extractConstitutionLaws(content, "guidelines/rules text", locale || "ar");
+    res.json({ laws, source: "text", count: laws.length });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// LAW TEMPLATES — قوالب القوانين الدستورية
+// ============================================================
+app.get("/api/law-templates", (req, res) => {
+  const { category } = req.query;
+  const templates = [
+    { id: "gdpr", category: "security", titleEn: "GDPR Compliance", titleAr: "الامتثال لـ GDPR", bodyEn: "All personal data must be encrypted at rest and in transit.", bodyAr: "يجب تشفير جميع البيانات الشخصية في حالة الراحة وأثناء النقل.", tags: ["privacy","eu","data"] },
+    { id: "zero-trust", category: "security", titleEn: "Zero-Trust Architecture", titleAr: "معمارية الثقة الصفرية", bodyEn: "Every inter-service call must be authenticated and authorized.", bodyAr: "يجب مصادقة وتفويض كل اتصال بين الخدمات.", tags: ["zero-trust","auth","mtls"] },
+    { id: "owasp", category: "security", titleEn: "OWASP Top 10 Prevention", titleAr: "منع OWASP Top 10", bodyEn: "All API inputs must be validated and sanitized. SQL queries must use parameterized statements.", bodyAr: "يجب التحقق من صحة جميع مدخلات API وتعقيمها.", tags: ["owasp","sql","xss"] },
+    { id: "clean-code", category: "quality", titleEn: "Clean Code Principles", titleAr: "مبادئ الكود النظيف", bodyEn: "Functions must do one thing and be under 50 lines. No commented-out code in production.", bodyAr: "يجب أن تؤدي كل دالة وظيفة واحدة فقط وتكون تحت 50 سطر.", tags: ["clean-code","readability"] },
+    { id: "test-coverage", category: "quality", titleEn: "Test Coverage Mandate", titleAr: "إلزامية تغطية الاختبارات", bodyEn: "Minimum 80% test coverage for all business logic.", bodyAr: "الحد الأدنى 80% تغطية اختبارات لجميع منطق الأعمال.", tags: ["testing","coverage","ci"] },
+    { id: "solid", category: "quality", titleEn: "SOLID Principles", titleAr: "مبادئ SOLID", bodyEn: "Classes must follow all five SOLID design principles.", bodyAr: "يجب على الفئات اتباع مبادئ SOLID الخمسة.", tags: ["solid","oop","design"] },
+    { id: "ddd", category: "architecture", titleEn: "Domain-Driven Design", titleAr: "التصميم المبني على النطاق", bodyEn: "Business logic must be organized around domain entities and bounded contexts.", bodyAr: "يجب تنظيم منطق الأعمال حول كيانات النطاق والسياقات المحددة.", tags: ["ddd","domain","bounded-context"] },
+    { id: "api-first", category: "architecture", titleEn: "API-First Design", titleAr: "تصميم API أولاً", bodyEn: "All interfaces must be designed as APIs before implementation. OpenAPI docs mandatory.", bodyAr: "يجب تصميم جميع الواجهات كـ APIs قبل التنفيذ.", tags: ["api","swagger","versioning"] },
+    { id: "hexagonal", category: "architecture", titleEn: "Hexagonal Architecture", titleAr: "المعمارية السداسية", bodyEn: "Core business logic must be isolated via ports and adapters.", bodyAr: "يجب عزل منطق الأعمال الأساسي عبر المنافذ والمحولات.", tags: ["hexagonal","ports","adapters"] },
+    { id: "semver", category: "governance", titleEn: "Semantic Versioning", titleAr: "الإصدار الدلالي", bodyEn: "All releases must follow SemVer. CHANGELOG.md must be updated with every release.", bodyAr: "يجب أن تتبع جميع الإصدارات SemVer.", tags: ["semver","versioning","changelog"] },
+    { id: "observability", category: "governance", titleEn: "Observability Mandate", titleAr: "إلزامية قابلية الملاحظة", bodyEn: "All services must emit structured logs, metrics, and distributed traces.", bodyAr: "يجب على كل خدمة إصدار سجلات منظمة ومقاييس وتتبع.", tags: ["logs","metrics","tracing"] },
+    { id: "ci-cd", category: "governance", titleEn: "CI/CD Pipeline Mandate", titleAr: "خط بناء ونشر مستمر", bodyEn: "All deployments must go through automated CI/CD. No manual production deployments.", bodyAr: "يجب أن تمر جميع عمليات النشر عبر خط بناء ونشر آلي.", tags: ["ci","cd","deployment"] },
+  ];
+  const filtered = category ? templates.filter(t => t.category === category) : templates;
+  res.json({ templates: filtered, total: filtered.length });
+});
+
+// ============================================================
+// BADGE EMBED — صفحة تضمين البادج
+// ============================================================
+app.get("/api/badge/:hash/embed", (req, res) => {
+  const { hash } = req.params;
+  const shortHash = hash.slice(0, 8);
+  res.setHeader("Content-Type", "text/html");
+  res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;display:flex;align-items:center;justify-content:center;min-height:60px;background:transparent;font-family:Tajawal,sans-serif}</style></head><body><a href="/" target="_blank"><img src="/api/badge/${hash}" alt="CAEOS Constitutional ${shortHash}" style="height:22px" /></a></body></html>`);
+});
+
 async function startServer() {
   await initializeDatabase();
   await loadKeyOverridesFromDB();

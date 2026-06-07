@@ -1,6 +1,6 @@
 {
   "system_identifier": "CAEOS_SOVEREIGN_ARCHITECT",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "last_synchronized": "2026-06-07T18:00:00Z",
   "architectural_style": "Decoupled Multi-Tier Sovereign Compiler (React 19 + Express + Qwen/Gemini + PostgreSQL)",
   "api_keys": {
@@ -96,7 +96,13 @@
     "analytics": "GET /api/analytics/summary — project analytics",
     "POST /api/export/eslint": "ESLint config generated from constitution laws",
     "POST /api/export/precommit": "Husky+lint-staged+Constitutional Guard ZIP export",
-    "POST /api/ai/multi-review": "Parallel Qwen3-Max + Gemini 2.5 constitutional review"
+    "POST /api/ai/multi-review": "Parallel Qwen3-Max + Gemini 2.5 constitutional review",
+    "POST /api/ai/coach": "Constitution-aware AI coach chatbot",
+    "POST /api/import/eslint": "ESLint rules → constitution laws",
+    "POST /api/import/cursorrules": ".cursorrules → constitution laws",
+    "POST /api/import/text": "Generic text → constitution laws",
+    "GET /api/law-templates": "Pre-built law templates by category",
+    "GET /api/badge/:hash/embed": "Embeddable badge HTML page"
   },
   "database": {
     "type": "PostgreSQL (Replit managed)",
@@ -131,8 +137,8 @@
     "desktop_env": "Electron main passes APP_DATA_DIR, never passes DATABASE_URL to server subprocess"
   },
   "lastUpdated": "2026-06-07T20:00:00Z",
-  "phase": 20,
-  "score": 89,
+  "phase": 21,
+  "score": 93,
   "components": {
     "MultiReviewPanel": {
       "file": "src/components/MultiReviewPanel.tsx",
@@ -142,6 +148,26 @@
     "ComplianceDashboard": {
       "file": "src/components/ComplianceDashboard.tsx",
       "desc": "Batch compliance checker for multiple code files",
+      "lazy": true
+    },
+    "ConstitutionCoach": {
+      "file": "src/components/ConstitutionCoach.tsx",
+      "desc": "Floating AI chatbot for constitution law questions",
+      "lazy": true
+    },
+    "BadgeModal": {
+      "file": "src/components/BadgeModal.tsx",
+      "desc": "SVG badge generator with embed codes",
+      "lazy": true
+    },
+    "ImportConstitution": {
+      "file": "src/components/ImportConstitution.tsx",
+      "desc": "Import laws from ESLint/.cursorrules/ADR",
+      "lazy": true
+    },
+    "LawTemplateLibrary": {
+      "file": "src/components/LawTemplateLibrary.tsx",
+      "desc": "16 pre-built constitutional law templates",
       "lazy": true
     }
   },
