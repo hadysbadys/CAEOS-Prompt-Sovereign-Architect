@@ -25,3 +25,6 @@
 - [CAEOS Auto-Repair](caeos-auto-repair.md) — /api/ai/auto-repair يستقبل {code, violation, constitution}؛ يُعيد {fixedCode, changesSummary, changesEn}؛ زر Wrench+Zap لكل Violation في JudgePanel؛ applyRepair يُحدِّث textarea الكود مباشرةً
 - [CAEOS v1.6 Server Middleware](caeos-server-middleware.md) — helmet+compression+morgan مُضافة في server.ts؛ LRU cache (500 items, 30min TTL) بـ cacheKey/cacheGet/cacheSet؛ Helmet يُضيف X-Frame-Options/X-Content-Type-Options/Referrer-Policy تلقائياً
 - [CAEOS Windows Build](caeos-windows-build.md) — electron-builder --win zip يُنزِّل electron مجدداً عند كل build (بطيء)؛ البديل: تحديث win-unpacked/resources/app/ مباشرةً ثم python3 zipfile لإنشاء ZIP؛ python3 لا zip command في Replit
+- [CAEOS DB Health Fix](caeos-db-health.md) — health endpoint استخدم `if (db)` لكن db=undefined؛ الصحيح: `const pool = await getPgPool(); if (pool) await pool.query("SELECT 1")`؛ يُعيد dbConnected:true الآن
+- [CAEOS WebSocket Collab](caeos-ws-collab.md) — WebSocketServer من `ws` package على path=/ws؛ http.createServer(app) بدل app.listen مباشرةً؛ rooms-based broadcast؛ /api/collab/room/:room endpoint للحالة
+- [CAEOS Test Generator](caeos-test-generator.md) — /api/ai/generate-tests يُعيد {testFiles, totalTests, coverageTarget, runCommand}؛ TestGenerator.tsx lazy-loaded؛ زر في Stage 4 بجانب Judge بشبكة 2 أعمدة

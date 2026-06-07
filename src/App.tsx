@@ -101,6 +101,7 @@ const SovereignRoadmap    = lazy(() => import("./components/SovereignRoadmap").t
 const MarketplacePage     = lazy(() => import("./components/MarketplacePage").then(m => ({ default: m.MarketplacePage })));
 const JudgePanel          = lazy(() => import("./components/JudgePanel").then(m => ({ default: m.JudgePanel })));
 const DebatePanel         = lazy(() => import("./components/DebatePanel").then(m => ({ default: m.DebatePanel })));
+const TestGenerator       = lazy(() => import("./components/TestGenerator").then(m => ({ default: m.TestGenerator })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -157,6 +158,7 @@ export default function App() {
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [showJudge, setShowJudge]         = useState<boolean>(false);
   const [showDebate, setShowDebate]       = useState<boolean>(false);
+  const [showTests, setShowTests]         = useState<boolean>(false);
   const [exportingMd, setExportingMd] = useState<boolean>(false);
   const [exportingJson, setExportingJson] = useState<boolean>(false);
   const [copiedLawIdx, setCopiedLawIdx] = useState<number | null>(null);
@@ -2552,26 +2554,49 @@ export default function App() {
                 </ErrorBoundary>
               )}
 
-              {/* Constitutional Judge Button */}
+              {/* Constitutional Tools Row */}
               {constitution && (
-                <div className="bg-[#09101f] border border-violet-950/40 rounded-xl p-4 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500/20 to-indigo-600/20 border border-violet-500/30 flex items-center justify-center">
-                      <Scale className="h-4 w-4 text-violet-400" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Judge Button */}
+                  <div className="bg-[#09101f] border border-violet-950/40 rounded-xl p-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500/20 to-indigo-600/20 border border-violet-500/30 flex items-center justify-center shrink-0">
+                        <Scale className="h-4 w-4 text-violet-400" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-white truncate">{locale === "ar" ? "المحكّم الدستوري" : "Constitutional Judge"}</h4>
+                        <p className="text-[10px] text-white/40 truncate">{locale === "ar" ? "فحص الكود ضد الدستور" : "Check code vs constitution"}</p>
+                      </div>
                     </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white">{locale === "ar" ? "المحكّم الدستوري" : "Constitutional Judge"}</h4>
-                      <p className="text-[11px] text-white/40">{locale === "ar" ? "تحقق من توافق كودك مع قوانين الدستور" : "Check your code against constitution laws"}</p>
-                    </div>
+                    <motion.button
+                      whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+                      onClick={() => setShowJudge(true)}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-violet-600/30 to-indigo-600/30 hover:from-violet-600/50 hover:to-indigo-600/50 border border-violet-500/30 text-violet-300 text-xs font-bold transition-all shrink-0"
+                    >
+                      <Gavel className="h-3.5 w-3.5" />
+                      {locale === "ar" ? "احكم" : "Judge"}
+                    </motion.button>
                   </div>
-                  <motion.button
-                    whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
-                    onClick={() => setShowJudge(true)}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600/30 to-indigo-600/30 hover:from-violet-600/50 hover:to-indigo-600/50 border border-violet-500/30 text-violet-300 text-xs font-bold transition-all"
-                  >
-                    <Gavel className="h-3.5 w-3.5" />
-                    {locale === "ar" ? "احكم على كودي" : "Judge My Code"}
-                  </motion.button>
+                  {/* Test Generator Button */}
+                  <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-600/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                        <svg className="h-4 w-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-white truncate">{locale === "ar" ? "مولِّد الاختبارات" : "Test Generator"}</h4>
+                        <p className="text-[10px] text-white/40 truncate">{locale === "ar" ? "اختبارات Jest من الدستور" : "Jest tests from constitution"}</p>
+                      </div>
+                    </div>
+                    <motion.button
+                      whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+                      onClick={() => setShowTests(true)}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600/30 to-teal-600/30 hover:from-emerald-600/50 hover:to-teal-600/50 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition-all shrink-0"
+                    >
+                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                      {locale === "ar" ? "ولِّد" : "Generate"}
+                    </motion.button>
+                  </div>
                 </div>
               )}
 
@@ -3592,6 +3617,19 @@ export default function App() {
             locale={locale}
             addToast={addToast}
             onClose={() => setShowJudge(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Constitutional Test Generator ── */}
+      {showTests && constitution && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"><div className="h-8 w-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <TestGenerator
+            constitution={constitution}
+            blueprint={blueprint}
+            locale={locale}
+            addToast={addToast}
+            onClose={() => setShowTests(false)}
           />
         </Suspense>
       )}
