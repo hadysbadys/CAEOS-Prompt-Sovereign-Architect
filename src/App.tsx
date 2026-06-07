@@ -61,6 +61,7 @@ import { ZenAudioEngine } from "./components/ZenAudioEngine";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { StageLoadingSkeleton } from "./components/StageLoadingSkeleton";
 import { OnboardingGuide } from "./components/OnboardingGuide";
+import { KeyboardShortcutsPanel } from "./components/KeyboardShortcutsPanel";
 import { IntentComposer } from "./components/IntentComposer";
 import { QuickTemplates } from "./components/QuickTemplates";
 import { ProjectsDashboard } from "./components/ProjectsDashboard";
@@ -129,6 +130,10 @@ export default function App() {
   // Toast notifications
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const settingsSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const [stageElapsed, setStageElapsed] = useState<number>(0);
+  const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [exportingMd, setExportingMd] = useState<boolean>(false);
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [previousProjects, setPreviousProjects] = useState<any[]>([]);
@@ -302,6 +307,57 @@ export default function App() {
     setSavedSession(null);
   };
 
+  // ── Cancel in-flight AI stream ──
+  const cancelAIStream = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setLoading(false);
+    setStreamingText("");
+    setLoadingText("");
+    setStageElapsed(0);
+    addToast('warn', locale === "ar" ? "⚠ تم إلغاء طلب الذكاء الاصطناعي" : "⚠ AI request cancelled");
+  };
+
+  // ── Stage elapsed timer — counts seconds while loading ──
+  useEffect(() => {
+    if (!loading) { setStageElapsed(0); return; }
+    setStageElapsed(0);
+    const timer = setInterval(() => setStageElapsed(s => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [loading]);
+
+  // ── Export constitution as Markdown ──
+  const exportMarkdown = async () => {
+    if (!constitution && !blueprint) return;
+    setExportingMd(true);
+    try {
+      const res = await fetch("/api/ai/export-markdown", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          intent: { projectName, rawIntent: getCompiledIntent() },
+          constitution, blueprint, forecast, decisions
+        })
+      });
+      if (!res.ok) throw new Error("Markdown export failed");
+      const text = await res.text();
+      const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `CAEOS-${(projectName || "constitution").replace(/\s+/g, "-")}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      addToast('success', locale === "ar" ? "✓ تم تصدير Markdown بنجاح" : "✓ Markdown exported");
+    } catch {
+      addToast('error', locale === "ar" ? "✕ فشل تصدير Markdown" : "✕ Markdown export failed");
+    } finally {
+      setExportingMd(false);
+    }
+  };
+
   // ── Keyboard shortcuts ──
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -313,9 +369,13 @@ export default function App() {
         setShowOnboarding(false);
         setShowVideoModal(false);
         setShowTutorialModal(false);
+        setShowShortcuts(false);
       }
       if (e.key === "?" && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
         setShowOnboarding(true);
+      }
+      if (e.key === "k" && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+        setShowShortcuts(s => !s);
       }
     };
     window.addEventListener("keydown", handler);
@@ -667,13 +727,16 @@ export default function App() {
     onToken: (accumulated: string) => void,
     maxRetries: number = 3
   ): Promise<any> => {
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     let lastError: any;
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       try {
         const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
-          body: JSON.stringify(body)
+          body: JSON.stringify(body),
+          signal: controller.signal
         });
         if (!res.body) return res.json();
         const reader = res.body.getReader();
@@ -1112,7 +1175,7 @@ export default function App() {
             <div className="leading-none">
               <div className="flex items-center gap-1.5">
                 <span className="text-[13px] font-bold text-white tracking-tight font-mono">CAEOS</span>
-                <span className="text-[9px] bg-emerald-500/12 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 font-mono font-bold tracking-widest uppercase">v1.0</span>
+                <span className="text-[9px] bg-emerald-500/12 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 font-mono font-bold tracking-widest uppercase">v1.3</span>
                 <span className="hidden lg:inline text-[9px] text-gray-600 font-mono uppercase tracking-widest">2026</span>
               </div>
               <p className="text-[10px] text-emerald-400/50 mt-0.5 hidden sm:block" style={{fontFamily:"Tajawal,sans-serif", fontWeight:500}}>
@@ -1165,6 +1228,15 @@ export default function App() {
               className="h-8 px-2.5 rounded-lg bg-[#0b1222]/80 hover:bg-emerald-950/40 border border-emerald-900/30 text-emerald-400 text-[10px] font-bold font-mono transition-all active:scale-95 whitespace-nowrap uppercase tracking-wide"
             >
               {locale === "ar" ? "EN" : "ع"}
+            </button>
+
+            {/* Keyboard Shortcuts (K) */}
+            <button
+              onClick={() => setShowShortcuts(s => !s)}
+              title={locale === "ar" ? "اختصارات لوحة المفاتيح (اضغط K)" : "Keyboard Shortcuts (press K)"}
+              className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-emerald-950/40 border border-emerald-900/30 text-emerald-400/70 hover:text-emerald-300 flex items-center justify-center transition-all active:scale-95 font-mono text-[11px] font-bold"
+            >
+              ⌨
             </button>
 
             {/* Guide (?) */}
@@ -1386,6 +1458,15 @@ export default function App() {
               <h3 className="text-white font-mono text-xs uppercase tracking-widest font-bold mb-2">
                 {locale === "ar" ? "أمر الحوكمة التنفيذي نشط" : "Sovereign Governance Routine Active"}
               </h3>
+
+              {/* Elapsed timer */}
+              {stageElapsed > 0 && (
+                <div className="mb-2 flex items-center justify-center gap-1.5 text-[10px] font-mono text-emerald-500/60">
+                  <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{stageElapsed}s elapsed</span>
+                </div>
+              )}
+
               <p className="text-gray-400 text-xs text-center leading-relaxed max-w-sm mx-auto">
                 {loadingText}
               </p>
@@ -1405,6 +1486,17 @@ export default function App() {
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80"></span>
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/40"></span>
+              </div>
+
+              {/* Cancel button */}
+              <div className="mt-5 flex justify-center">
+                <button
+                  onClick={cancelAIStream}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg border border-red-500/30 bg-red-500/8 text-red-400 hover:bg-red-500/15 hover:border-red-400/50 text-[11px] font-mono font-bold transition-all cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  {locale === "ar" ? "إلغاء الطلب" : "Cancel Request"}
+                </button>
               </div>
             </div>
           </div>
@@ -2638,6 +2730,16 @@ export default function App() {
                       <Share2 className="h-3.5 w-3.5" />
                       <span>GitHub</span>
                     </button>
+                    {/* Markdown Export */}
+                    <button
+                      onClick={exportMarkdown}
+                      disabled={exportingMd || (!blueprint && !constitution)}
+                      title={locale === "ar" ? "تصدير الدستور كـ Markdown" : "Export Constitution as Markdown"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 hover:border-blue-400/50 text-blue-400 hover:text-blue-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {exportingMd ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+                      <span>Markdown</span>
+                    </button>
 
                     {/* Starter Export Button — Phase 9F */}
                     <button
@@ -3456,7 +3558,7 @@ export default function App() {
                 <Shield className="h-4 w-4 text-emerald-400" />
               </div>
               <div>
-                <div className="text-sm font-black text-white font-mono tracking-tight">CAEOS <span className="text-[10px] text-emerald-500/70 font-normal">v1.2</span></div>
+                <div className="text-sm font-black text-white font-mono tracking-tight">CAEOS <span className="text-[10px] text-emerald-500/70 font-normal">v1.3</span></div>
                 <div className="text-[10px] text-gray-600 font-mono">Constitutional AI Engineering OS</div>
               </div>
             </div>
@@ -3495,7 +3597,7 @@ export default function App() {
 
           <div className="border-t border-emerald-950/20 mt-6 pt-4 text-center">
             <p className="text-[10px] text-gray-700 font-mono">
-              © 2026 Sovereign Architect (CAEOS v1.2) — All Engineering Laws Sealed &amp; Immutable.
+              © 2026 Sovereign Architect (CAEOS v1.3) — All Engineering Laws Sealed &amp; Immutable.
             </p>
           </div>
         </div>
@@ -3520,6 +3622,14 @@ export default function App() {
         <OnboardingGuide
           locale={locale}
           onClose={() => setShowOnboarding(false)}
+        />
+      )}
+
+      {/* ── Keyboard Shortcuts Panel ── */}
+      {showShortcuts && (
+        <KeyboardShortcutsPanel
+          locale={locale}
+          onClose={() => setShowShortcuts(false)}
         />
       )}
 
