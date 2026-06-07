@@ -27,7 +27,7 @@ const slides: Slide[] = [
     badge: "مرحباً بك",
     titleAr: "مرحباً في CAEOS",
     titleEn: "Welcome to CAEOS",
-    descAr: "المعماري السيادي لحوكمة الأنظمة — يحوّل فكرتك الخام إلى دستور هندسي فولاذي وخطة تقنية متكاملة جاهزة للتنفيذ.",
+    descAr: "المعماري السيادي لحوكمة الأنظمة  يحوّل فكرتك الخام إلى دستور هندسي فولاذي وخطة تقنية متكاملة جاهزة للتنفيذ.",
     descEn: "The Sovereign Constitutional Engineering Engine — transforms your raw idea into steel-grade architectural laws and a complete technical blueprint ready for implementation.",
     cards: [
       { iconBg: "bg-emerald-500/15 border-emerald-500/30", icon: <Cpu className="h-4 w-4 text-emerald-400" />, labelAr: "ذكاء اصطناعي", labelEn: "AI Engine" },

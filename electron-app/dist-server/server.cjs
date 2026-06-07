@@ -56,7 +56,7 @@ var TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "";
 var GITHUB_TOKEN_OVERRIDE = "";
 async function loadKeyOverridesFromDB() {
   try {
-    const result = await db.query("SELECT settings FROM app_settings WHERE id = 1");
+    const result = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
     if (result.rows.length > 0) {
       const s = result.rows[0].settings || {};
       if (s.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = s.dashscopeApiKeyOverride;
@@ -68,8 +68,17 @@ async function loadKeyOverridesFromDB() {
   } catch (_) {
   }
 }
-var db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
-db.on("error", (err) => console.error("[CAEOS] PostgreSQL pool error:", err.message));
+var _dbUrl = process.env.DATABASE_URL;
+var db = _dbUrl ? (() => {
+  const p = new Pool({ connectionString: _dbUrl, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 5e3 });
+  p.on("error", (err) => console.error("[CAEOS] PostgreSQL pool error:", err.message));
+  return p;
+})() : null;
+if (!_dbUrl) console.warn("[CAEOS] DATABASE_URL not set \u2014 database features disabled (Electron/offline mode)");
+async function dbQuery(sql, params) {
+  if (!db) return { rows: [], rowCount: 0 };
+  return db.query(sql, params);
+}
 var aiLimiter = (0, import_express_rate_limit.default)({
   windowMs: 60 * 1e3,
   max: 30,
@@ -1556,8 +1565,10 @@ function getFallbackAmendData(amendmentRequest) {
 app.get("/api/health", async (req, res) => {
   let dbConnected = false;
   try {
-    await db.query("SELECT 1");
-    dbConnected = true;
+    if (db) {
+      await dbQuery("SELECT 1");
+      dbConnected = true;
+    }
   } catch (_) {
   }
   res.json({
@@ -1587,7 +1598,7 @@ app.post("/api/settings/backup", (req, res) => {
 });
 app.get("/api/settings", async (_req, res) => {
   try {
-    const result = await db.query("SELECT settings FROM app_settings WHERE id = 1");
+    const result = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
     const s = result.rows[0]?.settings || {};
     const masked = {
       ...s,
@@ -1609,7 +1620,7 @@ app.get("/api/settings", async (_req, res) => {
 app.post("/api/settings", async (req, res) => {
   try {
     const incoming = req.body;
-    const existing = await db.query("SELECT settings FROM app_settings WHERE id = 1");
+    const existing = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
     const current = existing.rows[0]?.settings || {};
     const MASK = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
     const keyFields = ["dashscopeApiKeyOverride", "googleTtsKeyOverride", "elevenLabsKeyOverride", "githubTokenOverride"];
@@ -1619,7 +1630,7 @@ app.post("/api/settings", async (req, res) => {
         merged[field] = current[field] || "";
       }
     }
-    await db.query(
+    await dbQuery(
       "UPDATE app_settings SET settings = $1::jsonb, updated_at = NOW() WHERE id = 1",
       [JSON.stringify(merged)]
     );
@@ -2250,7 +2261,7 @@ app.post("/api/tts", ttsLimiter, async (req, res) => {
 });
 app.get("/api/projects", async (req, res) => {
   try {
-    const result = await db.query(
+    const result = await dbQuery(
       `SELECT p.id, p.name, p.intent, p.system_type, p.locale, p.created_at,
               c.hash AS constitution_hash,
               (SELECT COUNT(*) FROM amendments a WHERE a.project_id = p.id) AS amendment_count
@@ -2269,7 +2280,7 @@ app.post("/api/projects", async (req, res) => {
   try {
     const { name, intent, systemType, locale = "ar" } = req.body;
     if (!name || !intent) return res.status(400).json({ error: "name and intent are required" });
-    const result = await db.query(
+    const result = await dbQuery(
       `INSERT INTO projects (name, intent, system_type, locale) VALUES ($1, $2, $3, $4) RETURNING id, created_at`,
       [name.slice(0, 200), intent.slice(0, 5e3), systemType || null, locale]
     );
@@ -2284,7 +2295,7 @@ app.post("/api/projects/:id/constitution", async (req, res) => {
     const { id } = req.params;
     const { laws, hash, voiceSummaryAr, voiceSummaryEn } = req.body;
     if (!laws || !hash) return res.status(400).json({ error: "laws and hash required" });
-    const result = await db.query(
+    const result = await dbQuery(
       `INSERT INTO constitutions (project_id, laws, hash, voice_summary_ar, voice_summary_en)
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT DO NOTHING
@@ -2301,12 +2312,12 @@ app.post("/api/constitution-versions", async (req, res) => {
   try {
     const { projectId, intentHash, laws, hash, voiceSummaryAr, voiceSummaryEn, changeSummaryAr, changeSummaryEn, ratifier } = req.body;
     if (!laws || !hash) return res.status(400).json({ error: "laws and hash required" });
-    const countResult = await db.query(
+    const countResult = await dbQuery(
       `SELECT COALESCE(MAX(version_number), 0) + 1 AS next_version FROM constitution_versions WHERE project_id = $1 OR project_intent_hash = $2`,
       [projectId || null, intentHash || hash]
     );
     const versionNumber = countResult.rows[0]?.next_version || 1;
-    const result = await db.query(
+    const result = await dbQuery(
       `INSERT INTO constitution_versions
         (project_id, project_intent_hash, version_number, hash, laws, voice_summary_ar, voice_summary_en, change_summary_ar, change_summary_en, ratifier)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -2345,7 +2356,7 @@ app.get("/api/constitution-versions", async (req, res) => {
                FROM constitution_versions WHERE project_intent_hash = $1 ORDER BY version_number DESC`;
       params = [intentHash];
     }
-    const result = await db.query(query, params);
+    const result = await dbQuery(query, params);
     res.json({ versions: result.rows });
   } catch (err) {
     console.error("[DB] /api/constitution-versions GET error:", err.message);
@@ -2354,7 +2365,7 @@ app.get("/api/constitution-versions", async (req, res) => {
 });
 app.get("/api/constitution-versions/:id", async (req, res) => {
   try {
-    const result = await db.query(
+    const result = await dbQuery(
       `SELECT * FROM constitution_versions WHERE id = $1`,
       [req.params.id]
     );
@@ -2369,7 +2380,7 @@ app.post("/api/projects/:id/blueprint", async (req, res) => {
   try {
     const { id } = req.params;
     const { folders, files, diagramAscii, explanationAr, explanationEn } = req.body;
-    const result = await db.query(
+    const result = await dbQuery(
       `INSERT INTO blueprints (project_id, folders, files, diagram_ascii, explanation_ar, explanation_en)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id`,
@@ -2385,10 +2396,10 @@ app.get("/api/projects/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const [proj, cons, bp, amends] = await Promise.all([
-      db.query(`SELECT * FROM projects WHERE id = $1`, [id]),
-      db.query(`SELECT * FROM constitutions WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1`, [id]),
-      db.query(`SELECT * FROM blueprints WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1`, [id]),
-      db.query(`SELECT * FROM amendments WHERE project_id = $1 ORDER BY created_at DESC LIMIT 10`, [id])
+      dbQuery(`SELECT * FROM projects WHERE id = $1`, [id]),
+      dbQuery(`SELECT * FROM constitutions WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1`, [id]),
+      dbQuery(`SELECT * FROM blueprints WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1`, [id]),
+      dbQuery(`SELECT * FROM amendments WHERE project_id = $1 ORDER BY created_at DESC LIMIT 10`, [id])
     ]);
     if (proj.rowCount === 0) return res.status(404).json({ error: "Project not found" });
     res.json({
@@ -2405,7 +2416,7 @@ app.get("/api/projects/:id", async (req, res) => {
 app.delete("/api/projects/:id", async (req, res) => {
   try {
     const { id } = req.params;
-    await db.query(`DELETE FROM projects WHERE id = $1`, [id]);
+    await dbQuery(`DELETE FROM projects WHERE id = $1`, [id]);
     res.json({ deleted: true });
   } catch (err) {
     console.error("[DB] /api/projects/:id DELETE error:", err.message);
@@ -2416,7 +2427,7 @@ app.post("/api/projects/:id/amendments", async (req, res) => {
   try {
     const { id } = req.params;
     const { request, status, suitabilityScore, decisionAr, decisionEn, analysisAr, securityScore } = req.body;
-    const result = await db.query(
+    const result = await dbQuery(
       `INSERT INTO amendments (project_id, request, status, suitability_score, decision_ar, decision_en, analysis_ar, security_score)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
       [id, request, status, suitabilityScore, decisionAr, decisionEn, analysisAr, securityScore]
@@ -2427,17 +2438,138 @@ app.post("/api/projects/:id/amendments", async (req, res) => {
     res.status(500).json({ error: "Database write error" });
   }
 });
+app.post("/api/ai/export-markdown", async (req, res) => {
+  try {
+    const { intent, constitution, blueprint, forecast, decisions } = req.body;
+    const laws = constitution?.laws || [];
+    const files = blueprint?.files || [];
+    const folders = blueprint?.folders || [];
+    const now = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const lawLines = laws.map((l, i) => [
+      `### \u0627\u0644\u0642\u0627\u0646\u0648\u0646 ${i + 1}: ${l.title || l.titleAr || ""}`,
+      `> ${l.body || l.bodyAr || ""}`,
+      `- **\u0627\u0644\u0646\u0648\u0639:** ${l.type || l.classification || ""}`,
+      `- **Hash:** \`${constitution?.hash || ""}\``
+    ].join("\n")).join("\n\n");
+    const fileLines = files.slice(0, 20).map(
+      (f) => `- \`${f.path || f.name || ""}\` \u2014 ${f.description || f.descriptionAr || ""}`
+    ).join("\n");
+    const folderLines = folders.slice(0, 15).map(
+      (f) => `- \u{1F4C1} \`${f.name || ""}/\` \u2014 ${f.purpose || f.purposeAr || ""}`
+    ).join("\n");
+    const forecastLines = (forecast?.metrics || []).map(
+      (m) => `| ${m.name || m.nameAr || ""} | ${m.score ?? "\u2014"}/100 | ${m.status || ""} |`
+    ).join("\n");
+    const decisionLines = (decisions || []).map(
+      (d, i) => `**Q${i + 1}:** ${d.question || d.questionAr || ""}
+**A:** ${d.answer || d.answerAr || d.selected || ""}`
+    ).join("\n\n");
+    const md = `# ${intent?.projectName || "\u0645\u0634\u0631\u0648\u0639 CAEOS"} \u2014 \u0627\u0644\u062F\u0633\u062A\u0648\u0631 \u0627\u0644\u0647\u0646\u062F\u0633\u064A
+
+> \u062A\u0645 \u0627\u0644\u062A\u0648\u0644\u064A\u062F \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B \u0628\u0648\u0627\u0633\u0637\u0629 **CAEOS v1.2** \u2014 Constitutional AI Engineering OS  
+> \u0627\u0644\u062A\u0627\u0631\u064A\u062E: ${now}
+
+---
+
+## \u{1F4CB} \u0627\u0644\u0646\u064A\u0629 \u0627\u0644\u0623\u0635\u0644\u064A\u0629
+
+${intent?.rawIntent || ""}
+
+---
+
+## \u2696\uFE0F \u0627\u0644\u062F\u0633\u062A\u0648\u0631 \u0627\u0644\u0647\u0646\u062F\u0633\u064A \u2014 \u0627\u0644\u0642\u0648\u0627\u0646\u064A\u0646 \u0627\u0644\u0623\u0631\u0628\u0639\u0629
+
+${lawLines || "_\u0644\u0627 \u062A\u0648\u062C\u062F \u0642\u0648\u0627\u0646\u064A\u0646 \u0645\u062D\u0641\u0648\u0638\u0629_"}
+
+**Constitutional Hash:** \`${constitution?.hash || "N/A"}\`
+
+---
+
+## \u{1F3D7}\uFE0F \u0627\u0644\u0628\u0646\u064A\u0629 \u0627\u0644\u062A\u0642\u0646\u064A\u0629 (Blueprint)
+
+### \u0627\u0644\u0645\u062C\u0644\u062F\u0627\u062A \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629
+${folderLines || "_\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u0646\u064A\u0629 \u0645\u062D\u0641\u0648\u0638\u0629_"}
+
+### \u0627\u0644\u0645\u0644\u0641\u0627\u062A \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629
+${fileLines || "_\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0644\u0641\u0627\u062A \u0645\u062D\u0641\u0648\u0638\u0629_"}
+
+---
+
+## \u{1F50D} \u0642\u0631\u0627\u0631\u0627\u062A \u0645\u062C\u0644\u0633 \u0627\u0644\u0645\u0639\u0645\u0627\u0631\u064A\u0629
+
+${decisionLines || "_\u0644\u0627 \u062A\u0648\u062C\u062F \u0642\u0631\u0627\u0631\u0627\u062A \u0645\u062D\u0641\u0648\u0638\u0629_"}
+
+---
+
+## \u{1F4CA} \u062A\u0648\u0642\u0639\u0627\u062A \u0627\u0644\u0635\u062D\u0629 \u0627\u0644\u0645\u0639\u0645\u0627\u0631\u064A\u0629
+
+| \u0627\u0644\u0645\u0642\u064A\u0627\u0633 | \u0627\u0644\u062F\u0631\u062C\u0629 | \u0627\u0644\u062D\u0627\u0644\u0629 |
+|---------|--------|--------|
+${forecastLines || "| \u2014 | \u2014 | \u2014 |"}
+
+**\u0645\u0624\u0634\u0631 \u0627\u0644\u0635\u062D\u0629 \u0627\u0644\u0643\u0644\u064A:** ${forecast?.overallScore ?? "\u2014"}/100
+
+---
+
+## \u{1F680} \u062E\u0637\u0648\u0627\u062A \u0627\u0644\u062A\u0646\u0641\u064A\u0630 \u0627\u0644\u0623\u0648\u0644\u0649
+
+${(forecast?.recommendations || []).slice(0, 5).map((r) => `- ${r.ar || r}`).join("\n") || "\u0631\u0627\u062C\u0639 \u0627\u0644\u062A\u0648\u0635\u064A\u0627\u062A \u0641\u064A \u0627\u0644\u062A\u0637\u0628\u064A\u0642"}
+
+---
+
+*\u062A\u0645 \u0627\u0644\u062A\u0648\u062B\u064A\u0642 \u0628\u0648\u0627\u0633\u0637\u0629 CAEOS \u2014 Constitutional AI Engineering OS*
+`;
+    res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="CAEOS-Constitution-${now}.md"`);
+    res.send(md);
+  } catch (err) {
+    console.error("[Markdown Export] error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+app.get("/api/ai/test-connection", async (req, res) => {
+  const start = Date.now();
+  if (!isAIAvailable()) {
+    return res.json({
+      connected: false,
+      mode: "simulation",
+      model: "simulation",
+      responseTimeMs: 0,
+      message: "\u0648\u0636\u0639 \u0627\u0644\u0645\u062D\u0627\u0643\u0627\u0629 \u2014 \u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0641\u062A\u0627\u062D AI"
+    });
+  }
+  try {
+    const testResponse = await callAI([{ role: "user", content: "\u0642\u0644: OK" }], { maxTokens: 10 });
+    const elapsed = Date.now() - start;
+    res.json({
+      connected: true,
+      mode: "real",
+      model: DASHSCOPE_API_KEY ? "qwen-max" : "gemini",
+      responseTimeMs: elapsed,
+      message: `\u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u064A\u0639\u0645\u0644 \u2014 ${elapsed}ms`,
+      response: testResponse.slice(0, 50)
+    });
+  } catch (err) {
+    res.json({
+      connected: false,
+      mode: "error",
+      model: "unknown",
+      responseTimeMs: Date.now() - start,
+      message: err.message
+    });
+  }
+});
 app.get("/api/stats", async (req, res) => {
   try {
     const [totals, systemTypes, recentAmends] = await Promise.all([
-      db.query(`SELECT
+      dbQuery(`SELECT
         (SELECT COUNT(*) FROM projects) AS total_projects,
         (SELECT COUNT(*) FROM constitutions) AS total_constitutions,
         (SELECT COUNT(*) FROM blueprints) AS total_blueprints,
         (SELECT COUNT(*) FROM amendments) AS total_amendments,
         (SELECT AVG(suitability_score) FROM amendments WHERE suitability_score IS NOT NULL) AS avg_amendment_score`),
-      db.query(`SELECT system_type, COUNT(*) AS count FROM projects WHERE system_type IS NOT NULL GROUP BY system_type ORDER BY count DESC LIMIT 10`),
-      db.query(`SELECT status, COUNT(*) AS count FROM amendments GROUP BY status`)
+      dbQuery(`SELECT system_type, COUNT(*) AS count FROM projects WHERE system_type IS NOT NULL GROUP BY system_type ORDER BY count DESC LIMIT 10`),
+      dbQuery(`SELECT status, COUNT(*) AS count FROM amendments GROUP BY status`)
     ]);
     res.json({
       totals: totals.rows[0],
@@ -3340,8 +3472,12 @@ ${law.bodyAr || law.bodyEn || ""}
   }
 });
 async function initializeDatabase() {
+  if (!db) {
+    console.log("[DB] Skipping DB init \u2014 no DATABASE_URL (Electron/offline mode)");
+    return;
+  }
   try {
-    await db.query(`
+    await dbQuery(`
       CREATE TABLE IF NOT EXISTS projects (
         id SERIAL PRIMARY KEY,
         name TEXT NOT NULL,

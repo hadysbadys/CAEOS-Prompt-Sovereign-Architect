@@ -16,7 +16,8 @@ import {
   CheckCircle, 
   ChevronRight, 
   Info,
-  FileJson
+  FileJson,
+  FileCode
 } from "lucide-react";
 import { 
   ProjectConstitution, 
@@ -62,6 +63,23 @@ export const SovereignFinalReport: React.FC<SovereignFinalReportProps> = ({
   const [amendmentReport, setAmendmentReport] = useState<any | null>(null);
   const [amendingLoading, setAmendingLoading] = useState(false);
   const [amendSuccessMsg, setAmendSuccessMsg] = useState("");
+
+  const handleExportMarkdown = async () => {
+    try {
+      const res = await fetch("/api/ai/export-markdown", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intent: { rawIntent: intent, projectName: systemType }, constitution, blueprint, forecast, decisions }),
+      });
+      const text = await res.text();
+      const blob = new Blob([text], { type: "text/markdown; charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const date = new Date().toISOString().slice(0, 10);
+      a.href = url; a.download = `CAEOS-Constitution-${date}.md`; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { alert("Markdown export failed"); }
+  };
 
   const handleExportJsonSchema = async () => {
     if (!constitution) return;
@@ -641,6 +659,16 @@ CERTIFICATE OF SYSTEM INTEGRITY & REGULATORY ALIGNMENT SECURED UNDER CAEOS 2026.
           </div>
 
           <div className="flex items-center gap-3">
+            {constitution && (
+              <button
+                onClick={handleExportMarkdown}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/30 transition-all cursor-pointer"
+                title={locale === "ar" ? "تصدير الدستور كـ Markdown جاهز للـ GitHub README" : "Export as Markdown (GitHub README ready)"}
+              >
+                <FileCode className="h-3.5 w-3.5" />
+                <span>{locale === "ar" ? "Markdown" : "Markdown"}</span>
+              </button>
+            )}
             {constitution && (
               <button
                 onClick={handleExportJsonSchema}
