@@ -274,6 +274,19 @@ CAEOS هو مترجم معماري دستوري من الجيل التالي. ي
 - [x] **CAEOS_TEST_REPORT.md** — تقرير اختبار شامل: endpoints، TypeScript، أمان، UX
 - [x] **CAEOS_PHASE8_PLAN.md** — خطة تطوير مفصلة: 8A-8F + توصيات ثورية Phase 9
 
+### المرحلة 17-18 — مُنجزة ✅ (7 يونيو 2026)
+- [x] **Autonomous Code Builder** — وكيل AI مبرمج ذاتي كامل (مثل Cursor/Claude Code)
+  - `AutonomousBuilder.tsx` (600+ سطر) — واجهة IDE كاملة: file tree + code editor + agent logs
+  - `/api/ai/build-project` — SSE endpoint يبني كل ملف بكود حقيقي من qwen3-max
+  - زر "🤖 ابنِ المشروع" في قسم Blueprint
+  - typewriter effect للكود + ZIP download بـ fflate
+- [x] **Electron Desktop App** — تطبيق سطح مكتب كامل (Win/Mac/Linux)
+  - `electron/main.cjs` — يشغل السيرفر ويفتح نافذة BrowserWindow
+  - `electron/preload.cjs` — contextBridge آمن للـ API
+  - `electron-builder.json` — تهيئة بناء Win (NSIS+ZIP) + Mac (DMG) + Linux (AppImage+deb)
+  - npm scripts: `electron:dev`, `electron:build`, `electron:build:win`, `electron:build:mac`, `electron:build:linux`
+  - `package.json` مُحدَّث: version 2.0.0, productName "CAEOS", main "electron/main.cjs"
+
 ### المرحلة 11-16 — مُنجزة ✅ (7 يونيو 2026)
 - [x] **Constitution Marketplace** — متجر كامل مع 5 دساتير seed، domain filter، star/fork/publish
 - [x] **Constitutional Judge** — `/api/ai/judge` + JudgePanel.tsx (تحليل الكود ضد الدستور)

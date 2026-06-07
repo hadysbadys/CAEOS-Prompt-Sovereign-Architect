@@ -111,6 +111,7 @@ const DNAExtractor        = lazy(() => import("./components/DNAExtractor").then(
 const LeaderboardPanel    = lazy(() => import("./components/LeaderboardPanel").then(m => ({ default: m.LeaderboardPanel })));
 const GameMode            = lazy(() => import("./components/GameMode").then(m => ({ default: m.GameMode })));
 const AnalyticsDashboard  = lazy(() => import("./components/AnalyticsDashboard").then(m => ({ default: m.AnalyticsDashboard })));
+const AutonomousBuilder   = lazy(() => import("./components/AutonomousBuilder").then(m => ({ default: m.AutonomousBuilder })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -165,6 +166,7 @@ export default function App() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const [stageElapsed, setStageElapsed] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [showBuilder, setShowBuilder]         = useState<boolean>(false);
   const [showJudge, setShowJudge]             = useState<boolean>(false);
   const [showDebate, setShowDebate]           = useState<boolean>(false);
   const [showTests, setShowTests]             = useState<boolean>(false);
@@ -2744,6 +2746,17 @@ export default function App() {
                       <span>{locale === "ar" ? "🚀 Starter" : "🚀 Starter"}</span>
                     </button>
 
+                    {/* Autonomous Builder Button */}
+                    <button
+                      onClick={() => setShowBuilder(true)}
+                      disabled={!blueprint || !constitution}
+                      title={locale === "ar" ? "ابنِ المشروع بالكامل تلقائياً (مثل Cursor/Claude Code)" : "Autonomously build full project (like Cursor/Claude Code)"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 hover:border-emerald-400/60 text-emerald-300 hover:text-emerald-200 text-[11px] font-mono font-black transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-[0_0_12px_rgba(16,185,129,0.2)] animate-pulse-slow"
+                    >
+                      <Bot className="h-3.5 w-3.5" />
+                      <span>{locale === "ar" ? "🤖 ابنِ المشروع" : "🤖 Build Project"}</span>
+                    </button>
+
                     {/* Code Generator Button */}
                     <button
                       id="btn_generate_code"
@@ -3658,6 +3671,23 @@ export default function App() {
               addToast(locale === "ar" ? `✅ تم اختيار ${arch.name} كمعمارية مرجعية` : `✅ ${arch.name} selected as reference architecture`, "success");
             }}
             onClose={() => setShowDebate(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* ── Autonomous Code Builder ── */}
+      {showBuilder && blueprint && constitution && (
+        <Suspense fallback={<div className="fixed inset-0 z-[200] bg-black/90 flex items-center justify-center"><div className="h-8 w-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <AutonomousBuilder
+            blueprint={blueprint}
+            constitution={constitution}
+            decisions={decisions}
+            intent={rawIntent}
+            projectName={projectName}
+            systemType={systemType}
+            locale={locale}
+            onClose={() => setShowBuilder(false)}
+            addToast={addToast}
           />
         </Suspense>
       )}

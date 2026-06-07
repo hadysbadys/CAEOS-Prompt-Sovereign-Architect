@@ -3712,6 +3712,112 @@ ${code.slice(0, 3000)}
   }
 });
 
+// ============================================================
+// AI BUILD PROJECT — الوكيل المبرمج الذاتي (SSE streaming)
+// ============================================================
+app.post("/api/ai/build-project", aiLimiter, async (req, res) => {
+  const { blueprint, constitution, decisions, intent, projectName, systemType } = req.body;
+  if (!blueprint?.files?.length) return res.status(400).json({ error: "blueprint.files required" });
+
+  // SSE headers
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+
+  const send = (data: object) => {
+    try { res.write(`data: ${JSON.stringify(data)}\n\n`); } catch {}
+  };
+
+  const files: any[] = blueprint.files || [];
+  const laws = (constitution?.laws || [])
+    .map((l: any) => `- [${l.category || "general"}] ${l.titleEn || l.titleAr}: ${l.descriptionEn || l.descriptionAr}`)
+    .join("\n");
+
+  const decisionsContext = (decisions || [])
+    .map((d: any) => {
+      const rec = (d.options || []).find((o: any) => o.recommended) || d.options?.[0];
+      return `${d.nodeName}: ${rec?.name || "Auto"}`;
+    })
+    .join(" | ");
+
+  const allFilePaths = files.map((f: any) => f.path).join(", ");
+
+  function detectLang(path: string) {
+    const ext = (path.split(".").pop() || "").toLowerCase();
+    const m: Record<string, string> = {
+      ts: "TypeScript", tsx: "TypeScript React", js: "JavaScript", jsx: "JavaScript React",
+      py: "Python", json: "JSON", md: "Markdown", css: "CSS", scss: "SCSS",
+      html: "HTML", sql: "SQL", yml: "YAML", yaml: "YAML", sh: "Bash", env: "ENV",
+      prisma: "Prisma Schema", graphql: "GraphQL", rs: "Rust", go: "Go", dockerfile: "Dockerfile"
+    };
+    return m[ext] || "Text";
+  }
+
+  function cleanCode(raw: string): string {
+    // Strip markdown code fences if model wraps in ```
+    return raw
+      .replace(/^```[\w]*\n?/gm, "")
+      .replace(/^```\s*$/gm, "")
+      .trim();
+  }
+
+  send({ type: "start", total: files.length });
+  console.log(`[BuildProject] Starting build: ${projectName} — ${files.length} files`);
+
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    const lang = detectLang(file.path);
+
+    send({ type: "generating", index: i, path: file.path, total: files.length });
+
+    const prompt = `You are an expert ${lang} developer building a production-ready ${systemType || "web application"}.
+
+PROJECT: ${projectName || "Untitled"}
+INTENT: ${intent || "No intent provided"}
+TECH STACK: ${decisionsContext || "Auto-selected"}
+
+ENGINEERING CONSTITUTION LAWS (MUST FOLLOW):
+${laws || "No laws provided"}
+
+ALL PROJECT FILES: ${allFilePaths}
+
+YOUR TASK — Generate COMPLETE production code for this SINGLE file:
+FILE PATH: ${file.path}
+LANGUAGE: ${lang}
+PURPOSE: ${file.purposeEn || file.purposeAr || "Core functionality"}
+INTERFACE/SNIPPET HINT:
+${file.snippet ? file.snippet.slice(0, 600) : "No snippet provided"}
+
+STRICT RULES:
+1. Return ONLY the raw ${lang} code — NO markdown fences, NO explanations, NO "here is the code"
+2. Code must be production-ready, complete, NOT a stub with TODOs
+3. Include ALL proper imports and exports
+4. Follow every constitutional law strictly
+5. Use the decided tech stack
+6. Handle errors properly
+7. The file must work as part of the complete project
+
+Return ONLY the raw code now:`;
+
+    try {
+      const rawCode = await callQwen(prompt, false);
+      const code = cleanCode(rawCode);
+      const lines = code.split("\n").length;
+      send({ type: "file_done", index: i, path: file.path, code, lines, total: files.length });
+      console.log(`[BuildProject] ✅ ${i + 1}/${files.length} ${file.path} (${lines} lines)`);
+    } catch (err: any) {
+      console.error(`[BuildProject] ❌ ${file.path}:`, err.message);
+      send({ type: "file_error", index: i, path: file.path, error: err.message, total: files.length });
+    }
+  }
+
+  send({ type: "complete", totalFiles: files.length });
+  console.log(`[BuildProject] 🎉 Build complete: ${projectName}`);
+  res.end();
+});
+
 // ----------------------------------------------------
 // AI GENERATE TESTS — توليد اختبارات Jest من الدستور
 // ----------------------------------------------------

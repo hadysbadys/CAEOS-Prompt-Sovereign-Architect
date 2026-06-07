@@ -11,6 +11,8 @@
 - [CAEOS Live Stats](live-stats.md) — platformStats state يُحمَّل من /api/stats في useEffect؛ totals هي strings ليست numbers (parseInt مطلوب)؛ يُحدَّث عند تغيير currentStep
 - [CAEOS IntentComposer](intent-composer.md) — مكوّن جديد يستبدل قسم الإدخال كاملاً؛ يحتوي 12 template + voice-to-text + AI enhance + quality score 0-100؛ addToast prop مُمرَّر من App.tsx
 - [CAEOS Pipeline Navigation](pipeline-navigation.md) — tracker steps تحتوي navigateTo property؛ isPast steps قابلة للنقر؛ سيناريو العودة: sIdx→navigateTo mapping لا sIdx+1
+- [CAEOS Package Name Change](package-name.md) — package.json تم تحديث name من "react-example" إلى "caeos"؛ هذا يُبطل node_modules بعض الأحيان؛ يجب تشغيل npm install بعد أي تغيير لـ package.json
+- [CAEOS Autonomous Builder](autonomous-builder.md) — AutonomousBuilder.tsx يستخدم SSE عبر fetch لا EventSource (POST)؛ fflate لـ ZIP client-side؛ TypeWriter effect بـ setInterval؛ showBuilder state في App.tsx
 - [Electron Main Bugs](electron-main-bugs.md) — 3 bugs حرجة: (1) infinite windows→ requestSingleInstanceLock أولاً (2) double-fire retry → handled flag (3) DB Pool hang → db=null conditional
 - [CAEOS ZIP Build](caeos-zip-build.md) — archiver استُبدِل بـ fflate (zipSync+strToU8) في server.ts؛ electron-builder --win zip ينجح (152MB)؛ NSIS يفشل بـ wine ENOENT على Linux
 - [CAEOS Electron Inline Server](electron-inline-server.md) — spawn() يُسبِّب ERR_CONNECTION_REFUSED على Windows؛ الحل الصحيح: require(serverPath) مباشرةً في main process بعد ضبط env vars؛ server يبدأ في نفس الـ process
