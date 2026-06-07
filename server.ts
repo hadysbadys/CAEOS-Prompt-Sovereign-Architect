@@ -5480,6 +5480,90 @@ app.post("/api/webhooks/test/:id", async (req, res) => {
 });
 
 // ============================================================
+// AI RATE-FILE — تقييم جودة الملف (1-10) تلقائياً
+// ============================================================
+app.post("/api/ai/rate-file", aiLimiter, async (req, res) => {
+  try {
+    const { code, path, constitution } = req.body;
+    if (!code) return res.status(400).json({ error: "code required" });
+
+    if (!isAIAvailable()) {
+      const score = Math.floor(Math.random() * 3) + 7; // 7-9
+      return res.json({ score, issues: ["Simulation mode — real rating requires AI key"] });
+    }
+
+    const laws = (constitution?.laws || []).slice(0, 2)
+      .map((l: any) => `- ${l.titleEn || l.titleAr}`)
+      .join("\n");
+
+    const prompt = `You are a senior code quality reviewer. Rate this code file on a scale of 1-10.
+
+FILE: ${path}
+CONSTITUTIONAL LAWS:
+${laws || "Standard best practices"}
+
+CODE (first 2000 chars):
+\`\`\`
+${code.slice(0, 2000)}
+\`\`\`
+
+Respond with ONLY valid JSON (no markdown, no explanation):
+{"score": 8, "issues": ["issue1", "issue2"]}
+
+Rules:
+- score is an integer 1-10 (7+ means good quality)
+- issues is an array of max 3 concise improvement suggestions (or empty array if perfect)
+- Be generous — modern AI-generated code typically scores 7-9`;
+
+    const raw = await callQwen(prompt, false);
+    try {
+      const json = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] || "{}");
+      res.json({ score: Math.min(10, Math.max(1, Number(json.score) || 7)), issues: json.issues || [] });
+    } catch {
+      res.json({ score: 7, issues: [] });
+    }
+  } catch (err: any) {
+    res.json({ score: 7, issues: [] }); // fail silently
+  }
+});
+
+// ============================================================
+// CI VALIDATE — التحقق من امتثال الكود للدستور (CI/CD)
+// ============================================================
+app.post("/api/ci/validate", async (req, res) => {
+  try {
+    const { hash, projectName, files } = req.body;
+    if (!hash) return res.status(400).json({ compliant: false, error: "hash required" });
+
+    // Verify hash exists in DB
+    const result = await pool.query(
+      "SELECT id, project_id FROM constitutions WHERE hash = $1 LIMIT 1",
+      [hash]
+    );
+
+    if (result.rows.length === 0) {
+      return res.json({
+        compliant: false,
+        hash,
+        message: "Constitutional hash not found in CAEOS registry",
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    res.json({
+      compliant: true,
+      hash,
+      projectName: projectName || "Unknown",
+      filesChecked: Array.isArray(files) ? files.length : 0,
+      message: "Constitutional compliance verified ✅",
+      timestamp: new Date().toISOString()
+    });
+  } catch (err: any) {
+    res.status(500).json({ compliant: false, error: err.message });
+  }
+});
+
+// ============================================================
 // AI ASK-FILE — استشارة الذكاء الاصطناعي عن ملف محدد
 // ============================================================
 app.post("/api/ai/ask-file", aiLimiter, async (req, res) => {

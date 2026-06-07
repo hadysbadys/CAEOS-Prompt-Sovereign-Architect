@@ -136,7 +136,7 @@ title = "🗺️ خطة التطوير v9.0"
 id = "gpgTyM47SPniNMaSOWzHf"
 uri = "file://electron-app/release/CAEOS-v2.0-win.zip"
 type = "unspecified"
-title = "CAEOS v2.0 — Windows Portable (158 MB)"
+title = "CAEOS v2.0 — Windows Portable مثبت كامل (158 MB)"
 
 [[outputs]]
 id = "iGCVSj7acTRkG4pzveLlK"
@@ -155,3 +155,21 @@ id = "2-Lk5HsTqr365zfCxDTFP"
 uri = "file://CAEOS_DEVPLAN_FINAL_2026.md"
 type = "text"
 title = "خطة التطوير النهائية v5"
+
+[[outputs]]
+id = "y_ydB4jvg01e2kirOqNq8"
+uri = "file://CAEOS-v2.1-complete.zip"
+type = "unspecified"
+title = "CAEOS v2.1 — الكود الكامل + dist + Electron (40.5 MB)"
+
+[[outputs]]
+id = "Qg8pSYjKCMuzsUGxGbeZ-"
+uri = "file://CAEOS_REVIEW_V6_2026.md"
+type = "text"
+title = "تقرير المراجعة v6 — 91/100"
+
+[[outputs]]
+id = "gkZEN_AyOyuORRrOLuJKR"
+uri = "file://CAEOS_DEVPLAN_V6_2026.md"
+type = "text"
+title = "خطة التطوير v6 — 91→95/100"
