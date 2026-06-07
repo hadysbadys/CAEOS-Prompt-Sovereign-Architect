@@ -382,7 +382,7 @@ export default function App() {
     setExportingJson(true);
     try {
       const schema = {
-        caeos_version: "1.4",
+        caeos_version: "1.5",
         generated_at: new Date().toISOString(),
         project: projectName || "Unnamed",
         hash: constitution.hash,
@@ -1725,8 +1725,31 @@ ${lawsText}
       {/* CORE FRAME FOR CONTENT */}
       <main className="max-w-7xl mx-auto px-4 py-8" id="core_main_section">
       <Suspense fallback={<StageLoadingSkeleton variant="analysis" locale={locale} />}>
-        {/* RESILIENT BACKUP ENGAGED BANNER — shows when backup toggled OR when AI has no keys */}
-        {(aiMode.isBackupActive || (aiMode.mode && aiMode.mode.includes("Simulator"))) && (
+        {/* NO API KEYS — prominent setup banner (shown only when not connected and not backup) */}
+        {!aiMode.connected && !aiMode.isBackupActive && (
+          <div className="mb-6 bg-gradient-to-r from-blue-500/10 via-blue-500/5 to-transparent border border-blue-500/25 rounded-xl p-4 flex gap-3 relative overflow-hidden" id="no_keys_banner">
+            <span className="absolute top-0 right-0 text-[9px] uppercase font-bold bg-blue-500 text-black px-2 py-0.5 rounded-bl select-none">إعداد مطلوب</span>
+            <Key className="h-5 w-5 text-blue-400 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="font-semibold text-blue-200 text-xs font-mono">
+                {locale === "ar" ? "🔑 لا توجد مفاتيح API — سيعمل التطبيق بوضع المحاكاة فقط" : "🔑 No API Keys Found — App is running in Simulation Mode"}
+              </p>
+              <p className="text-gray-400 mt-1 leading-relaxed text-xs">
+                {locale === "ar"
+                  ? "أضف مفاتيح DashScope أو Gemini لتفعيل محرك الذكاء الاصطناعي الحقيقي. افتح الإعدادات ← قسم مفاتيح API."
+                  : "Add your DashScope or Gemini API key to enable real AI analysis. Open Settings → API Keys section."}
+              </p>
+            </div>
+            <button
+              onClick={() => setShowSettings(true)}
+              className="shrink-0 self-center px-3 py-1.5 bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 text-[10px] font-bold rounded-lg transition-all font-mono whitespace-nowrap"
+            >
+              {locale === "ar" ? "⚙️ الإعدادات" : "⚙️ Settings"}
+            </button>
+          </div>
+        )}
+        {/* RESILIENT BACKUP ENGAGED BANNER — shows when backup toggled */}
+        {aiMode.isBackupActive && (
           <div className="mb-6 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 rounded-lg p-4 flex gap-3 text-xs text-amber-300 font-mono relative overflow-hidden" id="backup_engine_notice">
             <span className="absolute top-0 right-0 text-[9px] uppercase font-bold bg-amber-500 text-black px-2 py-0.5 rounded-bl select-none">Resilient Sandbox</span>
             <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0" />

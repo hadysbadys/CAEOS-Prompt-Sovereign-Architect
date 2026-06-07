@@ -12,7 +12,8 @@
 - [CAEOS IntentComposer](intent-composer.md) — مكوّن جديد يستبدل قسم الإدخال كاملاً؛ يحتوي 12 template + voice-to-text + AI enhance + quality score 0-100؛ addToast prop مُمرَّر من App.tsx
 - [CAEOS Pipeline Navigation](pipeline-navigation.md) — tracker steps تحتوي navigateTo property؛ isPast steps قابلة للنقر؛ سيناريو العودة: sIdx→navigateTo mapping لا sIdx+1
 - [Electron Main Bugs](electron-main-bugs.md) — 3 bugs حرجة: (1) infinite windows→ requestSingleInstanceLock أولاً (2) double-fire retry → handled flag (3) DB Pool hang → db=null conditional
-- [CAEOS ZIP Build](caeos-zip-build.md) — electron-builder --win zip يتجاوز 120s timeout؛ الحل: ZipArchive من archiver ESM (import من node_modules/archiver/index.js)؛ يجب .mjs extension
+- [CAEOS ZIP Build](caeos-zip-build.md) — electron-builder يتجاوز timeout؛ archiver لا يعمل بـ require() ولا ESM default import؛ الحل الوحيد الموثوق: python3 -c "import zipfile, os ..."
+- [CAEOS Electron Inline Server](electron-inline-server.md) — spawn() يُسبِّب ERR_CONNECTION_REFUSED على Windows؛ الحل الصحيح: require(serverPath) مباشرةً في main process بعد ضبط env vars؛ server يبدأ في نفس الـ process
 - [CAEOS Gemini AI Engine](gemini-ai-engine.md) — callGemini() مُضاف كـ fallback لـ callQwen؛ يجرب 3 models بالترتيب على 429؛ callAI() هو wrapper المُوصى به في كل endpoints؛ Gemini text gen مختلف عن TTS (quota مستقل)
 - [CAEOS AbortController](caeos-abort-controller.md) — AbortController يُنشأ في بداية كل streamAICall ويُخزَّن في abortControllerRef؛ signal يُمرَّر لـ fetch؛ cancelAIStream() تستدعي abort() وتُصفّر الحالة
 - [CAEOS v1.3 Features](caeos-v13-features.md) — v1.3 أضاف: AbortController+cancel button، elapsed timer، Markdown export button (يربط /api/ai/export-markdown الموجود)، KeyboardShortcutsPanel (K shortcut)، version unification
