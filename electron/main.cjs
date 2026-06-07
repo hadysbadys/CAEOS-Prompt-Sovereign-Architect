@@ -44,11 +44,32 @@ function startServer() {
     return null;
   }
 
-  const serverPath = path.join(__dirname, "../dist/server.cjs");
+  // Resolve real path — works whether inside asar or asarUnpack
+  const serverPath = path.join(
+    __dirname.replace(/\.asar([\\/]|$)/, ".asar.unpacked$1"),
+    "../dist/server.cjs"
+  );
   console.log("[CAEOS] Starting server:", serverPath);
 
+  // User-writable data directory (AppData\Roaming\CAEOS on Windows)
+  const userDataDir = app.getPath("userData");
+
+  // Build a clean env — never pass DATABASE_URL (Replit-only) or other
+  // cloud-specific secrets into the local desktop server process.
+  const serverEnv = {
+    PATH: process.env.PATH || "",
+    TEMP: process.env.TEMP || os.tmpdir(),
+    TMP:  process.env.TMP  || os.tmpdir(),
+    HOME: process.env.HOME || os.homedir(),
+    USERPROFILE: process.env.USERPROFILE || os.homedir(),
+    PORT: String(PORT),
+    NODE_ENV: "production",
+    // Tell server where to store settings / data files on this machine
+    APP_DATA_DIR: userDataDir,
+  };
+
   const server = spawn(process.execPath, [serverPath], {
-    env: { ...process.env, PORT: String(PORT), NODE_ENV: "production" },
+    env: serverEnv,
     stdio: ["ignore", "pipe", "pipe"],
   });
 

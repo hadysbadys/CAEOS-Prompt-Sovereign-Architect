@@ -145,8 +145,12 @@ const GEMINI_TTS_VOICES: Record<string, string> = {
 const GEMINI_TTS_DEFAULT_VOICE = "Charon"; // Deep male, best for Arabic narration
 
 // ─── LOCAL SETTINGS FILE (portable across environments) ───────────────────────
-// Stored in ./caeos-settings.json — moves with the project, works without DB.
-const LOCAL_SETTINGS_FILE = path.join(process.cwd(), "caeos-settings.json");
+// On desktop (Electron) APP_DATA_DIR points to the user's writable AppData folder.
+// On Replit (web) we fall back to the project root (process.cwd()).
+const LOCAL_SETTINGS_FILE = path.join(
+  process.env.APP_DATA_DIR || process.cwd(),
+  "caeos-settings.json"
+);
 
 function readLocalSettings(): Record<string, any> {
   try {
