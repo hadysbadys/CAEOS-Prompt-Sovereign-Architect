@@ -87,6 +87,7 @@ const TutorialModal       = lazy(() => import("./components/TutorialModal").then
 const HealthScoreWidget   = lazy(() => import("./components/HealthScoreWidget").then(m => ({ default: m.HealthScoreWidget })));
 const AIAdvisor           = lazy(() => import("./components/AIAdvisor").then(m => ({ default: m.AIAdvisor })));
 const DriftDetector       = lazy(() => import("./components/DriftDetector").then(m => ({ default: m.DriftDetector })));
+const SovereignRoadmap    = lazy(() => import("./components/SovereignRoadmap").then(m => ({ default: m.SovereignRoadmap })));
 
 // ── Moved outside component to prevent recreation on every render ──
 const DEFAULT_SETTINGS = {
@@ -218,6 +219,19 @@ export default function App() {
 
   // Phase 9: Starter export
   const [exportingStarter, setExportingStarter] = useState<boolean>(false);
+
+  // v2.0: Sprint Roadmap Generator
+  const [roadmap, setRoadmap] = useState<any>(null);
+  const [loadingRoadmap, setLoadingRoadmap] = useState<boolean>(false);
+  const [showRoadmapSection, setShowRoadmapSection] = useState<boolean>(false);
+
+  // v2.0: Blueprint Constitutional Compliance Validator
+  const [blueprintValidation, setBlueprintValidation] = useState<any>(null);
+  const [loadingValidation, setLoadingValidation] = useState<boolean>(false);
+  const [showValidationSection, setShowValidationSection] = useState<boolean>(false);
+
+  // v2.0: Obsidian/Notion Export
+  const [exportingObsidian, setExportingObsidian] = useState<boolean>(false);
 
   // Pipeline State Persistence — resume session
   const [showResumeBar, setShowResumeBar] = useState<boolean>(false);
@@ -395,6 +409,77 @@ export default function App() {
       addToast('error', locale === "ar" ? "✕ فشل تصدير JSON" : "✕ JSON export failed");
     } finally {
       setExportingJson(false);
+    }
+  };
+
+  // ── v2.0: Generate Sprint Roadmap ──
+  const generateRoadmap = async () => {
+    if (!blueprint || !constitution) return;
+    setLoadingRoadmap(true);
+    setShowRoadmapSection(true);
+    try {
+      const res = await fetch("/api/ai/roadmap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ blueprint, constitution, decisions, intent: rawIntent, systemType, locale })
+      });
+      if (!res.ok) throw new Error("Roadmap generation failed");
+      const data = await res.json();
+      setRoadmap(data);
+      addToast('success', locale === "ar" ? "✓ خريطة الطريق جاهزة" : "✓ Sprint roadmap generated");
+    } catch (e) {
+      addToast('error', locale === "ar" ? "فشل إنشاء خريطة الطريق" : "Roadmap generation failed");
+    } finally {
+      setLoadingRoadmap(false);
+    }
+  };
+
+  // ── v2.0: Validate Blueprint against Constitution ──
+  const validateBlueprint = async () => {
+    if (!blueprint || !constitution) return;
+    setLoadingValidation(true);
+    setShowValidationSection(true);
+    try {
+      const res = await fetch("/api/ai/validate-blueprint", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ blueprint, constitution, locale })
+      });
+      if (!res.ok) throw new Error("Validation failed");
+      const data = await res.json();
+      setBlueprintValidation(data);
+      addToast('success', locale === "ar" ? `✓ نقاط التوافق: ${data.overallScore}/100` : `✓ Compliance score: ${data.overallScore}/100`);
+    } catch (e) {
+      addToast('error', locale === "ar" ? "فشل التحقق من التوافق" : "Blueprint validation failed");
+    } finally {
+      setLoadingValidation(false);
+    }
+  };
+
+  // ── v2.0: Export as Obsidian/Notion Markdown ──
+  const exportObsidian = async () => {
+    if (!constitution) return;
+    setExportingObsidian(true);
+    try {
+      const res = await fetch("/api/export/obsidian", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ constitution, blueprint, forecast, decisions, analysis, projectName, projectIntent: rawIntent, locale })
+      });
+      if (!res.ok) throw new Error("Obsidian export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(projectName || "caeos-project").replace(/\s+/g, "-").toLowerCase()}-caeos.md`;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      addToast('success', locale === "ar" ? "✓ تم تصدير Obsidian/Notion" : "✓ Obsidian/Notion exported");
+    } catch (e) {
+      addToast('error', locale === "ar" ? "فشل التصدير" : "Obsidian export failed");
+    } finally {
+      setExportingObsidian(false);
     }
   };
 
@@ -3020,6 +3105,129 @@ ${lawsText}
                 </div>
               )}
 
+              {/* ── v2.0: Sprint Roadmap Section ── */}
+              {showRoadmapSection && (
+                <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-4">
+                  {loadingRoadmap ? (
+                    <div className="flex items-center gap-3 py-12 justify-center">
+                      <RefreshCw className="h-5 w-5 animate-spin text-emerald-400" />
+                      <span className="text-sm text-gray-400 font-mono">
+                        {locale === "ar" ? "جارٍ إنشاء خريطة الطريق..." : "Generating sprint roadmap..."}
+                      </span>
+                    </div>
+                  ) : roadmap ? (
+                    <ErrorBoundary locale={locale} componentName="SovereignRoadmap">
+                      <Suspense fallback={<div className="py-8 text-center text-gray-500 font-mono text-sm">Loading roadmap...</div>}>
+                        <SovereignRoadmap roadmap={roadmap} locale={locale} projectName={projectName} />
+                      </Suspense>
+                    </ErrorBoundary>
+                  ) : null}
+                </div>
+              )}
+
+              {/* ── v2.0: Blueprint Constitutional Compliance Section ── */}
+              {showValidationSection && (
+                <div className="bg-[#09101f] border border-amber-950/40 rounded-xl p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] text-amber-400 font-mono uppercase tracking-widest block">Constitutional Compliance · AI Validator</span>
+                      <h3 className="text-lg font-bold text-white mt-0.5">
+                        {locale === "ar" ? "فحص التوافق الدستوري للـ Blueprint" : "Blueprint Constitutional Compliance"}
+                      </h3>
+                    </div>
+                    {blueprintValidation && !loadingValidation && (
+                      <div className="text-center">
+                        <div className={`text-3xl font-black font-mono ${blueprintValidation.overallScore >= 85 ? "text-emerald-400" : blueprintValidation.overallScore >= 70 ? "text-amber-400" : "text-red-400"}`}>
+                          {blueprintValidation.overallScore}
+                          <span className="text-sm font-normal text-gray-500">/100</span>
+                        </div>
+                        <div className={`text-xs font-mono font-bold ${blueprintValidation.overallScore >= 85 ? "text-emerald-400" : blueprintValidation.overallScore >= 70 ? "text-amber-400" : "text-red-400"}`}>
+                          Grade: {blueprintValidation.grade}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {loadingValidation ? (
+                    <div className="flex items-center gap-3 py-12 justify-center">
+                      <RefreshCw className="h-5 w-5 animate-spin text-amber-400" />
+                      <span className="text-sm text-gray-400 font-mono">
+                        {locale === "ar" ? "جارٍ فحص التوافق الدستوري..." : "Checking constitutional compliance..."}
+                      </span>
+                    </div>
+                  ) : blueprintValidation ? (
+                    <div className="space-y-4">
+                      {/* Summary */}
+                      {(blueprintValidation.summaryAr || blueprintValidation.summaryEn) && (
+                        <div className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20 text-[12px] text-amber-300 font-mono">
+                          {locale === "ar" ? blueprintValidation.summaryAr : blueprintValidation.summaryEn}
+                        </div>
+                      )}
+
+                      {/* Overall Score Bar */}
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between text-[10px] font-mono text-gray-500">
+                          <span>{locale === "ar" ? "نسبة التوافق الكلية" : "Overall Compliance"}</span>
+                          <span>{blueprintValidation.overallScore}%</span>
+                        </div>
+                        <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${blueprintValidation.overallScore >= 85 ? "bg-emerald-400" : blueprintValidation.overallScore >= 70 ? "bg-amber-400" : "bg-red-400"}`}
+                            style={{ width: `${blueprintValidation.overallScore}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Per-law results */}
+                      <div className="space-y-2">
+                        <span className="text-[10px] text-gray-500 font-mono uppercase tracking-wider block">
+                          {locale === "ar" ? "التوافق لكل قانون" : "Compliance per Law"}
+                        </span>
+                        {(blueprintValidation.perLaw || []).map((law: any, lIdx: number) => {
+                          const statusColors = {
+                            compliant: { bg: "bg-emerald-500/10", border: "border-emerald-500/20", text: "text-emerald-400", dot: "bg-emerald-400" },
+                            partial: { bg: "bg-amber-500/10", border: "border-amber-500/20", text: "text-amber-400", dot: "bg-amber-400" },
+                            violation: { bg: "bg-red-500/10", border: "border-red-500/20", text: "text-red-400", dot: "bg-red-400" },
+                          };
+                          const sc = statusColors[law.status as keyof typeof statusColors] || statusColors.partial;
+                          return (
+                            <div key={lIdx} className={`p-3 rounded-xl border ${sc.border} ${sc.bg} space-y-1.5`}>
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className={`h-2 w-2 rounded-full shrink-0 ${sc.dot}`} />
+                                  <span className={`text-[11px] font-mono font-bold ${sc.text} truncate`}>
+                                    {locale === "ar" ? law.titleAr : law.titleEn}
+                                  </span>
+                                </div>
+                                <span className={`text-[10px] font-mono font-black shrink-0 ${sc.text}`}>{law.score}/100</span>
+                              </div>
+                              {(locale === "ar" ? law.issuesAr : law.issuesEn || []).map((issue: string, iIdx: number) => (
+                                <div key={iIdx} className="text-[10px] text-red-400 font-mono flex gap-1">
+                                  <span>⚠</span><span>{issue}</span>
+                                </div>
+                              ))}
+                              {(locale === "ar" ? law.suggestionsAr : law.suggestionsEn || []).slice(0, 1).map((sug: string, sIdx: number) => (
+                                <div key={sIdx} className="text-[10px] text-gray-400 font-mono flex gap-1">
+                                  <span className={sc.text}>→</span><span>{sug}</span>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Top recommendation */}
+                      {(blueprintValidation.topRecommendationAr || blueprintValidation.topRecommendationEn) && (
+                        <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-[11px] text-emerald-300 font-mono">
+                          <span className="font-bold">💡 </span>
+                          {locale === "ar" ? blueprintValidation.topRecommendationAr : blueprintValidation.topRecommendationEn}
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
               {/* ── Phase 9F: Constitutional Drift Detector ── */}
               {constitution?.laws?.length > 0 && (
                 <ErrorBoundary locale={locale} componentName="DriftDetector">
@@ -3129,6 +3337,48 @@ ${lawsText}
                         <><RefreshCw className="h-3.5 w-3.5 animate-spin" /><span>{locale === "ar" ? "جارٍ التوليد..." : "Generating..."}</span></>
                       ) : (
                         <><Zap className="h-3.5 w-3.5" /><span>{locale === "ar" ? "⚡ توليد الكود" : "⚡ Generate Code"}</span></>
+                      )}
+                    </button>
+
+                    {/* v2.0: Roadmap Generator Button */}
+                    <button
+                      onClick={generateRoadmap}
+                      disabled={loadingRoadmap || !blueprint || !constitution}
+                      title={locale === "ar" ? "توليد خريطة الطريق بـ Sprints" : "Generate Sprint Roadmap"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-400/50 text-emerald-400 hover:text-emerald-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {loadingRoadmap ? (
+                        <><RefreshCw className="h-3.5 w-3.5 animate-spin" /><span>{locale === "ar" ? "جارٍ..." : "Loading..."}</span></>
+                      ) : (
+                        <><Calendar className="h-3.5 w-3.5" /><span>{locale === "ar" ? "🗺️ خريطة الطريق" : "🗺️ Roadmap"}</span></>
+                      )}
+                    </button>
+
+                    {/* v2.0: Blueprint Validator Button */}
+                    <button
+                      onClick={validateBlueprint}
+                      disabled={loadingValidation || !blueprint || !constitution}
+                      title={locale === "ar" ? "التحقق من التوافق الدستوري" : "Validate Constitutional Compliance"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 hover:border-amber-400/50 text-amber-400 hover:text-amber-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {loadingValidation ? (
+                        <><RefreshCw className="h-3.5 w-3.5 animate-spin" /><span>{locale === "ar" ? "فحص..." : "Checking..."}</span></>
+                      ) : (
+                        <><CheckCircle className="h-3.5 w-3.5" /><span>{locale === "ar" ? "✅ فحص الدستور" : "✅ Validate"}</span></>
+                      )}
+                    </button>
+
+                    {/* v2.0: Obsidian/Notion Export Button */}
+                    <button
+                      onClick={exportObsidian}
+                      disabled={exportingObsidian || !constitution}
+                      title={locale === "ar" ? "تصدير لـ Obsidian / Notion" : "Export to Obsidian / Notion"}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 hover:border-purple-400/50 text-purple-400 hover:text-purple-300 text-[11px] font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {exportingObsidian ? (
+                        <><RefreshCw className="h-3.5 w-3.5 animate-spin" /><span>{locale === "ar" ? "تصدير..." : "Exporting..."}</span></>
+                      ) : (
+                        <><BookOpen className="h-3.5 w-3.5" /><span>{locale === "ar" ? "📓 Obsidian" : "📓 Obsidian"}</span></>
                       )}
                     </button>
                   </div>

@@ -2853,6 +2853,347 @@ Return ONLY a JSON object:
     return res.json({ enhancedIntent: sanitizedIntent, isBackupMode: true });
   }
 });
+app.post("/api/ai/roadmap", aiLimiter, async (req, res) => {
+  const { blueprint, constitution, decisions, intent, systemType, locale } = req.body;
+  const laws = (constitution?.laws || []).map((l) => l.titleEn || l.titleAr || "");
+  const folders = (blueprint?.folders || []).slice(0, 8).map((f) => f.name || f);
+  const files = (blueprint?.files || []).slice(0, 6).map((f) => f.path);
+  const decisionSummary = (decisions || []).slice(0, 4).map((d) => d.recommendedOption || d.rationaleEn || "");
+  const isArabic = locale === "ar";
+  const prompt = `You are an expert engineering project manager and CTO. Based on this software project's blueprint and constitution, generate a realistic sprint-based development roadmap.
+
+System Type: ${sanitizeInput(systemType || "Web Application", 100)}
+Project Intent: "${sanitizeInput(intent || "", 400)}"
+Constitutional Laws: ${JSON.stringify(laws)}
+Architecture Folders: ${JSON.stringify(folders)}
+Key Files: ${JSON.stringify(files)}
+Tech Decisions: ${JSON.stringify(decisionSummary)}
+
+Generate a detailed sprint roadmap. Each sprint is typically 2 weeks. Be realistic about what can be done per sprint.
+
+Return ONLY this JSON (no markdown, no explanation):
+{
+  "sprints": [
+    {
+      "number": 1,
+      "title": "Project Setup & Core Infrastructure",
+      "titleAr": "\u0625\u0639\u062F\u0627\u062F \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0648\u0627\u0644\u0628\u0646\u064A\u0629 \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629",
+      "durationWeeks": 2,
+      "deliverable": "Working dev environment with DB schema and authentication",
+      "deliverableAr": "\u0628\u064A\u0626\u0629 \u062A\u0637\u0648\u064A\u0631 \u062A\u0639\u0645\u0644 \u0645\u0639 \u0645\u062E\u0637\u0637 \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0648\u0627\u0644\u0645\u0635\u0627\u062F\u0642\u0629",
+      "isMVP": false,
+      "tasks": [
+        { "title": "Initialize repository and project structure", "titleAr": "\u062A\u0647\u064A\u0626\u0629 \u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0648\u0647\u064A\u0643\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0639", "hours": 8, "team": "Tech Lead", "teamAr": "\u0642\u0627\u0626\u062F \u0627\u0644\u062A\u0642\u0646\u064A\u0629", "priority": "must" },
+        { "title": "Setup CI/CD pipeline", "titleAr": "\u0625\u0639\u062F\u0627\u062F \u062E\u0637 CI/CD", "hours": 12, "team": "DevOps", "teamAr": "\u062F\u064A\u0641 \u0623\u0648\u0628\u0633", "priority": "should" }
+      ]
+    }
+  ],
+  "totalWeeks": 12,
+  "mvpSprintCount": 3,
+  "summaryEn": "A 12-week roadmap across 6 sprints leading to MVP at Sprint 3, then production-ready at Sprint 6.",
+  "summaryAr": "\u062E\u0631\u064A\u0637\u0629 \u0637\u0631\u064A\u0642 \u0645\u0646 12 \u0623\u0633\u0628\u0648\u0639\u0627\u064B \u0639\u0628\u0631 6 \u0633\u0631\u0639\u0627\u062A \u0648\u0635\u0648\u0644\u0627\u064B \u0644\u0644\u0640 MVP \u0641\u064A \u0627\u0644\u0633\u0631\u0639\u0629 \u0627\u0644\u062B\u0627\u0644\u062B\u0629 \u062B\u0645 \u0627\u0644\u0625\u0646\u062A\u0627\u062C \u0641\u064A \u0627\u0644\u0633\u0627\u062F\u0633\u0629.",
+  "teamComposition": ["Tech Lead", "2x Backend Engineer", "1x Frontend Engineer", "1x DevOps", "1x QA"],
+  "teamCompositionAr": ["\u0642\u0627\u0626\u062F \u0627\u0644\u062A\u0642\u0646\u064A\u0629", "\u0645\u0647\u0646\u062F\u0633\u0627\u0646 \u0628\u0627\u0643-\u0625\u0646\u062F", "\u0645\u0647\u0646\u062F\u0633 \u0641\u0631\u0648\u0646\u062A-\u0625\u0646\u062F", "\u062F\u064A\u0641 \u0623\u0648\u0628\u0633", "\u0636\u0645\u0627\u0646 \u0627\u0644\u062C\u0648\u062F\u0629"]
+}
+
+Rules:
+- Generate 4-8 sprints based on project complexity
+- Mark exactly one sprint as MVP milestone (set isMVP: true on that sprint)
+- Each sprint should have 4-8 tasks
+- Tasks must be specific and actionable
+- Priorities: "must" = critical, "should" = important, "could" = nice-to-have
+- Hours per task: 4-24h (realistic estimates)
+- ${isArabic ? "All Arabic text must be in Egyptian dialect" : "Keep descriptions concise and technical"}`;
+  try {
+    const raw = await callAI(prompt, true);
+    const parsed = resilientJsonParse(raw);
+    if (!parsed.sprints || !Array.isArray(parsed.sprints)) {
+      throw new Error("Invalid roadmap structure");
+    }
+    res.json({ ...parsed, isBackupMode: false });
+  } catch (error) {
+    console.warn("[CAEOS] /api/ai/roadmap error:", error.message);
+    res.json({
+      isBackupMode: true,
+      sprints: [
+        { number: 1, title: "Foundation & Setup", titleAr: "\u0627\u0644\u062A\u0623\u0633\u064A\u0633 \u0648\u0627\u0644\u0625\u0639\u062F\u0627\u062F", durationWeeks: 2, deliverable: "Dev environment ready", deliverableAr: "\u0628\u064A\u0626\u0629 \u0627\u0644\u062A\u0637\u0648\u064A\u0631 \u062C\u0627\u0647\u0632\u0629", isMVP: false, tasks: [{ title: "Project setup", titleAr: "\u0625\u0639\u062F\u0627\u062F \u0627\u0644\u0645\u0634\u0631\u0648\u0639", hours: 8, team: "Tech Lead", teamAr: "\u0642\u0627\u0626\u062F \u0627\u0644\u062A\u0642\u0646\u064A\u0629", priority: "must" }] },
+        { number: 2, title: "Core Features", titleAr: "\u0627\u0644\u0645\u064A\u0632\u0627\u062A \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629", durationWeeks: 2, deliverable: "Core MVP features", deliverableAr: "\u0627\u0644\u0645\u064A\u0632\u0627\u062A \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629 \u0644\u0644\u0640 MVP", isMVP: false, tasks: [{ title: "Core feature development", titleAr: "\u062A\u0637\u0648\u064A\u0631 \u0627\u0644\u0645\u064A\u0632\u0627\u062A \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629", hours: 40, team: "Backend", teamAr: "\u0628\u0627\u0643-\u0625\u0646\u062F", priority: "must" }] },
+        { number: 3, title: "MVP Release", titleAr: "\u0625\u0637\u0644\u0627\u0642 MVP", durationWeeks: 2, deliverable: "MVP deployed to staging", deliverableAr: "MVP \u064A\u0639\u0645\u0644 \u0639\u0644\u0649 \u0627\u0644\u062A\u062C\u0631\u0628\u0629", isMVP: true, tasks: [{ title: "Integration testing", titleAr: "\u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u062A\u0643\u0627\u0645\u0644", hours: 16, team: "QA", teamAr: "\u0636\u0645\u0627\u0646 \u0627\u0644\u062C\u0648\u062F\u0629", priority: "must" }] }
+      ],
+      totalWeeks: 6,
+      mvpSprintCount: 3,
+      summaryEn: "A 6-week 3-sprint roadmap to MVP (simulation mode).",
+      summaryAr: "\u062E\u0631\u064A\u0637\u0629 \u0637\u0631\u064A\u0642 6 \u0623\u0633\u0627\u0628\u064A\u0639 / 3 \u0633\u0631\u0639\u0627\u062A \u0644\u0644\u0648\u0635\u0648\u0644 \u0644\u0640 MVP (\u0648\u0636\u0639 \u0627\u0644\u0645\u062D\u0627\u0643\u0627\u0629).",
+      teamComposition: ["Tech Lead", "1x Backend Engineer", "1x Frontend Engineer"],
+      teamCompositionAr: ["\u0642\u0627\u0626\u062F \u0627\u0644\u062A\u0642\u0646\u064A\u0629", "\u0645\u0647\u0646\u062F\u0633 \u0628\u0627\u0643-\u0625\u0646\u062F", "\u0645\u0647\u0646\u062F\u0633 \u0641\u0631\u0648\u0646\u062A-\u0625\u0646\u062F"]
+    });
+  }
+});
+app.post("/api/ai/validate-blueprint", aiLimiter, async (req, res) => {
+  const { blueprint, constitution, locale } = req.body;
+  if (!blueprint || !constitution) {
+    return res.status(400).json({ error: "blueprint and constitution are required" });
+  }
+  const laws = (constitution.laws || []).map((l, i) => ({
+    index: i + 1,
+    titleEn: l.titleEn || l.titleAr || `Law ${i + 1}`,
+    titleAr: l.titleAr || l.titleEn || `\u0627\u0644\u0642\u0627\u0646\u0648\u0646 ${i + 1}`,
+    descriptionEn: (l.descriptionEn || l.descriptionAr || "").substring(0, 200),
+    type: l.type || ["architecture", "security", "quality", "governance"][i % 4]
+  }));
+  const folders = (blueprint.folders || []).slice(0, 12).map((f) => f.name || f);
+  const files = (blueprint.files || []).slice(0, 8).map((f) => ({
+    path: f.path,
+    description: (f.descriptionEn || f.descriptionAr || "").substring(0, 100)
+  }));
+  const prompt = `You are a Constitutional Engineering Compliance Auditor. Your job is to evaluate whether a software blueprint fully adheres to its architectural constitution.
+
+Constitution Laws:
+${JSON.stringify(laws, null, 2)}
+
+Blueprint Folders: ${JSON.stringify(folders)}
+Blueprint Files: ${JSON.stringify(files)}
+
+Evaluate compliance of the blueprint against EACH constitutional law. Be specific about violations and suggestions.
+
+Return ONLY this JSON (no markdown):
+{
+  "overallScore": 87,
+  "grade": "B+",
+  "perLaw": [
+    {
+      "lawIndex": 1,
+      "titleEn": "Law title",
+      "titleAr": "\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0642\u0627\u0646\u0648\u0646",
+      "score": 90,
+      "status": "compliant",
+      "issuesEn": [],
+      "issuesAr": [],
+      "suggestionsEn": ["Consider adding dedicated security middleware folder"],
+      "suggestionsAr": ["\u0641\u0643\u0651\u0631 \u0641\u064A \u0625\u0636\u0627\u0641\u0629 \u0645\u062C\u0644\u062F \u0645\u062E\u0635\u0635 \u0644\u0644\u0640 middleware \u0627\u0644\u0623\u0645\u0646\u064A"]
+    }
+  ],
+  "summaryEn": "Overall the blueprint shows strong constitutional compliance. Minor gaps in security layer implementation.",
+  "summaryAr": "\u0628\u0634\u0643\u0644 \u0639\u0627\u0645\u060C \u0627\u0644\u0628\u0644\u0648\u0628\u0631\u0646\u062A \u064A\u064F\u0638\u0647\u0631 \u0627\u0644\u062A\u0632\u0627\u0645\u0627\u064B \u062F\u0633\u062A\u0648\u0631\u064A\u0627\u064B \u0642\u0648\u064A\u0627\u064B. \u062B\u063A\u0631\u0627\u062A \u0628\u0633\u064A\u0637\u0629 \u0641\u064A \u0637\u0628\u0642\u0629 \u0627\u0644\u0623\u0645\u0627\u0646.",
+  "criticalViolations": [],
+  "topRecommendationEn": "Add a dedicated /security middleware layer to fully comply with Law 2",
+  "topRecommendationAr": "\u0623\u0636\u0641 \u0637\u0628\u0642\u0629 /security middleware \u0645\u062E\u0635\u0635\u0629 \u0644\u0644\u0627\u0645\u062A\u062B\u0627\u0644 \u0627\u0644\u0643\u0627\u0645\u0644 \u0644\u0640 \u0627\u0644\u0642\u0627\u0646\u0648\u0646 2"
+}
+
+Rules:
+- status must be: "compliant" | "partial" | "violation"
+- score 0-100 per law
+- overallScore = weighted average of per-law scores
+- grade: A+ (95+), A (90+), B+ (85+), B (80+), C+ (75+), C (70+), D (<70)
+- Be specific and actionable in suggestions
+- If no issues, issuesEn/issuesAr = []`;
+  try {
+    const raw = await callAI(prompt, true);
+    const parsed = resilientJsonParse(raw);
+    if (!parsed.perLaw || !Array.isArray(parsed.perLaw)) {
+      throw new Error("Invalid validation structure");
+    }
+    res.json({ ...parsed, isBackupMode: false });
+  } catch (error) {
+    console.warn("[CAEOS] /api/ai/validate-blueprint error:", error.message);
+    const fallbackScore = 75;
+    res.json({
+      isBackupMode: true,
+      overallScore: fallbackScore,
+      grade: "C+",
+      perLaw: laws.map((l) => ({
+        lawIndex: l.index,
+        titleEn: l.titleEn,
+        titleAr: l.titleAr,
+        score: 75,
+        status: "partial",
+        issuesEn: ["Validation unavailable (AI offline)"],
+        issuesAr: ["\u0627\u0644\u062A\u062D\u0642\u0642 \u063A\u064A\u0631 \u0645\u062A\u0627\u062D (\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u063A\u064A\u0631 \u0645\u062A\u0635\u0644)"],
+        suggestionsEn: [],
+        suggestionsAr: []
+      })),
+      summaryEn: "Blueprint validation requires AI connectivity for accurate analysis.",
+      summaryAr: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0644\u0628\u0644\u0648\u0628\u0631\u0646\u062A \u064A\u062A\u0637\u0644\u0628 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u0644\u0644\u062A\u062D\u0644\u064A\u0644 \u0627\u0644\u062F\u0642\u064A\u0642.",
+      criticalViolations: [],
+      topRecommendationEn: "Connect to AI for full constitutional compliance analysis",
+      topRecommendationAr: "\u0627\u062A\u0635\u0644 \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u0644\u0644\u062D\u0635\u0648\u0644 \u0639\u0644\u0649 \u062A\u062D\u0644\u064A\u0644 \u062A\u0648\u0627\u0641\u0642 \u062F\u0633\u062A\u0648\u0631\u064A \u0643\u0627\u0645\u0644"
+    });
+  }
+});
+app.post("/api/export/obsidian", async (req, res) => {
+  try {
+    const { constitution, blueprint, forecast, decisions, analysis, projectName, projectIntent, locale } = req.body;
+    const name = projectName || "CAEOS Project";
+    const slug = name.replace(/\s+/g, "-").toLowerCase();
+    const now = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
+    const laws = constitution?.laws || [];
+    const files = blueprint?.files || [];
+    const folders = blueprint?.folders || [];
+    const isAr = locale === "ar";
+    const systemType = analysis?.systemType || "Software System";
+    const entities = (isAr ? analysis?.entitiesAr || analysis?.entities : analysis?.entities) || [];
+    const risks = (isAr ? analysis?.risksAr || analysis?.risks : analysis?.risks) || [];
+    const constraints = (isAr ? analysis?.constraintsAr || analysis?.constraints : analysis?.constraints) || [];
+    const tags = [
+      systemType.toLowerCase().replace(/\s+/g, "-"),
+      "caeos",
+      "architecture",
+      "constitution",
+      locale === "ar" ? "arabic" : "english"
+    ].filter(Boolean);
+    let md = `---
+title: "${name}"
+date: ${now}
+type: "CAEOS Constitutional Blueprint"
+hash: "${constitution?.hash || "N/A"}"
+systemType: "${systemType}"
+locale: "${locale || "en"}"
+constitutionStrength: "${constitution?.constitutionStrength || "N/A"}"
+tags: [${tags.map((t) => `"${t}"`).join(", ")}]
+---
+
+# ${name}
+> Generated by **CAEOS Constitutional AI Engineering OS** on ${now}
+> Constitutional Hash: \`${constitution?.hash || "N/A"}\`
+
+---
+
+## \u{1F4CB} Project Intent
+
+${projectIntent || "No intent provided."}
+
+---
+
+## \u{1F50D} Intent Analysis
+
+`;
+    if (entities.length) md += `### Entities
+${entities.map((e) => `- ${e}`).join("\n")}
+
+`;
+    if (risks.length) md += `### Security Risks
+${risks.map((r) => `- \u26A0\uFE0F ${r}`).join("\n")}
+
+`;
+    if (constraints.length) md += `### Technical Constraints
+${constraints.map((c) => `- \u{1F512} ${c}`).join("\n")}
+
+`;
+    md += `---
+
+## \u2696\uFE0F Constitutional Laws
+
+`;
+    laws.forEach((law, i) => {
+      const title = isAr ? law.titleAr || law.titleEn : law.titleEn || law.titleAr;
+      const desc = isAr ? law.descriptionAr || law.descriptionEn : law.descriptionEn || law.descriptionAr;
+      const rel = isAr ? law.relevanceAr || law.relevanceEn : law.relevanceEn || law.relevanceAr;
+      const type = law.type || ["architecture", "security", "quality", "governance"][i % 4];
+      md += `### Law ${i + 1}: ${title}
+**Type:** \`${type}\`
+
+${desc}
+
+> **Rationale:** ${rel}
+
+`;
+    });
+    if (decisions && decisions.length > 0) {
+      md += `---
+
+## \u{1F3D7}\uFE0F Architectural Decisions
+
+`;
+      decisions.forEach((d, i) => {
+        const node = d.nodeName || d.nodeNameAr || `Decision ${i + 1}`;
+        const rec = isAr ? d.rationaleAr || d.rationaleEn : d.rationaleEn || d.rationaleAr;
+        const opt = d.recommendedOption || "";
+        md += `### ${node}
+**Recommended:** \`${opt}\`
+
+${rec}
+
+`;
+      });
+    }
+    if (blueprint) {
+      md += `---
+
+## \u{1F4C1} Technical Blueprint
+
+`;
+      if (folders.length) {
+        md += `### Directory Structure
+\`\`\`
+`;
+        folders.forEach((f) => {
+          md += `${f.name || f}/
+`;
+        });
+        md += `\`\`\`
+
+`;
+      }
+      if (files.length) {
+        md += `### Key Files
+
+`;
+        files.forEach((file) => {
+          const desc = isAr ? file.descriptionAr || file.descriptionEn : file.descriptionEn || file.descriptionAr;
+          md += `#### \`${file.path}\`
+${desc || ""}
+
+`;
+          if (file.snippet) {
+            const lang = file.path.split(".").pop() || "ts";
+            md += `\`\`\`${lang}
+${file.snippet.substring(0, 500)}
+\`\`\`
+
+`;
+          }
+        });
+      }
+    }
+    if (forecast) {
+      md += `---
+
+## \u{1F4CA} Sovereign Forecast
+
+`;
+      md += `| Metric | Score |
+|--------|-------|
+`;
+      if (forecast.healthScore !== void 0) md += `| Health Score | ${forecast.healthScore}/100 |
+`;
+      if (forecast.technicalDebtScore !== void 0) md += `| Technical Debt | ${forecast.technicalDebtScore}/100 |
+`;
+      if (forecast.securityRating !== void 0) md += `| Security Rating | ${forecast.securityRating}/10 |
+`;
+      if (forecast.scalabilityScore !== void 0) md += `| Scalability | ${forecast.scalabilityScore}/100 |
+`;
+      md += `
+`;
+      const warnings = isAr ? forecast.warningAr || forecast.warningEn || [] : forecast.warningEn || [];
+      if (warnings.length) {
+        md += `### \u26A0\uFE0F Warnings
+${warnings.map((w) => `- ${w}`).join("\n")}
+
+`;
+      }
+    }
+    md += `---
+
+*Generated by [CAEOS](https://caeos.app) \u2014 Constitutional AI Engineering OS*
+*Hash: \`${constitution?.hash || "N/A"}\` | Date: ${now}*
+`;
+    res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${slug}-caeos.md"`);
+    res.send(md);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 app.post("/api/export/zip", aiLimiter, async (req, res) => {
   try {
     const { constitution, blueprint, forecast, projectName, projectIntent, decisions } = req.body;

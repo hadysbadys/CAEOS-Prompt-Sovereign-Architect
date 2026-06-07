@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Play, Pause, RotateCcw, Volume2, Loader2, Settings, ChevronDown, ChevronUp, Check, Mic } from "lucide-react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { Play, Pause, RotateCcw, Volume2, Loader2, Settings, Check } from "lucide-react";
 
 interface SovereignVoiceNarratorProps {
   textAr: string;
@@ -10,14 +10,9 @@ interface SovereignVoiceNarratorProps {
   updateSettings: (s: any) => void;
 }
 
-// ─── GEMINI VOX VOICES ─────────────────────────────────────────────────────────
 interface GeminiVoice {
-  id: string;
-  nameAr: string;
-  nameEn: string;
-  gender: "male" | "female";
-  descriptionAr: string;
-  descriptionEn: string;
+  id: string; nameAr: string; nameEn: string;
+  gender: "male" | "female"; descriptionAr: string; descriptionEn: string;
 }
 
 const GEMINI_VOICES: GeminiVoice[] = [
@@ -37,15 +32,9 @@ const GEMINI_VOICES: GeminiVoice[] = [
   { id: "Schedar",   nameAr: "شيدار",     nameEn: "Schedar",   gender: "female", descriptionAr: "رسمية وموثوقة — للتقارير الرسمية",           descriptionEn: "Formal, trustworthy — for official reports" },
 ];
 
-// ─── ELEVENLABS VOICES ─────────────────────────────────────────────────────────
 interface ElevenLabsVoice {
-  id: string;
-  nameAr: string;
-  nameEn: string;
-  voiceId: string;
-  gender: "male" | "female";
-  descriptionAr: string;
-  descriptionEn: string;
+  id: string; nameAr: string; nameEn: string; voiceId: string;
+  gender: "male" | "female"; descriptionAr: string; descriptionEn: string;
 }
 
 const ELEVENLABS_VOICES: ElevenLabsVoice[] = [
@@ -66,77 +55,97 @@ const ENGINE_LABELS: Record<TTSEngine, { ar: string; en: string; color: string }
   auto:       { ar: "تلقائي",       en: "Auto",          color: "text-amber-400" },
 };
 
+// Build a cache key from the current config — if key changes, cache is invalid
+function buildCacheKey(text: string, engine: TTSEngine, geminiVoice: string, elevenVoice: string, locale: string) {
+  return `${engine}|${engine === "gemini" ? geminiVoice : engine === "elevenlabs" ? elevenVoice : ""}|${locale}|${text.substring(0, 80)}`;
+}
+
 export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
-  textAr,
-  textEn,
-  stageTitle,
-  locale,
-  settings,
-  updateSettings
+  textAr, textEn, stageTitle, locale, settings, updateSettings
 }) => {
-  const [isPlaying, setIsPlaying]         = useState(false);
-  const [isLoading, setIsLoading]         = useState(false);
-  const [progress, setProgress]           = useState(0);
-  const [settingsOpen, setSettingsOpen]   = useState(false);
-  const [ttsError, setTtsError]           = useState<string | null>(null);
-  const [usedProvider, setUsedProvider]   = useState<string | null>(null);
+  const [isPlaying, setIsPlaying]       = useState(false);
+  const [isLoading, setIsLoading]       = useState(false);
+  const [progress, setProgress]         = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [ttsError, setTtsError]         = useState<string | null>(null);
+  const [usedProvider, setUsedProvider] = useState<string | null>(null);
+  const [isCached, setIsCached]         = useState(false); // shows "Cached" badge
 
-  // Engine selection — default to gemini
-  const [engine, setEngine] = useState<TTSEngine>(() => {
-    return (localStorage.getItem("caeos_tts_engine") as TTSEngine) || "gemini";
-  });
+  const [engine, setEngine] = useState<TTSEngine>(() =>
+    (localStorage.getItem("caeos_tts_engine") as TTSEngine) || "gemini"
+  );
+  const [geminiVoice, setGeminiVoice] = useState<string>(() =>
+    localStorage.getItem("caeos_gemini_voice") || "Charon"
+  );
+  const [elevenVoice, setElevenVoice] = useState<string>(() =>
+    localStorage.getItem("caeos_eleven_voice") || "adam"
+  );
+  const [autoPlay, setAutoPlay] = useState<boolean>(() =>
+    localStorage.getItem("caeos_narrator_autoplay") !== "false"
+  );
 
-  // Gemini voice selection
-  const [geminiVoice, setGeminiVoice] = useState<string>(() => {
-    return localStorage.getItem("caeos_gemini_voice") || "Charon";
-  });
-
-  // ElevenLabs voice selection
-  const [elevenVoice, setElevenVoice] = useState<string>(() => {
-    return localStorage.getItem("caeos_eleven_voice") || "adam";
-  });
-
-  // Autoplay
-  const [autoPlay, setAutoPlay] = useState<boolean>(() => {
-    return localStorage.getItem("caeos_narrator_autoplay") !== "false";
-  });
-
-  const audioRef  = useRef<HTMLAudioElement | null>(null);
-  const timerRef  = useRef<NodeJS.Timeout | null>(null);
+  // ── Refs ──────────────────────────────────────────────────────────────────
+  const audioRef      = useRef<HTMLAudioElement | null>(null); // active Audio object
+  const cachedKeyRef  = useRef<string>("");                    // what's cached
+  const timerRef      = useRef<NodeJS.Timeout | null>(null);
 
   const rawText = locale === "ar" ? textAr : textEn;
 
-  // Autoplay when text changes
-  useEffect(() => {
-    stopPlayback();
-    if (autoPlay && rawText) {
-      const t = setTimeout(() => play(), 800);
-      return () => clearTimeout(t);
-    }
-  }, [textAr, textEn, locale]);
-
-  useEffect(() => () => stopPlayback(), []);
-
-  const stopPlayback = () => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    setIsPlaying(false);
-    setProgress(0);
+  // ── Stop progress timer ──
+  const clearTimer = () => {
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
   };
 
-  const play = async () => {
+  // ── Start progress timer ──
+  const startTimer = (audio: HTMLAudioElement, textLen: number) => {
+    clearTimer();
+    let elapsed = 0;
+    timerRef.current = setInterval(() => {
+      if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {
+        setProgress(Math.min(100, Math.round((audio.currentTime / audio.duration) * 100)));
+      } else {
+        elapsed += 150;
+        const estimated = textLen * 55;
+        setProgress(Math.min(99, Math.round((elapsed / estimated) * 100)));
+      }
+    }, 150);
+  };
+
+  // ── PAUSE — keeps audio object alive, no re-generation ──
+  const pausePlayback = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    clearTimer();
+    setIsPlaying(false);
+  }, []);
+
+  // ── RESUME — plays from current position if audio is cached ──
+  const resumePlayback = useCallback(() => {
+    if (!audioRef.current) return false;
+    audioRef.current.play().catch(() => {});
+    startTimer(audioRef.current, rawText.length);
+    setIsPlaying(true);
+    return true;
+  }, [rawText]);
+
+  // ── HARD RESET — clears cache, stops everything ──
+  const resetPlayback = useCallback(() => {
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; audioRef.current = null; }
+    clearTimer();
+    cachedKeyRef.current = "";
+    setIsPlaying(false);
+    setProgress(0);
+    setIsCached(false);
+    setUsedProvider(null);
+  }, []);
+
+  // ── GENERATE + PLAY — fetches audio, caches it, plays ──
+  const generateAndPlay = useCallback(async () => {
     if (!rawText) return;
     setTtsError(null);
     setIsLoading(true);
-    setUsedProvider(null);
 
-    // Build voice config based on selected engine
     const config: Record<string, string> = {};
     if (engine === "gemini") config.geminiVoice = geminiVoice;
     if (engine === "elevenlabs") {
@@ -152,7 +161,7 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
       });
 
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.error || `HTTP ${res.status}`);
       }
 
@@ -161,36 +170,41 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
 
       setUsedProvider(data.usedProvider || engine);
 
-      // Detect audio type: Gemini returns WAV, others MP3
+      // Build Audio object and cache it
       const mime = data.mimeType || (data.usedProvider === "gemini" ? "audio/wav" : "audio/mp3");
       const audioUrl = `data:${mime};base64,${data.audioContent}`;
       const audio = new Audio(audioUrl);
       audioRef.current = audio;
 
+      // Store cache key so next play() can detect it's the same content
+      cachedKeyRef.current = buildCacheKey(rawText, engine, geminiVoice, elevenVoice, locale);
+      setIsCached(false); // not cached yet — playing fresh
+
       audio.onplay = () => {
         setIsPlaying(true);
-        let elapsed = 0;
-        if (timerRef.current) clearInterval(timerRef.current);
-        timerRef.current = setInterval(() => {
-          if (audio.duration && audio.currentTime !== undefined) {
-            setProgress(Math.round((audio.currentTime / audio.duration) * 100));
-          } else {
-            elapsed += 150;
-            const estimated = rawText.length * 60;
-            setProgress(Math.min(99, Math.round((elapsed / estimated) * 100)));
-          }
-        }, 150);
+        startTimer(audio, rawText.length);
+      };
+
+      audio.onpause = () => {
+        clearTimer();
+        setIsPlaying(false);
+        // Mark as cached once paused (still in memory, ready to resume)
+        setIsCached(true);
       };
 
       audio.onended = () => {
+        clearTimer();
         setIsPlaying(false);
         setProgress(100);
-        if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+        setIsCached(true); // can replay from here
       };
 
       audio.onerror = () => {
         setTtsError(locale === "ar" ? "خطأ في تشغيل الصوت" : "Audio playback error");
         setIsPlaying(false);
+        audioRef.current = null;
+        cachedKeyRef.current = "";
+        setIsCached(false);
       };
 
       audio.play();
@@ -200,45 +214,91 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [rawText, engine, geminiVoice, elevenVoice, locale]);
 
-  const handlePlayPause = () => {
+  // ── MAIN PLAY/PAUSE HANDLER ──────────────────────────────────────────────
+  const handlePlayPause = useCallback(() => {
     if (isPlaying) {
-      stopPlayback();
-    } else {
-      play();
+      // Just pause — don't destroy the audio, keep it cached
+      pausePlayback();
+      return;
     }
-  };
+
+    // Check if we have valid cached audio for the same text + config
+    const currentKey = buildCacheKey(rawText, engine, geminiVoice, elevenVoice, locale);
+    const hasCachedAudio = audioRef.current && cachedKeyRef.current === currentKey;
+
+    if (hasCachedAudio) {
+      // Resume from where we stopped — NO re-generation!
+      const resumed = resumePlayback();
+      if (resumed) return;
+    }
+
+    // No valid cache → generate fresh audio
+    generateAndPlay();
+  }, [isPlaying, rawText, engine, geminiVoice, elevenVoice, locale, pausePlayback, resumePlayback, generateAndPlay]);
+
+  // ── Replay from beginning (re-use cache) ──
+  const replayFromStart = useCallback(() => {
+    const currentKey = buildCacheKey(rawText, engine, geminiVoice, elevenVoice, locale);
+    const hasCachedAudio = audioRef.current && cachedKeyRef.current === currentKey;
+
+    if (hasCachedAudio && audioRef.current) {
+      audioRef.current.currentTime = 0;
+      audioRef.current.play().catch(() => {});
+      startTimer(audioRef.current, rawText.length);
+      setIsPlaying(true);
+      setProgress(0);
+    } else {
+      // No cache → generate fresh
+      resetPlayback();
+      generateAndPlay();
+    }
+  }, [rawText, engine, geminiVoice, elevenVoice, locale, resetPlayback, generateAndPlay]);
+
+  // ── Invalidate cache when text or locale changes ──
+  useEffect(() => {
+    resetPlayback();
+    if (autoPlay && rawText) {
+      const t = setTimeout(() => generateAndPlay(), 800);
+      return () => clearTimeout(t);
+    }
+  }, [textAr, textEn, locale]);
+
+  // ── Cleanup on unmount ──
+  useEffect(() => () => {
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; }
+    clearTimer();
+  }, []);
 
   const selectEngine = (e: TTSEngine) => {
     setEngine(e);
     localStorage.setItem("caeos_tts_engine", e);
-    stopPlayback();
+    resetPlayback(); // new engine → cache invalid
   };
 
   const selectGeminiVoice = (v: string) => {
     setGeminiVoice(v);
     localStorage.setItem("caeos_gemini_voice", v);
-    stopPlayback();
+    resetPlayback(); // new voice → cache invalid
   };
 
   const selectElevenVoice = (v: string) => {
     setElevenVoice(v);
     localStorage.setItem("caeos_eleven_voice", v);
-    stopPlayback();
+    resetPlayback(); // new voice → cache invalid
   };
 
-  const currentEngine = ENGINE_LABELS[engine] || ENGINE_LABELS.auto;
+  const currentEngine   = ENGINE_LABELS[engine] || ENGINE_LABELS.auto;
   const geminiVoiceLabel = GEMINI_VOICES.find(v => v.id === geminiVoice)?.nameAr || geminiVoice;
   const elevenVoiceLabel = ELEVENLABS_VOICES.find(v => v.id === elevenVoice)?.nameAr || elevenVoice;
 
   return (
     <div className="bg-[#070e1c] border border-emerald-950/50 rounded-2xl shadow-xl overflow-hidden w-full">
-      {/* Top accent line */}
       <div className="h-[2px] bg-gradient-to-r from-emerald-500/0 via-emerald-400 to-emerald-500/0" />
 
       <div className="p-4 md:p-5">
-        {/* ── Main Row: icon + info + controls ── */}
+        {/* ── Main Row ── */}
         <div className="flex items-center gap-4">
           {/* Animated icon */}
           <div className={`relative shrink-0 h-12 w-12 rounded-xl flex items-center justify-center
@@ -274,6 +334,13 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
               {usedProvider && (
                 <span className="text-[9px] font-mono bg-emerald-900/30 border border-emerald-800/40 text-emerald-300 px-1.5 py-0.5 rounded">
                   {usedProvider}
+                </span>
+              )}
+              {/* Cache badge — shows when audio is ready to play without re-generating */}
+              {isCached && !isLoading && (
+                <span className="text-[9px] font-mono bg-blue-900/30 border border-blue-800/40 text-blue-300 px-1.5 py-0.5 rounded flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue-400 inline-block" />
+                  {locale === "ar" ? "محفوظ" : "Cached"}
                 </span>
               )}
             </div>
@@ -316,32 +383,38 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
                   : "bg-[#050810] border-emerald-950/70 text-gray-500 hover:text-gray-300 hover:border-emerald-900"
               }`}
             >
-              <Settings className="h-3.5 w-3.5" />
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
             </button>
 
-            {/* Reset */}
+            {/* Reset / Replay from Start button */}
             <button
-              onClick={stopPlayback}
-              disabled={!isPlaying && progress === 0}
+              onClick={replayFromStart}
+              disabled={isLoading || !rawText}
+              title={locale === "ar" ? "إعادة من البداية" : "Replay from start"}
               className="h-9 w-9 bg-[#050810] border border-emerald-950/70 hover:bg-emerald-950/20 text-gray-500 hover:text-white rounded-lg flex items-center justify-center disabled:opacity-30 transition-all cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
 
-            {/* PLAY / PAUSE — الزر الرئيسي البارز */}
+            {/* PLAY / PAUSE — main button — NO re-generation on resume */}
             <button
               onClick={handlePlayPause}
               disabled={isLoading || !rawText}
-              className={`h-11 px-6 rounded-xl flex items-center justify-center gap-2 text-sm font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-50 shadow-lg ${
+              className={`h-11 px-5 rounded-xl flex items-center justify-center gap-2 text-sm font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-50 shadow-lg ${
                 isPlaying
                   ? "bg-red-500/15 border border-red-500/40 text-red-400 hover:bg-red-500/25"
                   : "bg-emerald-500 text-black hover:bg-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.35)]"
               }`}
             >
               {isLoading ? (
-                <><Loader2 className="h-4 w-4 animate-spin" /><span>{locale === "ar" ? "يُولَّد..." : "Rendering..."}</span></>
+                <><Loader2 className="h-4 w-4 animate-spin" /><span className="text-sm">{locale === "ar" ? "يُولَّد..." : "Rendering..."}</span></>
               ) : isPlaying ? (
                 <><Pause className="h-4 w-4" /><span>{locale === "ar" ? "إيقاف" : "Pause"}</span></>
+              ) : isCached ? (
+                // Cached — clearly shows it's resuming, not re-generating
+                <><Play className="h-4 w-4 fill-current" /><span>{locale === "ar" ? "استئناف" : "Resume"}</span></>
               ) : (
                 <><Play className="h-4 w-4 fill-current" /><span>{locale === "ar" ? "استمع" : "Play"}</span></>
               )}
@@ -389,9 +462,7 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(["gemini", "elevenlabs", "google", "auto"] as TTSEngine[]).map(e => (
-                  <button
-                    key={e}
-                    onClick={() => selectEngine(e)}
+                  <button key={e} onClick={() => selectEngine(e)}
                     className={`p-2.5 rounded-lg border text-center text-xs font-mono font-bold transition-all cursor-pointer ${
                       engine === e
                         ? "bg-emerald-950/40 border-emerald-500 text-emerald-400"
@@ -399,23 +470,22 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
                     }`}
                   >
                     <div className={ENGINE_LABELS[e].color}>{ENGINE_LABELS[e].en}</div>
-                    {e === "gemini" && <div className="text-[8px] text-gray-500 mt-0.5">أطبيعي</div>}
+                    {e === "gemini"     && <div className="text-[8px] text-gray-500 mt-0.5">أطبيعي</div>}
                     {e === "elevenlabs" && <div className="text-[8px] text-gray-500 mt-0.5">عالي الجودة</div>}
-                    {e === "google" && <div className="text-[8px] text-gray-500 mt-0.5">Neural2</div>}
-                    {e === "auto" && <div className="text-[8px] text-gray-500 mt-0.5">تلقائي</div>}
+                    {e === "google"     && <div className="text-[8px] text-gray-500 mt-0.5">Neural2</div>}
+                    {e === "auto"       && <div className="text-[8px] text-gray-500 mt-0.5">تلقائي</div>}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Gemini voices — shown only when gemini or auto */}
+            {/* Gemini voices */}
             {(engine === "gemini" || engine === "auto") && (
               <div>
                 <p className="text-[10px] font-mono text-blue-400 font-bold uppercase tracking-widest mb-2">
                   {locale === "ar" ? "صوت Gemini Vox" : "Gemini Voice"}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto scrollbar-thin pr-1">
-                  {/* Male */}
                   <div className="col-span-full text-[9px] font-mono text-gray-600 uppercase tracking-widest border-b border-emerald-950/40 pb-1 mb-1">
                     {locale === "ar" ? "أصوات ذكورية" : "Male Voices"}
                   </div>
@@ -434,7 +504,6 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
                       <span className="text-[9px] text-gray-500 leading-snug">{locale === "ar" ? v.descriptionAr : v.descriptionEn}</span>
                     </button>
                   ))}
-                  {/* Female */}
                   <div className="col-span-full text-[9px] font-mono text-gray-600 uppercase tracking-widest border-b border-emerald-950/40 pb-1 mt-2 mb-1">
                     {locale === "ar" ? "أصوات أنثوية" : "Female Voices"}
                   </div>
@@ -457,7 +526,7 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
               </div>
             )}
 
-            {/* ElevenLabs voices — shown only when elevenlabs */}
+            {/* ElevenLabs voices */}
             {engine === "elevenlabs" && (
               <div>
                 <p className="text-[10px] font-mono text-purple-400 font-bold uppercase tracking-widest mb-2">
@@ -483,7 +552,6 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
               </div>
             )}
 
-            {/* Google info */}
             {engine === "google" && (
               <div className="bg-emerald-950/20 border border-emerald-900/30 rounded-lg p-3 text-[10px] text-emerald-300 font-mono">
                 {locale === "ar"
@@ -492,6 +560,12 @@ export const SovereignVoiceNarrator: React.FC<SovereignVoiceNarratorProps> = ({
               </div>
             )}
 
+            {/* Cache info */}
+            <div className="bg-gray-900/40 border border-gray-800 rounded-lg p-3 text-[10px] text-gray-500 font-mono leading-relaxed">
+              {locale === "ar"
+                ? "💡 الصوت يُولَّد مرة واحدة ويُحفَظ في الذاكرة. اضغط ⏸ إيقاف ثم ▶ استئناف للتشغيل بدون إعادة توليد. استخدم 🔄 للتشغيل من البداية."
+                : "💡 Audio is generated once and cached in memory. Press ⏸ Pause then ▶ Resume to play without re-generating. Use 🔄 to replay from start."}
+            </div>
           </div>
         )}
       </div>
