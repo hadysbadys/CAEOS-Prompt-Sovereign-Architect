@@ -5479,6 +5479,48 @@ app.post("/api/webhooks/test/:id", async (req, res) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// ============================================================
+// AI ASK-FILE — استشارة الذكاء الاصطناعي عن ملف محدد
+// ============================================================
+app.post("/api/ai/ask-file", aiLimiter, async (req, res) => {
+  try {
+    const { filePath, code, question, constitution, projectName } = req.body;
+    if (!question || !code) return res.status(400).json({ error: "question and code required" });
+
+    const laws = (constitution?.laws || []).slice(0, 3)
+      .map((l: any) => `- ${l.titleEn || l.titleAr}: ${l.descriptionEn || l.descriptionAr}`)
+      .join("\n");
+
+    const prompt = `You are an expert software engineer and code reviewer.
+
+PROJECT: ${projectName || "CAEOS Project"}
+FILE: ${filePath}
+
+CONSTITUTIONAL LAWS:
+${laws || "No laws provided"}
+
+FILE CODE:
+\`\`\`
+${code}
+\`\`\`
+
+QUESTION: ${question}
+
+Provide a precise, actionable answer. If the question is about code improvements, suggest specific code snippets.
+Keep the answer concise (3-5 sentences or a short code example). Respond in the same language as the question.`;
+
+    if (!isAIAvailable()) {
+      return res.json({ answer: `[Simulation] Analysis of ${filePath}: This is a well-structured file that follows best practices. ${question.includes("improve") ? "Consider adding error handling and input validation." : "The implementation looks solid."}` });
+    }
+
+    const answer = await callQwen(prompt, false);
+    res.json({ answer: answer.trim() });
+  } catch (err: any) {
+    console.error("[AskFile] Error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 async function startServer() {
   await initializeDatabase();
   await loadKeyOverridesFromDB();

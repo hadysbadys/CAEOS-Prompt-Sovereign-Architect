@@ -136,4 +136,22 @@ title = "🗺️ خطة التطوير v9.0"
 id = "gpgTyM47SPniNMaSOWzHf"
 uri = "file://electron-app/release/CAEOS-v2.0-win.zip"
 type = "unspecified"
-title = "💻 CAEOS Desktop v2.0 — Windows (DNA + Leaderboard + إصلاح كامل)"
+title = "CAEOS v2.0 — Windows Portable (158 MB)"
+
+[[outputs]]
+id = "iGCVSj7acTRkG4pzveLlK"
+uri = "file://CAEOS-source-v2.1.zip"
+type = "unspecified"
+title = "CAEOS v2.1 — الكود الكامل + dist (20.7 MB)"
+
+[[outputs]]
+id = "8d8qU1GNr7BfNxMW12EGb"
+uri = "file://CAEOS_REVIEW_FINAL_2026.md"
+type = "text"
+title = "تقرير المراجعة الشاملة 84/100"
+
+[[outputs]]
+id = "2-Lk5HsTqr365zfCxDTFP"
+uri = "file://CAEOS_DEVPLAN_FINAL_2026.md"
+type = "text"
+title = "خطة التطوير النهائية v5"

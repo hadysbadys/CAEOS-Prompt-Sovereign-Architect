@@ -197,6 +197,10 @@ export const AutonomousBuilder: React.FC<Props> = ({
   const [startTime, setStartTime] = useState<number>(0);
   const [elapsed, setElapsed] = useState(0);
   const [downloadReady, setDownloadReady] = useState(false);
+  const [aiChatOpen, setAiChatOpen] = useState(false);
+  const [aiQuestion, setAiQuestion] = useState("");
+  const [aiAnswer, setAiAnswer] = useState("");
+  const [aiAnswerLoading, setAiAnswerLoading] = useState(false);
   const typewriterRef = useRef<NodeJS.Timeout | null>(null);
   const logsEndRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef(false);
@@ -367,6 +371,34 @@ export const AutonomousBuilder: React.FC<Props> = ({
     }
   }, [files, projectName, systemType, constitution]);
 
+  // Ask AI about the current file
+  const askAI = useCallback(async () => {
+    if (!aiQuestion.trim() || !activeFileIdx !== null) return;
+    const file = activeFileIdx !== null ? files[activeFileIdx] : null;
+    if (!file?.code) return;
+    setAiAnswerLoading(true);
+    setAiAnswer("");
+    try {
+      const res = await fetch("/api/ai/ask-file", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filePath: file.path,
+          code: file.code.slice(0, 4000),
+          question: aiQuestion,
+          constitution,
+          projectName
+        })
+      });
+      const data = await res.json();
+      setAiAnswer(data.answer || data.error || "No response");
+    } catch (e: any) {
+      setAiAnswer("❌ " + e.message);
+    } finally {
+      setAiAnswerLoading(false);
+    }
+  }, [aiQuestion, activeFileIdx, files, constitution, projectName]);
+
   const activeFile = activeFileIdx !== null ? files[activeFileIdx] : null;
   const tree = buildTree(files);
   const progress = stats.total > 0 ? (stats.done / stats.total) * 100 : 0;
@@ -529,6 +561,20 @@ export const AutonomousBuilder: React.FC<Props> = ({
                 {activeFile.status === "generating" && <Loader2 className="h-2.5 w-2.5 animate-spin text-amber-400 ml-1" />}
                 {activeFile.status === "done" && <span className="text-[8px] text-emerald-600 ml-1">{activeFile.lines}L</span>}
               </div>
+              {/* Ask AI button */}
+              {activeFile.status === "done" && (
+                <button
+                  onClick={() => { setAiChatOpen(o => !o); setAiAnswer(""); setAiQuestion(""); }}
+                  className={`ml-auto mr-2 flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-mono border transition-all cursor-pointer ${
+                    aiChatOpen
+                      ? "bg-violet-500/20 border-violet-500/40 text-violet-300"
+                      : "bg-white/5 border-white/10 text-gray-500 hover:text-emerald-300 hover:border-emerald-500/30"
+                  }`}
+                >
+                  <Bot className="h-2.5 w-2.5" />
+                  {locale === "ar" ? "استشر AI" : "Ask AI"}
+                </button>
+              )}
             </div>
           )}
 
@@ -563,6 +609,38 @@ export const AutonomousBuilder: React.FC<Props> = ({
               </div>
             )}
           </div>
+
+          {/* ── AI Chat Panel ── */}
+          {aiChatOpen && activeFile?.status === "done" && (
+            <div className="border-t border-violet-950/40 bg-[#06040f] shrink-0">
+              <div className="px-3 py-2 flex items-center gap-2 border-b border-violet-950/30">
+                <Bot className="h-3 w-3 text-violet-400" />
+                <span className="text-[9px] font-mono text-violet-400 uppercase tracking-widest">AI Code Advisor — {activeFile.path.split("/").pop()}</span>
+              </div>
+              {aiAnswer && (
+                <div className="px-3 py-2 max-h-28 overflow-y-auto">
+                  <p className="text-[10px] font-mono text-gray-300 leading-relaxed whitespace-pre-wrap">{aiAnswer}</p>
+                </div>
+              )}
+              <div className="flex items-center gap-2 px-3 py-2">
+                <input
+                  value={aiQuestion}
+                  onChange={e => setAiQuestion(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askAI(); } }}
+                  placeholder={locale === "ar" ? "اسأل AI عن هذا الملف... (Enter للإرسال)" : "Ask AI about this file... (Enter to send)"}
+                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#030508] border border-violet-950/40 text-gray-300 text-[10px] font-mono focus:outline-none focus:border-violet-500/50 placeholder-gray-700"
+                />
+                <button
+                  onClick={askAI}
+                  disabled={aiAnswerLoading || !aiQuestion.trim()}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-violet-500/20 border border-violet-500/30 text-violet-300 text-[10px] font-mono hover:bg-violet-500/30 transition-all disabled:opacity-40 cursor-pointer"
+                >
+                  {aiAnswerLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
+                  {aiAnswerLoading ? (locale === "ar" ? "..." : "...") : (locale === "ar" ? "اسأل" : "Ask")}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ── Right: Agent Logs ── */}
