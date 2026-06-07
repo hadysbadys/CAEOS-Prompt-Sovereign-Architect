@@ -55,15 +55,16 @@ function waitForServer(url, maxRetries, delay) {
 
 // ─── BACKEND SERVER ───────────────────────────────────────────────────────────
 function startBackendServer() {
-  // Resolve server path — works both inside and outside asar
+  // Resolve server path — asar: false means files are in resources/app/
+  // __dirname = .../resources/app/electron/
   var serverPath = path.join(__dirname, '..', 'dist-server', 'server.cjs');
 
-  // If inside asar, dist-server should be unpacked — try app.getAppPath() sibling
+  // Fallbacks for different packaging layouts
   if (!fs.existsSync(serverPath)) {
-    serverPath = path.join(app.getAppPath(), '..', 'dist-server', 'server.cjs');
+    serverPath = path.join(app.getAppPath(), 'dist-server', 'server.cjs');
   }
   if (!fs.existsSync(serverPath)) {
-    serverPath = path.join(process.resourcesPath, 'dist-server', 'server.cjs');
+    serverPath = path.join(process.resourcesPath, 'app', 'dist-server', 'server.cjs');
   }
 
   if (!fs.existsSync(serverPath)) {
@@ -95,6 +96,9 @@ function startBackendServer() {
     NODE_ENV: 'production',
     ELECTRON_DIST_PATH: path.join(__dirname, '..', 'dist-frontend'),
     CAEOS_SETTINGS_PATH: settingsPath,
+    // Pass app paths so server can resolve files correctly
+    ELECTRON_APP_PATH: app.getAppPath(),
+    ELECTRON_RESOURCES_PATH: process.resourcesPath,
   });
 
   // Inject saved API keys as env vars so the server picks them up

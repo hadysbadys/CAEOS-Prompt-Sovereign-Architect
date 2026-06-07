@@ -46,7 +46,7 @@
       "buildResources": "resources"
     },
     "compression": "normal",
-    "asar": true
+    "asar": false
   },
   "devDependencies": {
     "electron": "^42.3.3",

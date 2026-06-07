@@ -32,4 +32,4 @@ files:
       - dist-server/**/*
       - resources/**/*
 compression: normal
-asar: true
+asar: false
