@@ -401,6 +401,10 @@ export function usePipelineActions(deps: PipelineDeps) {
     finally { d.setLoadingTeam(false); }
   }, []);
 
+  // Update self-refs so ratifyAndBuildBlueprint can call them (resolves circular dep)
+  selfRef.current.fetchCostEstimate = fetchCostEstimate;
+  selfRef.current.fetchTeamStructure = fetchTeamStructure;
+
   // ── Sprint Roadmap ──
   const generateRoadmap = useCallback(async (
     setLoadingRoadmap: (v: boolean) => void,
