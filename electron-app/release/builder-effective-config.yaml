@@ -4,6 +4,7 @@ directories:
 appId: com.caeos.desktop
 productName: CAEOS
 copyright: Copyright © 2026 CAEOS
+electronVersion: 41.7.1
 win:
   target:
     - target: zip
@@ -18,4 +19,3 @@ files:
       - resources/**/*
 compression: normal
 asar: true
-electronVersion: 41.7.1

@@ -26,7 +26,6 @@ npx esbuild "$ROOT_DIR/server.ts" \
   --format=cjs \
   --packages=external \
   --define:__dirname="__dirname" \
-  --sourcemap=false \
   --outfile="$SCRIPT_DIR/dist-server/server.cjs"
 echo "      ✓ Server bundled → dist-server/server.cjs"
 
@@ -43,14 +42,11 @@ echo ""
 echo "[4/4] Packaging for Windows (portable ZIP)..."
 cd "$SCRIPT_DIR"
 
-# Install electron locally in electron-app
-npm install --save-dev electron@latest electron-builder@latest 2>&1 | tail -5
+# Install electron-builder locally (electron version pinned in package.json)
+npm install --save-dev electron-builder@latest 2>&1 | tail -5
 
-# Run electron-builder
-npx electron-builder --win zip --x64 \
-  --config.electronVersion=$(node -e "require('../node_modules/electron/package.json').then ? '' : require('../node_modules/electron/package.json').version") \
-  --config.directories.output="$SCRIPT_DIR/release" \
-  2>&1
+# Run electron-builder (version set via package.json build.electronVersion)
+npx electron-builder --win zip --x64 2>&1
 
 echo ""
 echo "======================================"

@@ -9,11 +9,14 @@
     "appId": "com.caeos.desktop",
     "productName": "CAEOS",
     "copyright": "Copyright © 2026 CAEOS",
+    "electronVersion": "41.7.1",
     "win": {
       "target": [
         {
           "target": "zip",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "resources/icon.ico"
@@ -30,5 +33,9 @@
     },
     "compression": "normal",
     "asar": true
+  },
+  "devDependencies": {
+    "electron": "^42.3.3",
+    "electron-builder": "^26.15.0"
   }
 }
