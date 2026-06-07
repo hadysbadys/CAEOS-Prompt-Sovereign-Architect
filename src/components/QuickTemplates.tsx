@@ -7,12 +7,32 @@ const TEMPLATES = [
     id: "fintech_lending",
     icon: "💰",
     color: "#00e5a0",
-    systemType: "SaaS",
-    nameAr: "منصة إقراض وتمويل",
-    nameEn: "Lending & Finance Platform",
-    descAr: "منصة تجمع المقرضين بطالبي القروض مع نظام تقييم ائتماني ذكي",
-    descEn: "P2P lending platform with credit scoring, repayment tracking, and investor management",
-    intent: "A comprehensive peer-to-peer lending platform connecting lenders with borrowers, supporting microloans and large loans. Features: credit scoring algorithm, KYC/AML compliance, automated repayment schedules, escrow management, risk assessment, borrower profiles, lender portfolio dashboards, and real-time transaction audit trail.",
+    systemType: "Fintech",
+    nameAr: "منصة إقراض P2P ذكية",
+    nameEn: "Smart P2P Lending Platform",
+    descAr: "منصة تجمع أصحاب رأس المال بطالبي القروض الكبيرة والصغيرة ومتناهية الصغر",
+    descEn: "P2P lending platform: microloans, mid-size & large loans, KYC/AML, credit scoring, escrow",
+    intent: `A comprehensive Peer-to-Peer lending platform designed to connect capital owners (lenders/investors) with borrowers across three loan categories:
+
+1. NANO/MICRO LOANS (500 EGP - 50,000 EGP): For individuals and micro-enterprises with fast approval (under 24 hours), minimal documentation, mobile-first application flow, and flexible weekly repayment schedules.
+
+2. MID-SIZE LOANS (50,000 EGP - 2,000,000 EGP): For SMEs requiring business verification, financial statements analysis, guarantor system, and monthly installments over 12-60 months.
+
+3. LARGE LOANS (2,000,000 EGP+): For corporations requiring full due diligence, collateral assessment, legal documentation, notarized contracts, and structured repayment.
+
+CORE TECHNICAL REQUIREMENTS:
+- Dual-sided marketplace: Lender dashboard with portfolio analytics + Borrower onboarding flow
+- KYC/AML Compliance Engine: National ID verification (Egyptian NIDA), face liveness check, income verification, blacklist screening against CBE/FIU databases
+- AI Credit Scoring System: Behavioral scoring (0-850 points) based on repayment history, income stability, social signals, and bank statement analysis
+- Escrow Management: Multi-party escrow accounts, automated fund disbursement, and collection workflows
+- Risk Assessment: Automated risk tiering (Green/Yellow/Red), dynamic interest rate calculation, and portfolio risk distribution
+- Payment Gateway Integration: Fawry, Vodafone Cash, Etisalat Cash, InstaPay, bank transfers
+- Regulatory Compliance: CBE (Central Bank of Egypt) lending regulations, FSA oversight, interest rate caps, reporting requirements
+- Fraud Detection: Real-time transaction monitoring, device fingerprinting, velocity checks
+- Legal Framework: Digital contract signing (DocuSign-compatible), loan agreement templates, collections escalation workflow
+- Investor Features: Auto-invest algorithms, diversification rules, secondary market for loan trading, tax reporting
+- Notification System: SMS + WhatsApp + Email for payment reminders, due dates, late payment escalation
+- Admin Dashboard: Full operational control, manual review queues, compliance reporting, regulatory submission automation`,
   },
   {
     id: "marketplace",

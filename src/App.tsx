@@ -42,7 +42,10 @@ import {
   Server,
   History,
   GitBranch,
-  BookOpen
+  BookOpen,
+  BarChart3,
+  LayoutGrid,
+  FolderOpen
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -60,6 +63,7 @@ import { StageLoadingSkeleton } from "./components/StageLoadingSkeleton";
 import { OnboardingGuide } from "./components/OnboardingGuide";
 import { IntentComposer } from "./components/IntentComposer";
 import { QuickTemplates } from "./components/QuickTemplates";
+import { ProjectsDashboard } from "./components/ProjectsDashboard";
 
 // ── Lazy imports (heavy components — loaded on demand) ──
 const ArchitectureGraph   = lazy(() => import("./components/ArchitectureGraph").then(m => ({ default: m.ArchitectureGraph })));
@@ -116,8 +120,8 @@ export default function App() {
     isBackupActive: false
   });
 
-  // Current global view tab: 'compiler' | 'api'
-  const [activeTab, setActiveTab] = useState<'compiler' | 'api'>('compiler');
+  // Current global view tab: 'compiler' | 'api' | 'dashboard'
+  const [activeTab, setActiveTab] = useState<'compiler' | 'api' | 'dashboard'>('compiler');
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showQuickTemplates, setShowQuickTemplates] = useState<boolean>(false);
 
@@ -421,6 +425,24 @@ export default function App() {
     setRatified(true);
     setCurrentStep(4);
     setActiveTab('compiler');
+  };
+
+  const handleDeleteProject = async (idOrName: string, displayName: string) => {
+    // Remove from localStorage
+    const updated = previousProjects.filter(p => (p.id || p.name) !== idOrName);
+    setPreviousProjects(updated);
+    localStorage.setItem("caeos_projects_registry", JSON.stringify(updated));
+    // Try to delete from DB if it's a UUID
+    if (idOrName.includes('-')) {
+      try { await fetch(`/api/projects/${idOrName}`, { method: 'DELETE' }); } catch (_) {}
+    }
+    addToast('success', locale === "ar" ? `🗑️ تم حذف "${displayName}"` : `🗑️ "${displayName}" deleted`);
+  };
+
+  const handleClearAllProjects = () => {
+    setPreviousProjects([]);
+    localStorage.removeItem("caeos_projects_registry");
+    addToast('success', locale === "ar" ? "تم حذف جميع المشاريع المحلية" : "All local projects cleared");
   };
 
   const runSandboxInvoke = async () => {
@@ -1242,6 +1264,25 @@ export default function App() {
             <span>{locale === "ar" ? "بوابة المطورين" : "Developer Gateway"}</span>
           </button>
 
+          <button
+            onClick={() => setActiveTab('dashboard')}
+            className={`relative flex-1 sm:flex-initial py-2.5 px-6 rounded-xl font-mono text-xs font-bold transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
+              activeTab === 'dashboard'
+                ? 'bg-gradient-to-r from-emerald-500/12 to-teal-500/8 border border-emerald-500/35 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.08)]'
+                : 'glass-card text-gray-500 hover:text-gray-300 hover:border-emerald-950/60'
+            }`}
+            id="tab_dashboard"
+          >
+            {activeTab === 'dashboard' && <span className="absolute -bottom-[1.25rem] left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-emerald-500 to-transparent rounded-full" />}
+            <BarChart3 className="h-3.5 w-3.5" />
+            <span>{locale === "ar" ? "لوحة المشاريع" : "Projects"}</span>
+            {previousProjects.length > 0 && (
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-bold">
+                {previousProjects.length}
+              </span>
+            )}
+          </button>
+
           {/* Spacer + stats */}
           <div className="hidden sm:flex flex-1 items-center justify-end gap-3">
             <span className="text-[10px] font-mono text-gray-700 flex items-center gap-1.5">
@@ -1253,6 +1294,37 @@ export default function App() {
 
         {/* (Settings moved to modal — opened via gear icon in header) */}
 
+        {/* DASHBOARD TAB */}
+        {activeTab === 'dashboard' && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 pb-2 border-b border-emerald-950/30">
+              <BarChart3 className="h-5 w-5 text-emerald-400" />
+              <div>
+                <h2 className="text-sm font-bold text-white font-mono">
+                  {locale === "ar" ? "لوحة إدارة المشاريع" : "Projects Dashboard"}
+                </h2>
+                <p className="text-[10px] text-gray-500 font-mono">
+                  {locale === "ar" ? "جميع مشاريعك المحفوظة محلياً وفي قاعدة البيانات" : "All locally saved & database projects"}
+                </p>
+              </div>
+              <button
+                onClick={() => { setActiveTab('compiler'); clearAllGoBack(); }}
+                className="mr-auto flex items-center gap-2 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 rounded-xl py-2 px-4 text-xs font-bold font-mono transition-all cursor-pointer"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                {locale === "ar" ? "مشروع جديد" : "New Project"}
+              </button>
+            </div>
+            <ProjectsDashboard
+              projects={previousProjects}
+              locale={locale}
+              onLoadProject={loadProjectIntoState}
+              onDeleteProject={handleDeleteProject}
+              onClearAll={handleClearAllProjects}
+              onNewProject={() => { setActiveTab('compiler'); clearAllGoBack(); }}
+            />
+          </div>
+        )}
 
         {/* API WORKSPACE TAB CONTROLLER */}
         {activeTab === 'api' && (

@@ -15,7 +15,8 @@ import {
   Terminal, 
   CheckCircle, 
   ChevronRight, 
-  Info 
+  Info,
+  FileJson
 } from "lucide-react";
 import { 
   ProjectConstitution, 
@@ -61,6 +62,23 @@ export const SovereignFinalReport: React.FC<SovereignFinalReportProps> = ({
   const [amendmentReport, setAmendmentReport] = useState<any | null>(null);
   const [amendingLoading, setAmendingLoading] = useState(false);
   const [amendSuccessMsg, setAmendSuccessMsg] = useState("");
+
+  const handleExportJsonSchema = async () => {
+    if (!constitution) return;
+    try {
+      const res = await fetch("/api/ai/export-schema", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ constitution, projectName: systemType, systemType }),
+      });
+      const { schema, filename } = await res.json();
+      const blob = new Blob([JSON.stringify(schema, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename || "constitution.schema.json"; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { alert("Export failed"); }
+  };
 
   const handleVerifyAmendment = async () => {
     if (!amendmentRequest.trim()) return;
@@ -623,6 +641,16 @@ CERTIFICATE OF SYSTEM INTEGRITY & REGULATORY ALIGNMENT SECURED UNDER CAEOS 2026.
           </div>
 
           <div className="flex items-center gap-3">
+            {constitution && (
+              <button
+                onClick={handleExportJsonSchema}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition-all cursor-pointer"
+                title={locale === "ar" ? "تصدير الدستور كـ JSON Schema للاستخدام في VSCode/Zod" : "Export Constitution as JSON Schema (VSCode/Zod compatible)"}
+              >
+                <FileJson className="h-3.5 w-3.5" />
+                <span>{locale === "ar" ? "JSON Schema" : "JSON Schema"}</span>
+              </button>
+            )}
             <button
               onClick={handleDownloadPresentation}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-all cursor-pointer shadow-lg shadow-emerald-500/5"
