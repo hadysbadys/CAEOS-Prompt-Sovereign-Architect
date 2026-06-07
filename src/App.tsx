@@ -47,7 +47,13 @@ import {
   LayoutGrid,
   FolderOpen,
   Copy,
-  RotateCcw
+  RotateCcw,
+  Users,
+  Briefcase,
+  Upload,
+  FileJson,
+  Bot,
+  GitPullRequest
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -139,6 +145,9 @@ export default function App() {
   const [exportingJson, setExportingJson] = useState<boolean>(false);
   const [copiedLawIdx, setCopiedLawIdx] = useState<number | null>(null);
   const [stageTimes, setStageTimes] = useState<Record<number, number>>({});
+  const [teamStructure, setTeamStructure] = useState<any>(null);
+  const [loadingTeam, setLoadingTeam] = useState<boolean>(false);
+  const [showExportCenter, setShowExportCenter] = useState<boolean>(false);
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [previousProjects, setPreviousProjects] = useState<any[]>([]);
@@ -389,6 +398,107 @@ export default function App() {
     }
   };
 
+  // ── Export as .cursorrules (Cursor AI) ──
+  const exportCursorRules = () => {
+    if (!constitution) return;
+    const laws = constitution.laws || [];
+    const rulesText = laws.map((law: any, i: number) => {
+      const title = law.titleEn || law.titleAr || `Law ${i + 1}`;
+      const desc = law.descriptionEn || law.descriptionAr || "";
+      const relevance = law.relevanceEn || law.relevanceAr || "";
+      return `## Law ${i + 1}: ${title}\n${desc}\n> Rationale: ${relevance}`;
+    }).join("\n\n");
+    const content = `# CAEOS Constitutional Engineering Rules
+# Project: ${projectName || "CAEOS Project"}
+# Hash: ${constitution.hash}
+# Generated: ${new Date().toISOString()}
+# ─────────────────────────────────────────────────
+
+You are an AI coding assistant. The following CAEOS engineering constitution MUST be respected at all times.
+Never suggest solutions that violate these laws. Always ask before making architectural decisions.
+
+${rulesText}
+
+## General Directives
+- Never violate any constitutional law above under any circumstances
+- Always prefer the defined technology stack over alternatives
+- Flag any request that would create constitutional drift
+- When in doubt, ask for architectural clarification first
+`;
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = ".cursorrules";
+    a.click();
+    URL.revokeObjectURL(url);
+    addToast("success", locale === "ar" ? "✓ تم تصدير .cursorrules لـ Cursor AI" : "✓ .cursorrules exported for Cursor AI");
+  };
+
+  // ── Export as GitHub Copilot Instructions ──
+  const exportCopilotInstructions = () => {
+    if (!constitution) return;
+    const laws = constitution.laws || [];
+    const lawsText = laws.map((law: any, i: number) => {
+      const title = law.titleEn || law.titleAr || `Law ${i + 1}`;
+      const desc = law.descriptionEn || law.descriptionAr || "";
+      return `### ${i + 1}. ${title}\n${desc}`;
+    }).join("\n\n");
+    const content = `# CAEOS Engineering Constitution
+**Project:** ${projectName || "Software System"}
+**Constitutional Hash:** \`${constitution.hash}\`
+**Generated:** ${new Date().toISOString()}
+
+## Context
+This file contains constitutional engineering laws for ${projectName || "this project"}.
+GitHub Copilot must respect all laws below when suggesting code.
+
+## Constitutional Laws
+
+${lawsText}
+
+## Instructions for Copilot
+- All suggested code must comply with the constitutional laws above
+- Prefer patterns consistent with the defined architecture
+- Never introduce dependencies that violate constitutional constraints
+- When asked about architecture, reference these laws explicitly
+`;
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "copilot-instructions.md";
+    a.click();
+    URL.revokeObjectURL(url);
+    addToast("success", locale === "ar" ? "✓ تم تصدير copilot-instructions.md" : "✓ copilot-instructions.md exported");
+  };
+
+  // ── Fetch AI Team Structure ──
+  const fetchTeamStructure = async (bData?: any) => {
+    const bp = bData || blueprint;
+    if (!bp) return;
+    setLoadingTeam(true);
+    try {
+      const res = await fetch("/api/ai/team-structure", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          blueprint: bp,
+          decisions,
+          constitution,
+          intent: getCompiledIntent(),
+          systemType
+        })
+      });
+      const data = await res.json();
+      if (data.roles) setTeamStructure(data);
+    } catch {
+      // Non-fatal — team structure is optional
+    } finally {
+      setLoadingTeam(false);
+    }
+  };
+
   // ── Export constitution as Markdown ──
   const exportMarkdown = async () => {
     if (!constitution && !blueprint) return;
@@ -438,10 +548,21 @@ export default function App() {
       if (e.key === "k" && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
         setShowShortcuts(s => !s);
       }
+      if (e.key === "e" && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+        setShowExportCenter(s => !s);
+      }
+      // Stage navigation: 1-5
+      if (["1","2","3","4","5"].includes(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+        const targetStep = parseInt(e.key);
+        if (targetStep <= currentStep) {
+          setCurrentStep(targetStep);
+          addToast("info", locale === "ar" ? `↳ المرحلة ${targetStep}` : `↳ Stage ${targetStep}`);
+        }
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, []);
+  }, [currentStep, locale]);
 
   // Helper to dynamically sense backup activation in the engine
   const checkBackupStatus = (data: any) => {
@@ -977,8 +1098,9 @@ export default function App() {
       checkBackupStatus(fData);
       setForecast(fData);
 
-      // Auto-trigger cost estimator (non-blocking, fire-and-forget)
+      // Auto-trigger cost estimator + team structure (non-blocking, fire-and-forget)
       fetchCostEstimate(bData).catch(() => {});
+      fetchTeamStructure(bData).catch(() => {});
 
       // Save conformed system into local projects history registry + PostgreSQL
       const projName = projectName || (locale === "ar" ? "نظام مجمع سيادي" : "Sovereign Conformed System");
@@ -1236,7 +1358,7 @@ export default function App() {
             <div className="leading-none">
               <div className="flex items-center gap-1.5">
                 <span className="text-[13px] font-bold text-white tracking-tight font-mono">CAEOS</span>
-                <span className="text-[9px] bg-emerald-500/12 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 font-mono font-bold tracking-widest uppercase">v1.4</span>
+                <span className="text-[9px] bg-emerald-500/12 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 font-mono font-bold tracking-widest uppercase">v1.5</span>
                 <span className="hidden lg:inline text-[9px] text-gray-600 font-mono uppercase tracking-widest">2026</span>
               </div>
               <p className="text-[10px] text-emerald-400/50 mt-0.5 hidden sm:block" style={{fontFamily:"Tajawal,sans-serif", fontWeight:500}}>
@@ -1269,6 +1391,17 @@ export default function App() {
 
           {/* RIGHT — Controls */}
           <div className="flex items-center gap-1.5 shrink-0">
+            {/* Export Command Center Button */}
+            {(blueprint || constitution) && (
+              <button
+                onClick={() => setShowExportCenter(true)}
+                title={locale === "ar" ? "مركز التصدير (E)" : "Export Command Center (E)"}
+                className="h-8 px-2 rounded-lg bg-[#0b1222]/80 hover:bg-emerald-950/40 border border-emerald-900/30 text-emerald-400 flex items-center gap-1 transition-all active:scale-95 text-[10px] font-mono font-bold"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Export</span>
+              </button>
+            )}
             {/* Music Engine */}
             <ZenAudioEngine locale={locale} />
 
@@ -1901,7 +2034,7 @@ export default function App() {
                 {/* Badge */}
                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/8 text-emerald-400 font-mono text-[11px] mb-5 animate-fade-down shimmer">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>{locale === "ar" ? "نظام حوكمة الذكاء الاصطناعي الدستوري · v1.4" : "Constitutional AI Governance System · v1.4"}</span>
+                  <span>{locale === "ar" ? "نظام حوكمة الذكاء الاصطناعي الدستوري · v1.5" : "Constitutional AI Governance System · v1.5"}</span>
                   <Sparkles className="h-3 w-3 opacity-70" />
                 </div>
 
@@ -2793,6 +2926,99 @@ export default function App() {
                   locale={locale}
                 />
               </ErrorBoundary>
+
+              {/* ── v1.5: Team Structure AI ── */}
+              {(loadingTeam || teamStructure) && (
+                <div className="bg-[#09101f] border border-emerald-950/40 rounded-xl p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-xs text-emerald-400 font-mono uppercase tracking-widest block">Team Intelligence · AI Generated</span>
+                      <h3 className="text-lg font-bold text-white mt-0.5">
+                        {locale === "ar" ? "هيكل الفريق المقترح" : "Recommended Team Structure"}
+                      </h3>
+                    </div>
+                    {!loadingTeam && teamStructure?.totalHeadcount && (
+                      <div className="text-right">
+                        <span className="text-[10px] text-gray-500 font-mono uppercase">Headcount</span>
+                        <div className="text-2xl font-black text-emerald-400 font-mono">{teamStructure.totalHeadcount}</div>
+                      </div>
+                    )}
+                  </div>
+
+                  {loadingTeam && (
+                    <div className="flex items-center gap-3 py-8 justify-center text-sm text-gray-500 font-mono">
+                      <RefreshCw className="h-4 w-4 animate-spin text-emerald-400" />
+                      <span>{locale === "ar" ? "جاري تحليل هيكل الفريق..." : "Analyzing team structure..."}</span>
+                    </div>
+                  )}
+
+                  {!loadingTeam && teamStructure?.roles && (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {teamStructure.roles.map((role: any, rIdx: number) => {
+                          const palette = [
+                            { bg: "bg-emerald-500/10", border: "border-emerald-500/20", text: "text-emerald-400" },
+                            { bg: "bg-blue-500/10",    border: "border-blue-500/20",    text: "text-blue-400" },
+                            { bg: "bg-purple-500/10",  border: "border-purple-500/20",  text: "text-purple-400" },
+                            { bg: "bg-amber-500/10",   border: "border-amber-500/20",   text: "text-amber-400" },
+                            { bg: "bg-rose-500/10",    border: "border-rose-500/20",    text: "text-rose-400" },
+                            { bg: "bg-teal-500/10",    border: "border-teal-500/20",    text: "text-teal-400" },
+                          ][rIdx % 6];
+                          return (
+                            <div key={rIdx} className={`rounded-xl p-4 border ${palette.border} ${palette.bg} space-y-2`}>
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <div className={`text-xs font-bold font-mono ${palette.text}`}>
+                                    {locale === "ar" ? (role.titleAr || role.title) : role.title}
+                                  </div>
+                                  <div className="text-[10px] text-gray-500 font-mono mt-0.5">
+                                    ×{role.count} · Priority {role.priority}
+                                  </div>
+                                </div>
+                                <div className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${palette.border} ${palette.text} shrink-0 whitespace-nowrap`}>
+                                  {role.salaryRangeUSD}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                {(role.skills || []).slice(0, 4).map((skill: string, sIdx: number) => (
+                                  <span key={sIdx} className="text-[8px] px-1.5 py-0.5 rounded bg-white/5 text-gray-400 font-mono border border-white/10">
+                                    {skill}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {(teamStructure.summaryAr || teamStructure.summaryEn) && (
+                        <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-[11px] text-emerald-300 font-mono leading-relaxed">
+                          <span className="font-bold">💡 </span>
+                          {locale === "ar" ? teamStructure.summaryAr : teamStructure.summaryEn}
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-6 pt-2 border-t border-emerald-950/30 text-[11px] font-mono text-gray-500">
+                        {teamStructure.estimatedMonthlySalaryUSD > 0 && (
+                          <span>
+                            <span className="text-emerald-400 font-bold">${teamStructure.estimatedMonthlySalaryUSD.toLocaleString()}</span>
+                            <span>/mo est.</span>
+                          </span>
+                        )}
+                        {teamStructure.timelineWeeks && (
+                          <span>
+                            <span className="text-blue-400 font-bold">{teamStructure.timelineWeeks}wk</span>
+                            <span> to assemble</span>
+                          </span>
+                        )}
+                        {teamStructure.hiringOrder?.length > 0 && (
+                          <span className="text-gray-600">Hire: {(locale === "ar" ? teamStructure.hiringOrderAr : teamStructure.hiringOrder)?.slice(0, 3).join(" → ")}</span>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
 
               {/* ── Phase 9F: Constitutional Drift Detector ── */}
               {constitution?.laws?.length > 0 && (
@@ -3771,6 +3997,121 @@ export default function App() {
             onClose={() => setShowTutorialModal(false)}
           />
         </Suspense>
+      )}
+
+      {/* ── v1.5: Export Command Center Modal ── */}
+      {showExportCenter && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          onClick={() => setShowExportCenter(false)}
+        >
+          <div
+            className="bg-[#08111e] border border-emerald-900/50 rounded-2xl p-6 w-full max-w-lg shadow-[0_0_60px_rgba(16,185,129,0.08)]"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h2 className="text-base font-bold text-white font-mono flex items-center gap-2">
+                  <Upload className="h-4 w-4 text-emerald-400" />
+                  Export Command Center
+                </h2>
+                <p className="text-[11px] text-gray-500 font-mono mt-0.5">
+                  {locale === "ar" ? "كل تصديرات المشروع في مكان واحد · E لفتح/إغلاق" : "All project exports in one place · press E to toggle"}
+                </p>
+              </div>
+              <button onClick={() => setShowExportCenter(false)} className="h-7 w-7 rounded-lg border border-emerald-900/40 bg-emerald-950/30 text-gray-400 hover:text-white flex items-center justify-center cursor-pointer transition-all">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {/* ZIP */}
+              <button
+                onClick={() => { exportProjectZip(); setShowExportCenter(false); }}
+                disabled={!blueprint || !constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-emerald-900/30 bg-emerald-500/5 hover:bg-emerald-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer group"
+              >
+                <PackageOpen className="h-5 w-5 text-emerald-400 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold text-white font-mono">Export ZIP</div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "كود كامل + CONSTITUTION.md + .caeos" : "Full code + CONSTITUTION.md + .caeos"}</div>
+                </div>
+                {(!blueprint || !constitution) && <span className="text-[9px] text-gray-600 font-mono shrink-0">Pipeline incomplete</span>}
+              </button>
+
+              {/* PDF */}
+              <button
+                onClick={() => { window.print(); setShowExportCenter(false); }}
+                disabled={!blueprint}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-blue-900/30 bg-blue-500/5 hover:bg-blue-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <FileText className="h-5 w-5 text-blue-400 shrink-0" />
+                <div>
+                  <div className="text-sm font-bold text-white font-mono">Export PDF</div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "تقرير HTML احترافي قابل للطباعة" : "Professional print-optimized report"}</div>
+                </div>
+              </button>
+
+              {/* Markdown */}
+              <button
+                onClick={() => { exportMarkdown(); setShowExportCenter(false); }}
+                disabled={!constitution && !blueprint}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-gray-800/50 bg-gray-500/5 hover:bg-gray-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <FileDown className="h-5 w-5 text-gray-400 shrink-0" />
+                <div>
+                  <div className="text-sm font-bold text-white font-mono">Export Markdown</div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "README.md جاهز للـ GitHub" : "GitHub-ready README.md"}</div>
+                </div>
+              </button>
+
+              {/* JSON Schema */}
+              <button
+                onClick={() => { exportConstitutionJson(); setShowExportCenter(false); }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-blue-900/30 bg-blue-500/5 hover:bg-blue-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <FileJson className="h-5 w-5 text-blue-400 shrink-0" />
+                <div>
+                  <div className="text-sm font-bold text-white font-mono">JSON Schema</div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "constitution.json للـ Zod/ESLint/VSCode" : "constitution.json for Zod / ESLint / VSCode"}</div>
+                </div>
+              </button>
+
+              {/* .cursorrules — NEW */}
+              <button
+                onClick={() => { exportCursorRules(); setShowExportCenter(false); }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-purple-900/30 bg-purple-500/5 hover:bg-purple-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <Bot className="h-5 w-5 text-purple-400 shrink-0" />
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    .cursorrules
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "قوانين Cursor AI مباشرة من الدستور الهندسي" : "Cursor AI rules generated from your constitution"}</div>
+                </div>
+              </button>
+
+              {/* Copilot Instructions — NEW */}
+              <button
+                onClick={() => { exportCopilotInstructions(); setShowExportCenter(false); }}
+                disabled={!constitution}
+                className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-teal-900/30 bg-teal-500/5 hover:bg-teal-500/10 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <GitPullRequest className="h-5 w-5 text-teal-400 shrink-0" />
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-white font-mono flex items-center gap-2">
+                    GitHub Copilot
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30 font-mono">NEW</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500">{locale === "ar" ? "copilot-instructions.md من الدستور مباشرة" : "copilot-instructions.md from your constitution"}</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

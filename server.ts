@@ -2977,6 +2977,72 @@ Return ONLY this JSON:
 });
 
 // ----------------------------------------------------
+// AI TEAM STRUCTURE GENERATOR
+// ----------------------------------------------------
+app.post("/api/ai/team-structure", aiLimiter, async (req, res) => {
+  const { blueprint, decisions, constitution, intent, systemType } = req.body;
+
+  const decisionSummary = (decisions || []).map((d: any) => ({
+    node: d.nodeName || "",
+    recommendation: d.recommendedOption || d.rationaleEn || ""
+  }));
+  const topFolders = (blueprint?.folders || []).slice(0, 10).map((f: any) => f.name || f);
+  const laws = (constitution?.laws || []).map((l: any) => l.titleEn || l.titleAr || "");
+
+  const prompt = `You are a CTO and talent acquisition expert. Based on this software system blueprint, recommend the ideal team structure.
+
+System Type: ${sanitizeInput(systemType || "Web Application", 100)}
+Project Intent: "${sanitizeInput(intent || "", 300)}"
+Architecture Layers: ${JSON.stringify(topFolders)}
+Tech Decisions: ${JSON.stringify(decisionSummary)}
+Constitutional Laws: ${JSON.stringify(laws)}
+
+Return ONLY this JSON (no markdown, no explanation):
+{
+  "roles": [
+    {
+      "title": "Tech Lead / Architect",
+      "titleAr": "قائد التقنية والمعمارية",
+      "count": 1,
+      "priority": 1,
+      "type": "core",
+      "salaryRangeUSD": "8000-12000/mo",
+      "responsibilities": ["Define architecture", "Code reviews", "Tech decisions"],
+      "responsibilitiesAr": ["تحديد المعمارية", "مراجعة الكود", "قرارات تقنية"],
+      "skills": ["Node.js", "System Design", "PostgreSQL"]
+    },
+    {
+      "title": "Backend Engineer",
+      "titleAr": "مهندس باك-إند",
+      "count": 2,
+      "priority": 2,
+      "type": "core",
+      "salaryRangeUSD": "5000-8000/mo",
+      "responsibilities": ["API development", "Database design", "Integration"],
+      "responsibilitiesAr": ["تطوير API", "تصميم قاعدة البيانات", "التكاملات"],
+      "skills": ["Node.js", "PostgreSQL", "REST APIs"]
+    }
+  ],
+  "hiringOrder": ["Tech Lead", "Backend Engineers", "Frontend Engineers", "DevOps", "QA"],
+  "hiringOrderAr": ["قائد التقنية", "مهندسو الباك-إند", "مهندسو الفرونت-إند", "ديف أوبس", "ضمان الجودة"],
+  "totalHeadcount": 6,
+  "estimatedMonthlySalaryUSD": 35000,
+  "summaryAr": "ملخص هيكل الفريق المقترح بالعربية",
+  "summaryEn": "Summary of recommended team structure in English",
+  "timelineWeeks": 12
+}`;
+
+  try {
+    const raw = await callAI(prompt, true);
+    const parsed = resilientJsonParse(raw);
+    res.json({ ...parsed, isBackupMode: false });
+  } catch (error: any) {
+    console.warn("[CAEOS] /api/ai/team-structure error:", error.message);
+    res.status(500).json({ error: "Team structure generation failed", roles: [], totalHeadcount: 0 });
+  }
+});
+
+// ----------------------------------------------------
 // AI INTENT ENHANCER
 // ----------------------------------------------------
 app.post("/api/ai/enhance-intent", aiLimiter, async (req, res) => {

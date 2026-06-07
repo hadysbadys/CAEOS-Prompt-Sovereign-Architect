@@ -2703,6 +2703,65 @@ Return ONLY this JSON:
     res.json(getFallbackCostData(systemType));
   }
 });
+app.post("/api/ai/team-structure", aiLimiter, async (req, res) => {
+  const { blueprint, decisions, constitution, intent, systemType } = req.body;
+  const decisionSummary = (decisions || []).map((d) => ({
+    node: d.nodeName || "",
+    recommendation: d.recommendedOption || d.rationaleEn || ""
+  }));
+  const topFolders = (blueprint?.folders || []).slice(0, 10).map((f) => f.name || f);
+  const laws = (constitution?.laws || []).map((l) => l.titleEn || l.titleAr || "");
+  const prompt = `You are a CTO and talent acquisition expert. Based on this software system blueprint, recommend the ideal team structure.
+
+System Type: ${sanitizeInput(systemType || "Web Application", 100)}
+Project Intent: "${sanitizeInput(intent || "", 300)}"
+Architecture Layers: ${JSON.stringify(topFolders)}
+Tech Decisions: ${JSON.stringify(decisionSummary)}
+Constitutional Laws: ${JSON.stringify(laws)}
+
+Return ONLY this JSON (no markdown, no explanation):
+{
+  "roles": [
+    {
+      "title": "Tech Lead / Architect",
+      "titleAr": "\u0642\u0627\u0626\u062F \u0627\u0644\u062A\u0642\u0646\u064A\u0629 \u0648\u0627\u0644\u0645\u0639\u0645\u0627\u0631\u064A\u0629",
+      "count": 1,
+      "priority": 1,
+      "type": "core",
+      "salaryRangeUSD": "8000-12000/mo",
+      "responsibilities": ["Define architecture", "Code reviews", "Tech decisions"],
+      "responsibilitiesAr": ["\u062A\u062D\u062F\u064A\u062F \u0627\u0644\u0645\u0639\u0645\u0627\u0631\u064A\u0629", "\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0643\u0648\u062F", "\u0642\u0631\u0627\u0631\u0627\u062A \u062A\u0642\u0646\u064A\u0629"],
+      "skills": ["Node.js", "System Design", "PostgreSQL"]
+    },
+    {
+      "title": "Backend Engineer",
+      "titleAr": "\u0645\u0647\u0646\u062F\u0633 \u0628\u0627\u0643-\u0625\u0646\u062F",
+      "count": 2,
+      "priority": 2,
+      "type": "core",
+      "salaryRangeUSD": "5000-8000/mo",
+      "responsibilities": ["API development", "Database design", "Integration"],
+      "responsibilitiesAr": ["\u062A\u0637\u0648\u064A\u0631 API", "\u062A\u0635\u0645\u064A\u0645 \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A", "\u0627\u0644\u062A\u0643\u0627\u0645\u0644\u0627\u062A"],
+      "skills": ["Node.js", "PostgreSQL", "REST APIs"]
+    }
+  ],
+  "hiringOrder": ["Tech Lead", "Backend Engineers", "Frontend Engineers", "DevOps", "QA"],
+  "hiringOrderAr": ["\u0642\u0627\u0626\u062F \u0627\u0644\u062A\u0642\u0646\u064A\u0629", "\u0645\u0647\u0646\u062F\u0633\u0648 \u0627\u0644\u0628\u0627\u0643-\u0625\u0646\u062F", "\u0645\u0647\u0646\u062F\u0633\u0648 \u0627\u0644\u0641\u0631\u0648\u0646\u062A-\u0625\u0646\u062F", "\u062F\u064A\u0641 \u0623\u0648\u0628\u0633", "\u0636\u0645\u0627\u0646 \u0627\u0644\u062C\u0648\u062F\u0629"],
+  "totalHeadcount": 6,
+  "estimatedMonthlySalaryUSD": 35000,
+  "summaryAr": "\u0645\u0644\u062E\u0635 \u0647\u064A\u0643\u0644 \u0627\u0644\u0641\u0631\u064A\u0642 \u0627\u0644\u0645\u0642\u062A\u0631\u062D \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629",
+  "summaryEn": "Summary of recommended team structure in English",
+  "timelineWeeks": 12
+}`;
+  try {
+    const raw = await callAI(prompt, true);
+    const parsed = resilientJsonParse(raw);
+    res.json({ ...parsed, isBackupMode: false });
+  } catch (error) {
+    console.warn("[CAEOS] /api/ai/team-structure error:", error.message);
+    res.status(500).json({ error: "Team structure generation failed", roles: [], totalHeadcount: 0 });
+  }
+});
 app.post("/api/ai/enhance-intent", aiLimiter, async (req, res) => {
   const { intent, systemType, locale } = req.body;
   if (!intent || typeof intent !== "string") {
