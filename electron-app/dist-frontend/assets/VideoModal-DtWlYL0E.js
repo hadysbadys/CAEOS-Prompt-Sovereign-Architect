@@ -1,4 +1,4 @@
-import{v as i,t as e,u as c,m as j,r as O,V as U,l as ce,a as M,j as z,P as de,g as Z,A as G,d as y,e as q,k as J,o as W,Z as X,b as Q,X as ue}from"./index-B_kjRwJn.js";import{P as xe}from"./pause-Bvt3pWH9.js";const pe=`كايئوس — نظام حوكمة الذكاء الاصطناعي الدستوري.
+import{v as i,t as e,u as c,m as j,r as O,V as U,l as ce,a as M,j as z,P as de,g as Z,A as G,d as y,e as q,k as J,o as W,Z as X,b as Q,X as ue}from"./index-M9-7KlOe.js";import{P as xe}from"./pause-DOAkNbfx.js";const pe=`كايئوس — نظام حوكمة الذكاء الاصطناعي الدستوري.
 هل سبق أن كتبت كوداً رائعاً... ثم اكتشفت أن فريقك كسر كل مبدأ هندسي وضعته؟
 مع كايئوس، هذا لن يحدث أبداً.
 أدخل فكرتك. يحللها الذكاء الاصطناعي. يستجوبك بأسئلة مصيرية.

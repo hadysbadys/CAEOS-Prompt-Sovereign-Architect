@@ -24,6 +24,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 // server.ts
 var import_express = __toESM(require("express"), 1);
 var import_path = __toESM(require("path"), 1);
+var import_fs = __toESM(require("fs"), 1);
 var import_dotenv = __toESM(require("dotenv"), 1);
 var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
 var import_pg = __toESM(require("pg"), 1);
@@ -49,20 +50,46 @@ var DASHSCOPE_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1
 var QWEN_MODEL = "qwen3-max";
 var TTS_ELEVENLABS_DEFAULT_VOICE = "pNInz6obpgDQGcFmaJgB";
 var GEMINI_TTS_DEFAULT_VOICE = "Charon";
+var LOCAL_SETTINGS_FILE = import_path.default.join(process.cwd(), "caeos-settings.json");
+function readLocalSettings() {
+  try {
+    if (import_fs.default.existsSync(LOCAL_SETTINGS_FILE)) {
+      const raw = import_fs.default.readFileSync(LOCAL_SETTINGS_FILE, "utf-8");
+      return JSON.parse(raw);
+    }
+  } catch (_) {
+  }
+  return {};
+}
+function writeLocalSettings(data) {
+  try {
+    import_fs.default.writeFileSync(LOCAL_SETTINGS_FILE, JSON.stringify(data, null, 2), "utf-8");
+  } catch (err) {
+    console.warn("[Settings] Could not write caeos-settings.json:", err.message);
+  }
+}
 var DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY || "";
 var TTS_GOOGLE_KEY = process.env.GOOGLE_TTS_KEY || "";
 var TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "";
 var GITHUB_TOKEN_OVERRIDE = "";
 async function loadKeyOverridesFromDB() {
+  const local = readLocalSettings();
+  if (Object.keys(local).length > 0) {
+    if (local.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = local.dashscopeApiKeyOverride;
+    if (local.googleTtsKeyOverride) TTS_GOOGLE_KEY = local.googleTtsKeyOverride;
+    if (local.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = local.elevenLabsKeyOverride;
+    if (local.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = local.githubTokenOverride;
+    console.log("[Settings] Key overrides loaded from caeos-settings.json.");
+  }
   try {
     const result = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
     if (result.rows.length > 0) {
       const s = result.rows[0].settings || {};
-      if (s.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = s.dashscopeApiKeyOverride;
-      if (s.googleTtsKeyOverride) TTS_GOOGLE_KEY = s.googleTtsKeyOverride;
-      if (s.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = s.elevenLabsKeyOverride;
-      if (s.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = s.githubTokenOverride;
-      console.log("[Settings] Key overrides loaded from DB.");
+      if (!local.dashscopeApiKeyOverride && s.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = s.dashscopeApiKeyOverride;
+      if (!local.googleTtsKeyOverride && s.googleTtsKeyOverride) TTS_GOOGLE_KEY = s.googleTtsKeyOverride;
+      if (!local.elevenLabsKeyOverride && s.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = s.elevenLabsKeyOverride;
+      if (!local.githubTokenOverride && s.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = s.githubTokenOverride;
+      if (Object.keys(s).length > 0) console.log("[Settings] Additional key overrides loaded from DB.");
     }
   } catch (_) {
   }
@@ -1597,15 +1624,20 @@ app.post("/api/settings/backup", (req, res) => {
 });
 app.get("/api/settings", async (_req, res) => {
   try {
-    const result = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
-    const s = result.rows[0]?.settings || {};
+    const localS = readLocalSettings();
+    let s = { ...localS };
+    try {
+      const result = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
+      const dbS = result.rows[0]?.settings || {};
+      s = { ...dbS, ...localS };
+    } catch (_) {
+    }
     const masked = {
       ...s,
       dashscopeApiKeyOverride: s.dashscopeApiKeyOverride ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "",
       googleTtsKeyOverride: s.googleTtsKeyOverride ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "",
       elevenLabsKeyOverride: s.elevenLabsKeyOverride ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "",
       githubTokenOverride: s.githubTokenOverride ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "",
-      // Flags so UI knows which keys are configured
       hasDashscopeKey: !!s.dashscopeApiKeyOverride || !!process.env.DASHSCOPE_API_KEY,
       hasGoogleTtsKey: !!s.googleTtsKeyOverride || !!process.env.GOOGLE_TTS_KEY,
       hasElevenLabsKey: !!s.elevenLabsKeyOverride || !!process.env.ELEVENLABS_KEY,
@@ -1619,20 +1651,30 @@ app.get("/api/settings", async (_req, res) => {
 app.post("/api/settings", async (req, res) => {
   try {
     const incoming = req.body;
-    const existing = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
-    const current = existing.rows[0]?.settings || {};
     const MASK = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
     const keyFields = ["dashscopeApiKeyOverride", "googleTtsKeyOverride", "elevenLabsKeyOverride", "githubTokenOverride"];
+    const localCurrent = readLocalSettings();
+    let dbCurrent = {};
+    try {
+      const existing = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
+      dbCurrent = existing.rows[0]?.settings || {};
+    } catch (_) {
+    }
+    const current = { ...dbCurrent, ...localCurrent };
     const merged = { ...current, ...incoming };
     for (const field of keyFields) {
       if (incoming[field] === MASK || incoming[field] === "") {
         merged[field] = current[field] || "";
       }
     }
-    await dbQuery(
-      "UPDATE app_settings SET settings = $1::jsonb, updated_at = NOW() WHERE id = 1",
-      [JSON.stringify(merged)]
-    );
+    writeLocalSettings(merged);
+    try {
+      await dbQuery(
+        "UPDATE app_settings SET settings = $1::jsonb, updated_at = NOW() WHERE id = 1",
+        [JSON.stringify(merged)]
+      );
+    } catch (_) {
+    }
     if (merged.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = merged.dashscopeApiKeyOverride;
     else DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY || "";
     if (merged.googleTtsKeyOverride) TTS_GOOGLE_KEY = merged.googleTtsKeyOverride;
@@ -1641,7 +1683,7 @@ app.post("/api/settings", async (req, res) => {
     else TTS_ELEVENLABS_KEY = process.env.ELEVENLABS_KEY || "";
     if (merged.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = merged.githubTokenOverride;
     else GITHUB_TOKEN_OVERRIDE = "";
-    console.log("[Settings] Settings saved and keys reloaded.");
+    console.log("[Settings] Settings saved to caeos-settings.json and keys reloaded.");
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

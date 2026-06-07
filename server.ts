@@ -1,5 +1,6 @@
 import express from "express";
 import path from "path";
+import fs from "fs";
 import dotenv from "dotenv";
 import rateLimit from "express-rate-limit";
 import pkg from "pg";
@@ -83,26 +84,59 @@ const GEMINI_TTS_VOICES: Record<string, string> = {
 };
 const GEMINI_TTS_DEFAULT_VOICE = "Charon"; // Deep male, best for Arabic narration
 
-// ─── RUNTIME KEY OVERRIDES (loaded from DB app_settings at startup) ───────────
+// ─── LOCAL SETTINGS FILE (portable across environments) ───────────────────────
+// Stored in ./caeos-settings.json — moves with the project, works without DB.
+const LOCAL_SETTINGS_FILE = path.join(process.cwd(), "caeos-settings.json");
+
+function readLocalSettings(): Record<string, any> {
+  try {
+    if (fs.existsSync(LOCAL_SETTINGS_FILE)) {
+      const raw = fs.readFileSync(LOCAL_SETTINGS_FILE, "utf-8");
+      return JSON.parse(raw);
+    }
+  } catch (_) {}
+  return {};
+}
+
+function writeLocalSettings(data: Record<string, any>): void {
+  try {
+    fs.writeFileSync(LOCAL_SETTINGS_FILE, JSON.stringify(data, null, 2), "utf-8");
+  } catch (err: any) {
+    console.warn("[Settings] Could not write caeos-settings.json:", err.message);
+  }
+}
+
+// ─── RUNTIME KEY OVERRIDES (loaded from local file + DB at startup) ───────────
 let DASHSCOPE_API_KEY: string = process.env.DASHSCOPE_API_KEY || "";
 let TTS_GOOGLE_KEY: string = process.env.GOOGLE_TTS_KEY || "";
 let TTS_ELEVENLABS_KEY: string = process.env.ELEVENLABS_KEY || "";
 let GITHUB_TOKEN_OVERRIDE: string = "";
 
-// Load DB-stored key overrides — called after DB init
+// Load overrides: local file takes priority over DB (more portable)
 async function loadKeyOverridesFromDB() {
+  // 1. Try local file first
+  const local = readLocalSettings();
+  if (Object.keys(local).length > 0) {
+    if (local.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = local.dashscopeApiKeyOverride;
+    if (local.googleTtsKeyOverride) TTS_GOOGLE_KEY = local.googleTtsKeyOverride;
+    if (local.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = local.elevenLabsKeyOverride;
+    if (local.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = local.githubTokenOverride;
+    console.log("[Settings] Key overrides loaded from caeos-settings.json.");
+  }
+  // 2. DB as secondary source (only fills gaps the local file doesn't cover)
   try {
     const result = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
     if (result.rows.length > 0) {
       const s = result.rows[0].settings || {};
-      if (s.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = s.dashscopeApiKeyOverride;
-      if (s.googleTtsKeyOverride) TTS_GOOGLE_KEY = s.googleTtsKeyOverride;
-      if (s.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = s.elevenLabsKeyOverride;
-      if (s.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = s.githubTokenOverride;
-      console.log("[Settings] Key overrides loaded from DB.");
+      // Only use DB value if local file didn't already set it
+      if (!local.dashscopeApiKeyOverride && s.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = s.dashscopeApiKeyOverride;
+      if (!local.googleTtsKeyOverride && s.googleTtsKeyOverride) TTS_GOOGLE_KEY = s.googleTtsKeyOverride;
+      if (!local.elevenLabsKeyOverride && s.elevenLabsKeyOverride) TTS_ELEVENLABS_KEY = s.elevenLabsKeyOverride;
+      if (!local.githubTokenOverride && s.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = s.githubTokenOverride;
+      if (Object.keys(s).length > 0) console.log("[Settings] Additional key overrides loaded from DB.");
     }
   } catch (_) {
-    // table may not exist yet on first run — will be created in initializeDatabase
+    // DB not available (Electron offline mode) — local file covers this
   }
 }
 
@@ -1724,8 +1758,15 @@ app.post("/api/settings/backup", (req, res) => {
 // GET /api/settings — returns current settings (API keys are masked)
 app.get("/api/settings", async (_req, res) => {
   try {
-    const result = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
-    const s = result.rows[0]?.settings || {};
+    // Merge: local file (primary) + DB (secondary)
+    const localS = readLocalSettings();
+    let s: Record<string, any> = { ...localS };
+    try {
+      const result = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
+      const dbS = result.rows[0]?.settings || {};
+      // DB fills any gaps not in local file
+      s = { ...dbS, ...localS };
+    } catch (_) {}
     // Mask key values — send boolean indicating whether key is set
     const masked = {
       ...s,
@@ -1733,7 +1774,6 @@ app.get("/api/settings", async (_req, res) => {
       googleTtsKeyOverride: s.googleTtsKeyOverride ? "••••••••••••••••" : "",
       elevenLabsKeyOverride: s.elevenLabsKeyOverride ? "••••••••••••••••" : "",
       githubTokenOverride: s.githubTokenOverride ? "••••••••••••••••" : "",
-      // Flags so UI knows which keys are configured
       hasDashscopeKey: !!s.dashscopeApiKeyOverride || !!process.env.DASHSCOPE_API_KEY,
       hasGoogleTtsKey: !!s.googleTtsKeyOverride || !!process.env.GOOGLE_TTS_KEY,
       hasElevenLabsKey: !!s.elevenLabsKeyOverride || !!process.env.ELEVENLABS_KEY,
@@ -1749,12 +1789,18 @@ app.get("/api/settings", async (_req, res) => {
 app.post("/api/settings", async (req, res) => {
   try {
     const incoming = req.body as Record<string, any>;
-    // Load existing settings first so we don't overwrite keys with masked values
-    const existing = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
-    const current: Record<string, any> = existing.rows[0]?.settings || {};
-
     const MASK = "••••••••••••••••";
     const keyFields = ["dashscopeApiKeyOverride", "googleTtsKeyOverride", "elevenLabsKeyOverride", "githubTokenOverride"];
+
+    // Load existing: local file (primary) then DB
+    const localCurrent = readLocalSettings();
+    let dbCurrent: Record<string, any> = {};
+    try {
+      const existing = await dbQuery("SELECT settings FROM app_settings WHERE id = 1");
+      dbCurrent = existing.rows[0]?.settings || {};
+    } catch (_) {}
+    const current: Record<string, any> = { ...dbCurrent, ...localCurrent };
+
     const merged: Record<string, any> = { ...current, ...incoming };
     // Preserve existing key if the incoming value is masked or empty
     for (const field of keyFields) {
@@ -1763,10 +1809,16 @@ app.post("/api/settings", async (req, res) => {
       }
     }
 
-    await dbQuery(
-      "UPDATE app_settings SET settings = $1::jsonb, updated_at = NOW() WHERE id = 1",
-      [JSON.stringify(merged)]
-    );
+    // ① Save to local file first (portable, works offline)
+    writeLocalSettings(merged);
+
+    // ② Save to DB as backup (best-effort)
+    try {
+      await dbQuery(
+        "UPDATE app_settings SET settings = $1::jsonb, updated_at = NOW() WHERE id = 1",
+        [JSON.stringify(merged)]
+      );
+    } catch (_) {}
 
     // Reload key overrides into memory immediately
     if (merged.dashscopeApiKeyOverride) DASHSCOPE_API_KEY = merged.dashscopeApiKeyOverride;
@@ -1778,7 +1830,7 @@ app.post("/api/settings", async (req, res) => {
     if (merged.githubTokenOverride) GITHUB_TOKEN_OVERRIDE = merged.githubTokenOverride;
     else GITHUB_TOKEN_OVERRIDE = "";
 
-    console.log("[Settings] Settings saved and keys reloaded.");
+    console.log("[Settings] Settings saved to caeos-settings.json and keys reloaded.");
     res.json({ success: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
