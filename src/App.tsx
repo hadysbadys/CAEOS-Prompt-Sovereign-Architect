@@ -64,6 +64,7 @@ import { OnboardingGuide } from "./components/OnboardingGuide";
 import { IntentComposer } from "./components/IntentComposer";
 import { QuickTemplates } from "./components/QuickTemplates";
 import { ProjectsDashboard } from "./components/ProjectsDashboard";
+import { ConstitutionStrengthMeter } from "./components/ConstitutionStrengthMeter";
 
 // ── Lazy imports (heavy components — loaded on demand) ──
 const ArchitectureGraph   = lazy(() => import("./components/ArchitectureGraph").then(m => ({ default: m.ArchitectureGraph })));
@@ -199,6 +200,13 @@ export default function App() {
   // Phase 9: Starter export
   const [exportingStarter, setExportingStarter] = useState<boolean>(false);
 
+  // Pipeline State Persistence — resume session
+  const [showResumeBar, setShowResumeBar] = useState<boolean>(false);
+  const [savedSession, setSavedSession] = useState<any>(null);
+
+  // New Project confirmation dialog
+  const [showNewProjectDialog, setShowNewProjectDialog] = useState<boolean>(false);
+
   // Constitution Versioning
   const [constitutionVersions, setConstitutionVersions] = useState<any[]>([]);
   const [showVersionHistory, setShowVersionHistory] = useState<boolean>(false);
@@ -241,6 +249,58 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("caeos_dark_mode", String(darkMode));
   }, [darkMode]);
+
+  // ── Pipeline State: Check for saved session on mount ──
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("caeos_pipeline_session");
+      if (!raw) return;
+      const session = JSON.parse(raw);
+      if (session && session.currentStep > 0 && session.rawIntent) {
+        setSavedSession(session);
+        setShowResumeBar(true);
+      }
+    } catch {}
+  }, []);
+
+  // ── Pipeline State: Auto-save on every meaningful change ──
+  useEffect(() => {
+    if (currentStep === 0 && !analysis) return;
+    try {
+      const session = {
+        currentStep, rawIntent, projectName, systemType,
+        analysis, questions, answers, decisions, constitution, blueprint, forecast, ratified,
+        savedAt: new Date().toISOString(),
+      };
+      localStorage.setItem("caeos_pipeline_session", JSON.stringify(session));
+    } catch {}
+  }, [currentStep, rawIntent, projectName, systemType, analysis, questions, answers, decisions, constitution, blueprint, forecast, ratified]);
+
+  // ── Resume saved session ──
+  const resumeSession = () => {
+    if (!savedSession) return;
+    setRawIntent(savedSession.rawIntent || "");
+    setProjectName(savedSession.projectName || "");
+    setSystemType(savedSession.systemType || "Marketplace");
+    setAnalysis(savedSession.analysis || null);
+    setQuestions(savedSession.questions || []);
+    setAnswers(savedSession.answers || {});
+    setDecisions(savedSession.decisions || []);
+    setConstitution(savedSession.constitution || null);
+    setBlueprint(savedSession.blueprint || null);
+    setForecast(savedSession.forecast || null);
+    setRatified(savedSession.ratified || false);
+    setCurrentStep(savedSession.currentStep || 0);
+    setShowResumeBar(false);
+    addToast('success', locale === "ar" ? "✓ تم استئناف جلسة العمل السابقة" : "✓ Previous session restored");
+  };
+
+  // ── Discard saved session ──
+  const discardSession = () => {
+    localStorage.removeItem("caeos_pipeline_session");
+    setShowResumeBar(false);
+    setSavedSession(null);
+  };
 
   // ── Keyboard shortcuts ──
   useEffect(() => {
@@ -1017,6 +1077,16 @@ export default function App() {
     setForecast(null);
     setProjectName("");
     setSystemType("Marketplace");
+    setRawIntent("");
+    localStorage.removeItem("caeos_pipeline_session");
+  };
+
+  const handleNewProject = () => {
+    if (currentStep > 0 || analysis) {
+      setShowNewProjectDialog(true);
+    } else {
+      clearAllGoBack();
+    }
   };
 
   return (
@@ -1106,6 +1176,17 @@ export default function App() {
               ?
             </button>
 
+            {/* ＋ New Project */}
+            <button
+              onClick={handleNewProject}
+              title={locale === "ar" ? "مشروع جديد" : "New Project"}
+              className="h-8 px-2.5 rounded-lg border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-400/50 flex items-center gap-1.5 transition-all active:scale-95 text-[10px] font-bold uppercase tracking-wide"
+              style={{ background: "rgba(16,185,129,0.06)" }}
+            >
+              <span style={{ fontSize: 14, lineHeight: 1 }}>＋</span>
+              <span className="hidden sm:inline">{locale === "ar" ? "جديد" : "New"}</span>
+            </button>
+
             {/* Settings */}
             <button
               id="btn_settings_open"
@@ -1119,6 +1200,101 @@ export default function App() {
 
         </div>
       </header>
+
+      {/* ── Resume Session Banner ── */}
+      <AnimatePresence>
+        {showResumeBar && savedSession && (
+          <motion.div
+            initial={{ opacity: 0, y: -40 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -40 }}
+            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            style={{
+              background: "linear-gradient(90deg,rgba(16,185,129,0.12) 0%,rgba(6,182,212,0.08) 100%)",
+              borderBottom: "1px solid rgba(16,185,129,0.2)",
+              padding: "10px 24px",
+              display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap",
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <span style={{ fontSize: 18 }}>💾</span>
+              <div>
+                <p style={{ color: "#00e5a0", fontSize: 12, fontWeight: 700, fontFamily: "Tajawal,sans-serif" }}>
+                  {locale === "ar" ? "جلسة عمل محفوظة — هل تريد الاستكمال؟" : "Saved session found — want to continue?"}
+                </p>
+                <p style={{ color: "#4a7c6b", fontSize: 11, fontFamily: "Tajawal,sans-serif" }}>
+                  {savedSession.projectName && `${locale === "ar" ? "المشروع: " : "Project: "}${savedSession.projectName} · `}
+                  {locale === "ar" ? `المرحلة ${savedSession.currentStep} من 5` : `Stage ${savedSession.currentStep} of 5`}
+                  {savedSession.savedAt && ` · ${new Date(savedSession.savedAt).toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-US")}`}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={resumeSession}
+                style={{ background: "#00e5a0", color: "#000", fontWeight: 700, fontSize: 12, padding: "6px 16px", borderRadius: 8, border: "none", cursor: "pointer", fontFamily: "Tajawal,sans-serif" }}
+              >
+                {locale === "ar" ? "✓ استكمال" : "✓ Resume"}
+              </button>
+              <button
+                onClick={discardSession}
+                style={{ background: "rgba(255,255,255,0.06)", color: "#888", fontSize: 12, padding: "6px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", cursor: "pointer", fontFamily: "Tajawal,sans-serif" }}
+              >
+                {locale === "ar" ? "تجاهل" : "Dismiss"}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── New Project Confirmation Dialog ── */}
+      <AnimatePresence>
+        {showNewProjectDialog && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center"
+            style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(6px)" }}
+            onClick={e => e.target === e.currentTarget && setShowNewProjectDialog(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              style={{
+                background: "linear-gradient(145deg,#0e1422,#080c14)",
+                border: "1px solid rgba(16,185,129,0.2)",
+                borderRadius: 16, padding: "28px 32px", maxWidth: 440, width: "90%", textAlign: "center",
+              }}
+            >
+              <div style={{ fontSize: 40, marginBottom: 12 }}>🔄</div>
+              <h3 style={{ color: "#fff", fontSize: 16, fontWeight: 800, fontFamily: "Tajawal,sans-serif", marginBottom: 8 }}>
+                {locale === "ar" ? "بدء مشروع جديد" : "Start New Project"}
+              </h3>
+              <p style={{ color: "#6b8c7a", fontSize: 13, fontFamily: "Tajawal,sans-serif", lineHeight: 1.6, marginBottom: 24 }}>
+                {locale === "ar"
+                  ? "ستُحذف جميع بيانات المشروع الحالي من الذاكرة المؤقتة. إذا كنت قد أكملت الدستور، فهو محفوظ في قاعدة البيانات."
+                  : "All current pipeline data will be cleared from memory. If you completed the constitution, it's already saved in the database."}
+              </p>
+              <div className="flex gap-3 justify-center">
+                <button
+                  onClick={() => { clearAllGoBack(); setShowNewProjectDialog(false); addToast('info', locale === "ar" ? "تم مسح المشروع — ابدأ مشروعاً جديداً" : "Project cleared — start a new one"); }}
+                  style={{ background: "#ef4444", color: "#fff", fontWeight: 700, fontSize: 13, padding: "9px 20px", borderRadius: 8, border: "none", cursor: "pointer", fontFamily: "Tajawal,sans-serif" }}
+                >
+                  {locale === "ar" ? "🗑️ ابدأ من جديد" : "🗑️ Start Fresh"}
+                </button>
+                <button
+                  onClick={() => setShowNewProjectDialog(false)}
+                  style={{ background: "rgba(255,255,255,0.06)", color: "#aaa", fontSize: 13, padding: "9px 20px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", cursor: "pointer", fontFamily: "Tajawal,sans-serif" }}
+                >
+                  {locale === "ar" ? "إلغاء" : "Cancel"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* PIPELINE LANDSCAPE STEP TRACKER */}
       {currentStep > 0 && (
@@ -2101,6 +2277,9 @@ export default function App() {
                 })}
               </div>
             </div>
+
+            {/* ── Constitution Strength Meter ── */}
+            <ConstitutionStrengthMeter constitution={constitution} locale={locale} />
 
             {/* Real-time Side-by-Side AI Constitution Comparison Sandbox */}
             <div className="pt-4" id="ai_constitution_comparison_row">
