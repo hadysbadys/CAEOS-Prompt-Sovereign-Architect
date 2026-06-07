@@ -47,3 +47,9 @@ id = "9epPMzeTvMHSgQDVA_i9E"
 uri = "file://CAEOS-v1.2-Windows.zip"
 type = "unspecified"
 title = "CAEOS v1.2 — Windows (مُصلَّح)"
+
+[[outputs]]
+id = "xWKJTEHbJqQ-mbwJhh31q"
+uri = "file://electron-app/release/CAEOS-1.4.0-win.zip"
+type = "unspecified"
+title = "CAEOS v1.4.0 — Windows Desktop (ZIP)"
