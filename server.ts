@@ -404,43 +404,49 @@ async function synthElevenLabs(cleanText: string, voiceId?: string): Promise<str
   }
 }
 
-async function synthDashScope(cleanText: string, voice?: string): Promise<string> {
+async function synthDashScope(cleanText: string, voice?: string): Promise<string | null> {
   if (!DASHSCOPE_API_KEY) {
-    throw new Error("DashScope TTS: API key not configured");
+    console.warn("[TTS] DashScope: API key not configured — skipping");
+    return null;
   }
-  // Use DashScope native CosyVoice TTS API (NOT the OpenAI-compatible /audio/speech path)
-  // CosyVoice-v1 supports Arabic and multilingual via its multilingual training
   const selectedVoice = voice || "longxiaochun";
-  const resp = await fetch("https://ws-twcxat39x22mi7rg.ap-southeast-1.maas.aliyuncs.com/api/v1/services/aigc/text-to-speech/generation", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${DASHSCOPE_API_KEY}`,
-      "Content-Type": "application/json",
-      "X-DashScope-Async": "disable"
-    },
-    body: JSON.stringify({
-      model: "cosyvoice-v1",
-      input: { text: cleanText },
-      parameters: { voice: selectedVoice, format: "mp3", sample_rate: 22050 }
-    })
-  });
-  if (!resp.ok) {
-    const errBody = await resp.text();
-    throw new Error(`DashScope TTS: ${resp.status} — ${errBody.slice(0, 200)}`);
+  try {
+    // Public DashScope international endpoint (no workspace restriction)
+    const resp = await fetch("https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/text-to-speech/generation", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${DASHSCOPE_API_KEY}`,
+        "Content-Type": "application/json",
+        "X-DashScope-Async": "disable"
+      },
+      body: JSON.stringify({
+        model: "cosyvoice-v1",
+        input: { text: cleanText },
+        parameters: { voice: selectedVoice, format: "mp3", sample_rate: 22050 }
+      })
+    });
+    if (!resp.ok) {
+      const errBody = await resp.text();
+      console.warn(`[TTS] DashScope failed (${resp.status}) — cascading: ${errBody.slice(0, 200)}`);
+      return null;
+    }
+    const data = await resp.json() as any;
+    const audioData = data?.output?.audio;
+    if (!audioData) {
+      console.warn("[TTS] DashScope: no audio in response — cascading");
+      return null;
+    }
+    if (typeof audioData === "string" && audioData.startsWith("http")) {
+      const audioResp = await fetch(audioData);
+      if (!audioResp.ok) { console.warn("[TTS] DashScope audio download failed"); return null; }
+      const buffer = await audioResp.arrayBuffer();
+      return Buffer.from(buffer).toString("base64");
+    }
+    return audioData as string;
+  } catch (err: any) {
+    console.warn("[TTS] DashScope network error — cascading:", err.message);
+    return null;
   }
-  const data = await resp.json() as any;
-  const audioData = data?.output?.audio;
-  if (!audioData) {
-    throw new Error(`DashScope TTS: no audio in response — ${JSON.stringify(data).slice(0, 100)}`);
-  }
-  // Response may be a URL or raw base64
-  if (typeof audioData === "string" && audioData.startsWith("http")) {
-    const audioResp = await fetch(audioData);
-    if (!audioResp.ok) throw new Error(`DashScope TTS audio download failed: ${audioResp.status}`);
-    const buffer = await audioResp.arrayBuffer();
-    return Buffer.from(buffer).toString("base64");
-  }
-  return audioData as string;
 }
 
 // ─── GEMINI TTS (Gemini 2.5 Flash Preview TTS — أطبيعي صوت) ──────────────────
@@ -2200,6 +2206,8 @@ app.post("/api/tts", ttsLimiter, async (req, res) => {
   }
 
   try {
+    const NO_KEY_ERROR = { error: "لا يوجد مفتاح TTS نشط — أضف GEMINI_API_KEY أو ELEVENLABS_KEY في Replit Secrets", missingKeys: true };
+
     // ── "gemini": Gemini Vox primary → ElevenLabs → Google → DashScope ──
     if (provider === "gemini") {
       const geminiAudio = await synthGemini(cleanText, voiceConfig.geminiVoice);
@@ -2207,7 +2215,8 @@ app.post("/api/tts", ttsLimiter, async (req, res) => {
       const elevenAudio = await synthElevenLabs(cleanText, voiceConfig.elevenVoiceId);
       if (elevenAudio) return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs", mimeType: "audio/mp3" });
       const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
-      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      if (dashAudio) return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      return res.status(503).json(NO_KEY_ERROR);
     }
 
     // ── "elevenlabs": ElevenLabs primary → Gemini → DashScope ──
@@ -2217,7 +2226,8 @@ app.post("/api/tts", ttsLimiter, async (req, res) => {
       const geminiAudio = await synthGemini(cleanText, voiceConfig.geminiVoice);
       if (geminiAudio) return res.json({ audioContent: geminiAudio, usedProvider: "gemini", mimeType: "audio/wav" });
       const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
-      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      if (dashAudio) return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      return res.status(503).json(NO_KEY_ERROR);
     }
 
     // ── "google": Google Neural2 primary → Gemini → ElevenLabs → DashScope ──
@@ -2229,13 +2239,15 @@ app.post("/api/tts", ttsLimiter, async (req, res) => {
       const elevenAudio = await synthElevenLabs(cleanText, voiceConfig.elevenVoiceId);
       if (elevenAudio) return res.json({ audioContent: elevenAudio, usedProvider: "elevenlabs", mimeType: "audio/mp3" });
       const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
-      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      if (dashAudio) return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      return res.status(503).json(NO_KEY_ERROR);
     }
 
     // ── "dashscope": Direct DashScope ──
     if (provider === "dashscope") {
       const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
-      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      if (dashAudio) return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      return res.status(503).json({ error: "DashScope TTS غير متاح — تحقق من مفتاح DASHSCOPE_API_KEY في الإعدادات" });
     }
 
     // ── "auto" (default): Gemini → ElevenLabs → Google → DashScope ──
@@ -2247,7 +2259,11 @@ app.post("/api/tts", ttsLimiter, async (req, res) => {
       const googleAudio = await synthGoogle(cleanText, lang, voiceConfig.googleVoice);
       if (googleAudio) return res.json({ audioContent: googleAudio, usedProvider: "google", mimeType: "audio/mp3" });
       const dashAudio = await synthDashScope(cleanText, voiceConfig.dashscopeVoice);
-      return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      if (dashAudio) return res.json({ audioContent: dashAudio, usedProvider: "dashscope", mimeType: "audio/mp3" });
+      return res.status(503).json({
+        error: "لا يوجد مفتاح TTS مُعدٍّ — أضف GEMINI_API_KEY أو ELEVENLABS_KEY أو GOOGLE_TTS_KEY أو DASHSCOPE_API_KEY في إعدادات Replit Secrets",
+        missingKeys: true
+      });
     }
   } catch (err: any) {
     console.error("[TTS] All synthesis engines failed:", err.message || err);
