@@ -59,7 +59,9 @@ import {
   GitFork,
   Scale,
   Gavel,
-  Swords
+  Swords,
+  Dna,
+  Trophy
 } from "lucide-react";
 import {
   IntentAnalysis,
@@ -777,6 +779,24 @@ export default function App() {
               className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-emerald-950/40 border border-emerald-900/30 text-emerald-400/70 hover:text-emerald-300 flex items-center justify-center transition-all active:scale-95 font-mono text-[12px] font-bold"
             >
               ?
+            </button>
+
+            {/* DNA Extractor */}
+            <button
+              onClick={() => setShowDNA(true)}
+              title={locale === "ar" ? "استخرج DNA دستوري من GitHub" : "Extract Constitutional DNA from GitHub"}
+              className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-teal-950/40 border border-teal-900/30 text-teal-400/70 hover:text-teal-300 flex items-center justify-center transition-all active:scale-95"
+            >
+              <Dna className="h-3.5 w-3.5" />
+            </button>
+
+            {/* Leaderboard */}
+            <button
+              onClick={() => setShowLeaderboard(true)}
+              title={locale === "ar" ? "الترتيب العالمي الدستوري" : "Constitutional Leaderboard"}
+              className="h-8 w-8 rounded-lg bg-[#0b1222]/80 hover:bg-yellow-950/40 border border-yellow-900/30 text-yellow-400/70 hover:text-yellow-300 flex items-center justify-center transition-all active:scale-95"
+            >
+              <Trophy className="h-3.5 w-3.5" />
             </button>
 
             {/* ＋ New Project */}

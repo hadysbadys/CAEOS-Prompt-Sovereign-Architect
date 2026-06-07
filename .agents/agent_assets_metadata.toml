@@ -119,3 +119,21 @@ id = "O0nv7Bb_-STg_vgJ4cQQS"
 uri = "file://electron-app/release/CAEOS-v1.9-win.zip"
 type = "unspecified"
 title = "💻 CAEOS Desktop v1.9 — Windows (الإصلاح الكامل)"
+
+[[outputs]]
+id = "11juBtLXfykcwAD0RPV8H"
+uri = "file://CAEOS_REVIEW_V9.md"
+type = "text"
+title = "📊 تقرير المراجعة v9.0 — 90→98/100"
+
+[[outputs]]
+id = "ESkiLetWwREwLhgVWpwUD"
+uri = "file://CAEOS_DEVPLAN_V9.md"
+type = "text"
+title = "🗺️ خطة التطوير v9.0"
+
+[[outputs]]
+id = "gpgTyM47SPniNMaSOWzHf"
+uri = "file://electron-app/release/CAEOS-v2.0-win.zip"
+type = "unspecified"
+title = "💻 CAEOS Desktop v2.0 — Windows (DNA + Leaderboard + إصلاح كامل)"

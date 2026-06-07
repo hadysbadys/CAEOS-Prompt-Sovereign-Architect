@@ -47894,6 +47894,167 @@ Rules:
     });
   }
 });
+app.post("/api/ai/extract-dna", aiLimiter, async (req, res) => {
+  try {
+    const { githubUrl, code, locale = "ar" } = req.body;
+    if (!githubUrl && !code) return res.status(400).json({ error: "githubUrl or code required" });
+    const ck = cacheKey("extract-dna", { githubUrl: githubUrl || "", codeSlice: (code || "").slice(0, 200), locale });
+    const cached2 = cacheGet(ck);
+    if (cached2) return res.json(cached2);
+    let contextBlock = "";
+    if (githubUrl) {
+      const repoPath = githubUrl.replace("https://github.com/", "").replace(/\/$/, "");
+      try {
+        const readmeResp = await fetch(`https://raw.githubusercontent.com/${repoPath}/main/README.md`, { signal: AbortSignal.timeout(5e3) });
+        const pkgResp = await fetch(`https://raw.githubusercontent.com/${repoPath}/main/package.json`, { signal: AbortSignal.timeout(5e3) });
+        const readme = readmeResp.ok ? (await readmeResp.text()).slice(0, 2e3) : "";
+        const pkg = pkgResp.ok ? (await pkgResp.text()).slice(0, 1e3) : "";
+        contextBlock = `GitHub Repo: ${githubUrl}
+
+README:
+${readme}
+
+package.json:
+${pkg}`;
+      } catch {
+        contextBlock = `GitHub Repo: ${githubUrl}
+(Could not fetch files \u2014 infer from URL only)`;
+      }
+    } else {
+      contextBlock = `Raw Code:
+${(code || "").slice(0, 3e3)}`;
+    }
+    const prompt = `You are a senior software architect analyzing source code or project documentation to reverse-engineer its implicit engineering constitution.
+
+SOURCE MATERIAL:
+${contextBlock}
+
+Analyze this and extract a comprehensive engineering constitution. Return ONLY this JSON:
+{
+  "detectedIntent": "One-sentence description of the project's engineering purpose (English)",
+  "detectedIntentAr": "One-sentence description in Arabic",
+  "confidence": 85,
+  "detectedStack": ["TypeScript", "React", "PostgreSQL"],
+  "detectedDomain": "SaaS",
+  "detectedDomainAr": "\u0628\u0631\u0645\u062C\u064A\u0627\u062A \u0643\u062E\u062F\u0645\u0629",
+  "constitution": {
+    "hash": "DNA-EXTRACTED-${Date.now().toString(36).toUpperCase()}",
+    "voiceSummaryAr": "\u0645\u0644\u062E\u0635 \u0635\u0648\u062A\u064A \u0644\u0644\u062F\u0633\u062A\u0648\u0631",
+    "voiceSummaryEn": "Voice summary of the constitution",
+    "laws": [
+      {
+        "titleAr": "\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0642\u0627\u0646\u0648\u0646",
+        "titleEn": "Law Title",
+        "bodyAr": "\u0646\u0635 \u0627\u0644\u0642\u0627\u0646\u0648\u0646 \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629",
+        "bodyEn": "Law body in English",
+        "category": "Architecture",
+        "severity": "HIGH"
+      }
+    ]
+  }
+}
+
+Generate exactly 4 constitutional laws that reflect the ACTUAL architectural patterns, security requirements, and data handling rules implied by the source code or documentation. Be specific and technical.`;
+    if (!isAIAvailable()) {
+      const fallback = {
+        detectedIntent: "Software project with standard engineering patterns",
+        detectedIntentAr: "\u0645\u0634\u0631\u0648\u0639 \u0628\u0631\u0645\u062C\u064A \u0628\u0623\u0646\u0645\u0627\u0637 \u0647\u0646\u062F\u0633\u064A\u0629 \u0642\u064A\u0627\u0633\u064A\u0629",
+        confidence: 45,
+        detectedStack: ["Node.js", "React"],
+        detectedDomain: "other",
+        detectedDomainAr: "\u0623\u062E\u0631\u0649",
+        constitution: {
+          hash: `DNA-SIM-${Date.now().toString(36).toUpperCase()}`,
+          voiceSummaryAr: "\u062F\u0633\u062A\u0648\u0631 \u0645\u064F\u0633\u062A\u062E\u0631\u064E\u062C \u0641\u064A \u0648\u0636\u0639 \u0627\u0644\u0645\u062D\u0627\u0643\u0627\u0629 \u2014 \u0648\u0635\u0650\u0651\u0644 \u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u0644\u0646\u062A\u0627\u0626\u062C \u062F\u0642\u064A\u0642\u0629",
+          voiceSummaryEn: "Simulated constitution \u2014 connect AI for accurate extraction",
+          laws: [
+            { titleAr: "\u0639\u0632\u0644 \u0637\u0628\u0642\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A", titleEn: "Data Layer Isolation", bodyAr: "\u0644\u0627 \u064A\u062C\u0648\u0632 \u0627\u0633\u062A\u062F\u0639\u0627\u0621 \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0628\u0627\u0634\u0631\u0629\u064B \u0645\u0646 \u0648\u0627\u062C\u0647\u0629 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645", bodyEn: "Database must never be called directly from UI layer", category: "Architecture", severity: "CRITICAL" },
+            { titleAr: "\u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0623\u0633\u0631\u0627\u0631", titleEn: "Secret Management", bodyAr: "\u062C\u0645\u064A\u0639 \u0627\u0644\u0645\u0641\u0627\u062A\u064A\u062D \u0627\u0644\u0633\u0631\u064A\u0629 \u062A\u064F\u062D\u0645\u064E\u0651\u0644 \u0645\u0646 environment variables \u0641\u0642\u0637", bodyEn: "All secrets must be loaded from environment variables only", category: "Security", severity: "HIGH" },
+            { titleAr: "\u0645\u0639\u0627\u0644\u062C\u0629 \u0627\u0644\u0623\u062E\u0637\u0627\u0621", titleEn: "Error Handling", bodyAr: "\u0643\u0644 endpoint \u064A\u062C\u0628 \u0623\u0646 \u064A\u064F\u0639\u064A\u062F \u0631\u0633\u0627\u0644\u0629 \u062E\u0637\u0623 \u0645\u0648\u062D\u064E\u0651\u062F\u0629", bodyEn: "Every endpoint must return a unified error format", category: "Quality", severity: "MEDIUM" },
+            { titleAr: "\u062D\u0648\u0643\u0645\u0629 \u0627\u0644\u0625\u0635\u062F\u0627\u0631\u0627\u062A", titleEn: "Version Governance", bodyAr: "\u0643\u0644 \u062A\u063A\u064A\u064A\u0631 \u0641\u064A API \u064A\u062C\u0628 \u0623\u0646 \u064A\u0643\u0648\u0646 \u0645\u0648\u062B\u064E\u0651\u0642\u0627\u064B \u0648\u0645\u064F\u0635\u062F\u064E\u0651\u0631\u0627\u064B", bodyEn: "All API changes must be documented and versioned", category: "Governance", severity: "HIGH" }
+          ]
+        },
+        isBackupMode: true
+      };
+      return res.json(fallback);
+    }
+    const raw = await callAI(prompt, true);
+    const parsed = resilientJsonParse(raw);
+    if (parsed?.constitution?.hash?.includes("EXTRACTED")) {
+      parsed.constitution.hash = `DNA-${Date.now().toString(36).toUpperCase()}`;
+    }
+    cacheSet(ck, parsed);
+    res.json({ ...parsed, isBackupMode: false });
+  } catch (err2) {
+    console.error("[DNA Extractor] Error:", err2.message);
+    res.status(500).json({ error: err2.message });
+  }
+});
+app.get("/api/leaderboard", async (req, res) => {
+  try {
+    const domain2 = req.query.domain || "all";
+    const limit = Math.min(parseInt(req.query.limit) || 20, 50);
+    const pool = await getPgPool();
+    if (!pool) {
+      return res.json({ entries: [], total: 0, myRank: null });
+    }
+    const where = domain2 !== "all" ? `WHERE domain = $1` : "";
+    const params = domain2 !== "all" ? [domain2] : [];
+    const result = await pool.query(
+      `SELECT id, project_name, domain, score, law_count, constitution_hash, created_at,
+       RANK() OVER (ORDER BY score DESC) as rank
+       FROM leaderboard_entries ${where}
+       ORDER BY score DESC LIMIT ${limit}`,
+      params
+    );
+    const entries = result.rows.map((r) => ({
+      id: r.id,
+      rank: parseInt(r.rank),
+      projectName: r.project_name,
+      domain: r.domain,
+      score: r.score,
+      lawCount: r.law_count,
+      constitutionHash: r.constitution_hash,
+      publishedAt: r.created_at
+    }));
+    res.json({ entries, total: entries.length, myRank: null });
+  } catch (err2) {
+    console.error("[Leaderboard GET] Error:", err2.message);
+    res.json({ entries: [], total: 0, myRank: null });
+  }
+});
+app.post("/api/leaderboard/submit", async (req, res) => {
+  try {
+    const { projectName, constitution, domain: domain2 = "other", locale = "ar" } = req.body;
+    if (!projectName || !constitution) return res.status(400).json({ error: "projectName and constitution required" });
+    const laws = constitution.laws || [];
+    const lawCount = laws.length;
+    let score = 50 + lawCount * 5;
+    for (const law of laws) {
+      if (law.severity === "CRITICAL") score += 8;
+      else if (law.severity === "HIGH") score += 5;
+      else if (law.severity === "MEDIUM") score += 2;
+    }
+    score = Math.min(100, score);
+    const pool = await getPgPool();
+    if (!pool) return res.status(503).json({ error: "DB not available" });
+    const insert = await pool.query(
+      `INSERT INTO leaderboard_entries (project_name, domain, score, law_count, constitution_hash, locale)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [projectName, domain2, score, lawCount, constitution.hash || null, locale]
+    );
+    const newId = insert.rows[0].id;
+    const rankResult = await pool.query(
+      `SELECT COUNT(*)+1 as rank FROM leaderboard_entries WHERE score > $1`,
+      [score]
+    );
+    const rank = parseInt(rankResult.rows[0].rank) || 1;
+    res.json({ id: newId, score, rank, message: "Published to leaderboard" });
+  } catch (err2) {
+    console.error("[Leaderboard Submit] Error:", err2.message);
+    res.status(500).json({ error: err2.message });
+  }
+});
 app.post("/api/ai/judge", aiLimiter, async (req, res) => {
   const { code, constitution } = req.body;
   if (!code || !constitution) return res.status(400).json({ error: "code and constitution required" });
@@ -49298,6 +49459,19 @@ async function initializeDatabase() {
       );
       CREATE INDEX IF NOT EXISTS idx_mkt_domain   ON marketplace_constitutions(domain);
       CREATE INDEX IF NOT EXISTS idx_mkt_featured ON marketplace_constitutions(is_featured);
+
+      CREATE TABLE IF NOT EXISTS leaderboard_entries (
+        id SERIAL PRIMARY KEY,
+        project_name VARCHAR(255) NOT NULL,
+        domain VARCHAR(100) DEFAULT 'other',
+        score INTEGER NOT NULL DEFAULT 0,
+        law_count INTEGER DEFAULT 4,
+        constitution_hash VARCHAR(120),
+        locale VARCHAR(10) DEFAULT 'ar',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_lb_score ON leaderboard_entries(score DESC);
+      CREATE INDEX IF NOT EXISTS idx_lb_domain ON leaderboard_entries(domain);
 
       INSERT INTO marketplace_constitutions (title,description,domain,constitution_hash,laws,author_name,project_name,forks_count,stars_count,is_featured,locale) VALUES
       (
